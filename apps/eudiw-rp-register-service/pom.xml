@@ -21,7 +21,7 @@
         <idporten-access-log.version>4.0.9</idporten-access-log.version>
         <opentelemetry-api.version>1.68.0</opentelemetry-api.version>
         <mariadb-java-client.version>4.0.0</mariadb-java-client.version>
-        <springdoc.version>3.2.0</springdoc.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <lombok.version>1.18.48</lombok.version>
         <idporten-audit-log.version>4.0.6</idporten-audit-log.version>
         <mockwebserver.version>5.5.1</mockwebserver.version>
