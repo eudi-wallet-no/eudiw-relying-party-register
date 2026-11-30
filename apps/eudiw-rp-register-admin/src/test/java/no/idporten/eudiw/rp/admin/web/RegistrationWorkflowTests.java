@@ -355,6 +355,46 @@ class RegistrationWorkflowTests {
     }
 
     @ParameterizedTest
+    @CsvSource({
+        "true, true, revoked, false",
+        "false, true, revoked, false",
+        "true, true, unrevoked, true",
+        "false, true, unrevoked, true",
+        "true, true, absent, true",
+        "false, true, absent, true",
+        "true, false, unrevoked, false",
+        "false, false, unrevoked, false"
+    })
+    @DisplayName("Should preserve existing certificate actions and offer ordering only when the instance and party allow it")
+    void shouldPreserveExistingCertificateActionsAndOfferOrderingOnlyWhenTheInstanceAndPartyAllowIt(
+        boolean administrator, boolean active, String partyState, boolean orderingAllowed
+    ) throws Exception {
+        var party = relyingPartyResource.relyingParty();
+        relyingPartyResource = relyingPartyResource.withActive(active)
+            .withRelyingParty(partyState.equals("absent") ? null : new RelyingPartyResource.RelyingPartyDetails(
+                party.tradeName(), party.country(), party.providerType(), party.legalPerson(), party.identifier(),
+                party.policy(), party.postalAddress(), party.email(), party.phone(), party.infoUri(), party.x5c(),
+                party.supervisoryAuthority(), party.registryUri(), partyState.equals("revoked") ? "2026-11-27" : null))
+            .withAccessCertificates(List.of(activeCertificate(CertificateType.ACCESS)))
+            .withIssuerCertificates(List.of(activeCertificate(CertificateType.ISSUER)));
+        enqueueLookup();
+
+        var result = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(administrator)))
+            .andExpect(status().isOk());
+        for (var certificateType : CertificateType.values()) {
+            String orderLink = "href=\"/csr/" + certificateType.pathSegment() + "/" + relyingPartyResource.id() + "\"";
+            var certificate = certificate(certificateType);
+            String downloadPath = "/get-certificate/" + relyingPartyResource.id()
+                + (certificateType == CertificateType.ISSUER ? "/issuer" : "") + "/" + certificate.id();
+            result.andExpectAll(
+                content().string(orderingAllowed ? containsString(orderLink) : not(containsString(orderLink))),
+                content().string(containsString("href=\"" + downloadPath + "\"")),
+                content().string(containsString("action=\"/revoke-certificate/" + relyingPartyResource.id()
+                    + "/" + certificateType.pathSegment() + "/" + certificate.id() + "\"")));
+        }
+    }
+
+    @ParameterizedTest
     @EnumSource(CertificateType.class)
     @DisplayName("Should submit an access or issuer certificate revocation for the owning organization")
     void shouldSubmitCertificateRevocationForOwningOrganization(CertificateType certificateType) throws Exception {

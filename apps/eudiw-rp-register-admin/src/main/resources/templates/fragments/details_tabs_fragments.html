@@ -60,7 +60,7 @@
             </table>
         </div>
     </div>
-    <div th:if="${relyingPartyResource.active}">
+    <div th:if="${relyingPartyResource.active and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null)}">
         <a th:href="@{|/csr/access/${relyingPartyResource.id}|}"
            class="ds-button"
            data-variant="primary">
@@ -133,7 +133,7 @@
             </table>
         </div>
     </div>
-    <div th:if="${relyingPartyResource.active}">
+    <div th:if="${relyingPartyResource.active and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null)}">
         <a th:href="@{|/csr/issuer/${relyingPartyResource.id}|}"
            class="ds-button"
            data-variant="primary">
