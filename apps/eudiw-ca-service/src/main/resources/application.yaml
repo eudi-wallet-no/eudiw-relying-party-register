@@ -155,6 +155,7 @@ eudiw-ca:
           qc-statements:
             qc-type: id-etsi-qct-pid
         wallet:
+          lifetime-days: 45
           certificate-policies:
             - "0.4.0.2042.1.1"
           certificate-policies-critical: false
