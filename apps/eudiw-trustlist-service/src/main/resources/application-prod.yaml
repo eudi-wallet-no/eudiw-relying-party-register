@@ -40,3 +40,13 @@ trustlist-service:
 
     tsl-pid:
       trusted-entities:
+
+    tsl-wallet:
+      trusted-entities:
+        digdir:
+          trusted-entity-information:
+            te-name: DIGITALISERINGSDIREKTORATET
+            te-trade-name: "NTRNO-NOFOR.991825827"
+            information-uri:
+              a: https://docs.digdir.no/docs/lommebok/lommebok_om.html
+              c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO
