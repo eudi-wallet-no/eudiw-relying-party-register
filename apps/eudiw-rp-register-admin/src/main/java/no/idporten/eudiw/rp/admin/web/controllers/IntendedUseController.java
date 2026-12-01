@@ -41,7 +41,7 @@ public class IntendedUseController {
     public void initBinder(WebDataBinder binder) {
         binder.registerCustomEditor(String.class, new StringTrimmerEditor(true));
         binder.setAutoGrowCollectionLimit(1000);
-        binder.setAllowedFields("purpose[*].lang", "purpose[*].content", "privacyPolicyUri",
+        binder.setAllowedFields("purpose[*].lang", "purpose[*].content", "privacyPolicyType", "privacyPolicyUri",
             "credentials[*].name", "credentials[*].format", "credentials[*].vct",
             "credentials[*].doctype", "credentials[*].claimPaths");
     }
@@ -138,6 +138,11 @@ public class IntendedUseController {
         } else if (!form.hasUniquePurposeLanguages()) {
             bindingResult.rejectValue("purpose", "duplicate",
                 "Kvart språk kan berre ha eitt føremål.");
+        }
+
+        if (!form.hasValidPrivacyPolicyType()) {
+            bindingResult.rejectValue("privacyPolicyType", "invalid",
+                "Vel ein gyldig type personvernreglar.");
         }
 
         if (!form.hasValidPrivacyPolicyUri()) {
