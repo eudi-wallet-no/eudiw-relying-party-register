@@ -414,14 +414,15 @@ class V2RegisterClientTests {
             .andExpect(header("X-API-KEY", "test-api-key"))
             .andExpect(content().json("""
                 {"purpose":[{"lang":"nb","content":"Purpose"}],
-                 "privacyPolicy":[{"type":"PrivacyPolicy","policyURI":"https://example.org/privacy"}],
+                 "privacyPolicy":[{"type":"http://data.europa.eu/eudi/policy/privacy-statement","policyURI":"https://example.org/privacy"}],
                  "credentials":[{"format":"dc+sd-jwt","meta":{"vct_values":["type"]},"claims":[{"path":["name"]}]}]}
                 """, JsonCompareMode.STRICT))
             .andRespond(withSuccess());
 
         client.createIntendedUse(serviceId, new V2RegisterClient.CreateIntendedUseRequest(
             List.of(new V2RegisterClient.IntendedUsePurpose("nb", "Purpose")),
-            List.of(new V2RegisterClient.IntendedUsePolicy("PrivacyPolicy", "https://example.org/privacy")),
+            List.of(new V2RegisterClient.IntendedUsePolicy(
+                "http://data.europa.eu/eudi/policy/privacy-statement", "https://example.org/privacy")),
             List.of(new V2RegisterClient.IntendedUseCredential("dc+sd-jwt",
                 Map.of("vct_values", List.of("type")), List.of(Map.of("path", List.of("name")))))));
     }

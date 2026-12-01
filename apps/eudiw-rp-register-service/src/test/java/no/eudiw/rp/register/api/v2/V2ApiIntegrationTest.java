@@ -90,16 +90,17 @@ class V2ApiIntegrationTest {
     private static final String RELYING_PARTY_INSTANCE = """
         {"relyingPartyEntitlements":[],"relyingPartyEaas":[]}
         """;
+    private static final String PRIVACY_STATEMENT_TYPE = "http://data.europa.eu/eudi/policy/privacy-statement";
     private static final String INTENDED_USE = """
         {"purpose":[{"lang":"en","content":"Verify identity"}],
-         "privacyPolicy":[{"type":"PrivacyPolicy","policyURI":"https://example.test/privacy"}],
+         "privacyPolicy":[{"type":"http://data.europa.eu/eudi/policy/privacy-statement","policyURI":"https://example.test/privacy"}],
          "credentials":[{"format":"dc+sd-jwt","meta":{"vct_values":["urn:example:pid"]},
                          "claims":[{"path":["given_name"]}]}]}
         """;
 
     private static final String MDOC_INTENDED_USE = """
         {"purpose":[{"lang":"en","content":"Verify identity"}],
-         "privacyPolicy":[{"type":"PrivacyPolicy","policyURI":"https://example.test/privacy"}],
+         "privacyPolicy":[{"type":"http://data.europa.eu/eudi/policy/privacy-statement","policyURI":"https://example.test/privacy"}],
          "credentials":[{"format":"mso_mdoc","displayName":"Driving licence",
                          "meta":{"doctype":"org.iso.18013.5.1.mDL"},
                          "claims":[{"path":["org.iso.18013.5.1","given_name"]}]}]}
@@ -470,6 +471,95 @@ class V2ApiIntegrationTest {
             assertEquals(Map.of("doctype", "org.iso.18013.5.1.mDL"), credential.getMeta());
             assertEquals(List.of(Map.of("path", List.of("org.iso.18013.5.1", "given_name"))), credential.getClaims());
         });
+    }
+
+    @Test
+    @DisplayName("Should preserve multiple privacy statements when creating and replacing an intended use")
+    void shouldPreserveMultiplePrivacyStatementsWhenCreatingAndReplacingAnIntendedUse() throws Exception {
+        Registration registration = createRegistration();
+        String policies = """
+            [{"type":"http://data.europa.eu/eudi/policy/privacy-statement","policyURI":"https://example.test/privacy"},
+             {"type":"http://data.europa.eu/eudi/policy/privacy-statement","policyURI":"https://example.test/privacy-nn"}]
+            """;
+        String requestBody = INTENDED_USE.replace(
+            "[{\"type\":\"" + PRIVACY_STATEMENT_TYPE + "\",\"policyURI\":\"https://example.test/privacy\"}]",
+            policies.strip());
+        JsonNode expectedPolicies = objectMapper.readTree(policies);
+
+        JsonNode created = read(post(registration.intendedUsesPath()), requestBody);
+        assertEquals(expectedPolicies, created.get("privacyPolicy"));
+        assertEquals(expectedPolicies, read(get(registration.intendedUsesPath())).get(0).get("privacyPolicy"));
+
+        String replacePath = registration.intendedUsesPath() + "/" + created.get("id").asString() + "/replace";
+        JsonNode replacement = read(post(replacePath), requestBody);
+        assertEquals(expectedPolicies, replacement.at("/current/privacyPolicy"));
+        assertEquals(expectedPolicies, replacement.at("/revoked/privacyPolicy"));
+        JsonNode stored = read(get(registration.intendedUsesPath()));
+        assertEquals(2, stored.size());
+        stored.forEach(intendedUse -> assertEquals(expectedPolicies, intendedUse.get("privacyPolicy")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "PrivacyPolicy",
+        "PrivacyStatement",
+        "http://data.europa.eu/eudi/policy/privacy-policy",
+        "https://data.europa.eu/eudi/policy/privacy-statement"
+    })
+    @DisplayName("Should reject other policy types without storing or replacing an intended use")
+    void shouldRejectOtherPolicyTypesWithoutStoringOrReplacingAnIntendedUse(String invalidType) throws Exception {
+        Registration registration = createRegistration();
+        String invalidRequest = INTENDED_USE.replace(PRIVACY_STATEMENT_TYPE, invalidType);
+        request(post(registration.intendedUsesPath()), invalidRequest)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error_description", org.hamcrest.Matchers.containsString(
+                "invalid_privacy_policy_type; allowed values: " + PRIVACY_STATEMENT_TYPE)));
+        assertTrue(read(get(registration.intendedUsesPath())).isEmpty());
+
+        JsonNode original = read(post(registration.intendedUsesPath()), INTENDED_USE);
+        String replacePath = registration.intendedUsesPath() + "/" + original.get("id").asString() + "/replace";
+        request(post(replacePath), invalidRequest)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error_description", org.hamcrest.Matchers.containsString(
+                "invalid_privacy_policy_type; allowed values: " + PRIVACY_STATEMENT_TYPE)));
+        JsonNode stored = read(get(registration.intendedUsesPath()));
+        assertEquals(1, stored.size());
+        assertEquals(original, stored.get(0));
+    }
+
+    @Test
+    @DisplayName("Should reject a mixed policy list without storing or replacing an intended use")
+    void shouldRejectAMixedPolicyListWithoutStoringOrReplacingAnIntendedUse() throws Exception {
+        Registration registration = createRegistration();
+        String invalidRequest = INTENDED_USE.replace(
+            "\"policyURI\":\"https://example.test/privacy\"}]",
+            "\"policyURI\":\"https://example.test/privacy\"},"
+                + "{\"type\":\"PrivacyPolicy\",\"policyURI\":\"https://example.test/other\"}]");
+        request(post(registration.intendedUsesPath()), invalidRequest).andExpect(status().isBadRequest());
+        assertTrue(read(get(registration.intendedUsesPath())).isEmpty());
+
+        JsonNode original = read(post(registration.intendedUsesPath()), INTENDED_USE);
+        String replacePath = registration.intendedUsesPath() + "/" + original.get("id").asString() + "/replace";
+        request(post(replacePath), invalidRequest).andExpect(status().isBadRequest());
+        JsonNode stored = read(get(registration.intendedUsesPath()));
+        assertEquals(1, stored.size());
+        assertEquals(original, stored.get(0));
+    }
+
+    @Test
+    @DisplayName("Should retain policy field validation and allow other relying party policy types")
+    void shouldRetainPolicyFieldValidationAndAllowOtherRelyingPartyPolicyTypes() throws Exception {
+        Registration registration = createRegistration();
+        for (String invalidRequest : List.of(
+            INTENDED_USE.replace("\"type\":\"" + PRIVACY_STATEMENT_TYPE + "\",", ""),
+            INTENDED_USE.replace(PRIVACY_STATEMENT_TYPE, ""),
+            INTENDED_USE.replace("https://example.test/privacy", "relative/path"))) {
+            request(post(registration.intendedUsesPath()), invalidRequest).andExpect(status().isBadRequest());
+        }
+        assertTrue(read(get(registration.intendedUsesPath())).isEmpty());
+
+        JsonNode updated = read(put(registration.relyingPartyPath()), RELYING_PARTY);
+        assertEquals("PrivacyPolicy", updated.at("/policy/0/type").asString());
     }
 
     @ParameterizedTest
