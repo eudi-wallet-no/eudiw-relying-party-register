@@ -21,6 +21,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.cert.X509Certificate;
+import java.util.List;
 
 import static no.idporten.eudiw.ca.api.CertificateAuthorityApiController.API_TAG;
 import static no.idporten.eudiw.ca.api.CertificateAuthorityApiController.errorResponseExample;
@@ -47,6 +48,8 @@ public class CertificateAuthorityApiController {
 
     private final CertificateAuthorityService certificateAuthorityService;
     private final CertificateAuthorities certificateAuthorities;
+
+    private final static List<String> allowNoProfile = List.of("access2", "pid_provider2", "eaa_provider2");
 
     public final static String APPLICATION_X_PEM_FILE_VALUE = "application/x-pem-file";
     public final static String APPLICATION_X_PKIX_CERT_VALUE = "application/pkix-cert";
@@ -214,14 +217,18 @@ public class CertificateAuthorityApiController {
             @Parameter(
                     description = "Profile name",
                     examples = {
-                            @ExampleObject(name = "access2", value = "access2", description = "RP access CA 2"),
-                            @ExampleObject(name = "pid_provider2", value = "pid_provider2", description = "PID_Provider CA 2"),
-                            @ExampleObject(name = "eaa_provider2", value = "eaa_provider2", description = "QEAA_Provider/Non_Q_EAA_Provider CA 2"),
-                            @ExampleObject(name = "wallet2", value = "wallet2", description = "Wallet provider CA 2"),
-                            @ExampleObject(name = "statuslist2", value = "statuslist2", description = "Signing certificates for status-list"),
-                            @ExampleObject(name = "trustlist2", value = "trustlist2", description = "Signing certificates for trust-list")}
+                            @ExampleObject(name = "access", value = "access", description = "Profile for RP access CA 2"),
+                            @ExampleObject(name = "pid_issuer", value = "pid_issuer", description = "Profile for PID_Provider CA 2"),
+                            @ExampleObject(name = "eaa_issuer", value = "eaa_issuer", description = "Profile for QEAA_Provider/Non_Q_EAA_Provider CA 2"),
+                            @ExampleObject(name = "wallet", value = "wallet", description = "Profile for Wallet provider CA 2"),
+                            @ExampleObject(name = "statuslist", value = "statuslist", description = "Profile for Signing certificates for status-list"),
+                            @ExampleObject(name = "trustlist", value = "trustlist", description = "Profile for Signing certificates for trust-list")}
             )
             @PathVariable(value = "profile", required = false) String profile) throws Exception {
+
+        if(profile == null && !allowNoProfile.contains(intermediate)) {
+            throw new IllegalArgumentException("Profile must be specified for intermediate CA: " + intermediate);
+        }
         PKCS10CertificationRequest pkcs10CertificationRequest = certificateAuthorityService.decodeCsr(certificateRequest.getCsr());
         X509Certificate signedCertificate =
                 certificateAuthorityService.signLeafCertificate(

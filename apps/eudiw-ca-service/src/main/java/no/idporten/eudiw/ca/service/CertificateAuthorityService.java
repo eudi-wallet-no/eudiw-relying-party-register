@@ -113,7 +113,7 @@ public class CertificateAuthorityService {
                 List.of(
                         Extension.create(Extension.basicConstraints, true, new BasicConstraints(true)),
                         Extension.create(Extension.keyUsage, true, new KeyUsage(KeyUsage.keyCertSign | KeyUsage.cRLSign))
-                ));
+                ), 0);
     }
 
     /**
@@ -130,7 +130,7 @@ public class CertificateAuthorityService {
                         Extension.create(Extension.basicConstraints, true, new BasicConstraints(true)),
                         createCrlDistributionPointExtension(certificateAuthority.getCrlDistributionPoint()),
                         Extension.create(Extension.keyUsage, true, new KeyUsage(KeyUsage.keyCertSign | KeyUsage.cRLSign)),
-                        createAuthorityInformationAccess(certificateAuthority.getCertificateUri())));
+                        createAuthorityInformationAccess(certificateAuthority.getCertificateUri())), 0);
     }
 
     /**
@@ -146,6 +146,7 @@ public class CertificateAuthorityService {
         // key usage
         extensions.add(Extension.create(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature | KeyUsage.keyEncipherment)));
         // add extensions from CA certificate profile
+        long profileLifetime = 0;
         CertificateProfile certificateProfile = certificateAuthority.getCertificateProfile(profile);
         if (certificateProfile == null) {
             log.warn("Ignore profile '{}' since no certificate profile found for CA intermediate '{}'", profile, certificateAuthority.getId());
@@ -153,11 +154,12 @@ public class CertificateAuthorityService {
         } else {
             log.info("Add extensions from certificate profile '{}' for CA intermediate '{}'", profile, certificateAuthority.getId());
             addExtensionsFromCertificateProfile(certificateProfile, extensions);
+            profileLifetime = certificateProfile.getLifetimeDays();
         }
         // add extensions from CSR if supported
         addSupportedExtensionsFromCsr(csr, extensions);
         X500Name subject = createLeafSubject(csr.getSubject(), subjectAttributes);
-        X509Certificate certificate = signLeafCertificate(certificateAuthority, csr, subject, extensions);
+        X509Certificate certificate = signLeafCertificate(certificateAuthority, csr, subject, extensions, profileLifetime);
         certificateRepository.save(new Certificate(certificate, certificateAuthority.getId()));
         return certificate;
     }
@@ -215,7 +217,7 @@ public class CertificateAuthorityService {
         }
     }
 
-    protected X509Certificate signLeafCertificate(CertificateAuthority certificateAuthority, PKCS10CertificationRequest csr, X500Name subject, List<Extension> extensions) throws Exception {
+    protected X509Certificate signLeafCertificate(CertificateAuthority certificateAuthority, PKCS10CertificationRequest csr, X500Name subject, List<Extension> extensions, long profileLifetime) throws Exception {
         validateCertificateAuthority(certificateAuthority);
         PublicKey publicKey = new JcaPEMKeyConverter().getPublicKey(csr.getSubjectPublicKeyInfo());
         SubjectPublicKeyInfo keyInfo = SubjectPublicKeyInfo.getInstance(publicKey.getEncoded());
@@ -223,7 +225,7 @@ public class CertificateAuthorityService {
                 X500Name.getInstance(certificateAuthority.getCertificate().getSubjectX500Principal().getEncoded()),
                 generateSerialNumber(),
                 new Date(System.currentTimeMillis()),
-                calculateExpiryDate(certificateAuthority.getLifetimeDays(), certificateAuthority.getCertificate().getNotAfter()),
+                calculateExpiryDate(certificateAuthority.getLifetimeDays(), profileLifetime, certificateAuthority.getCertificate().getNotAfter()),
                 subject,
                 keyInfo)
                 .addExtension(Extension.authorityKeyIdentifier, false,
@@ -287,7 +289,12 @@ public class CertificateAuthorityService {
                                         uri.toString()))));
     }
 
-    protected Date calculateExpiryDate(long lifetimeDays, Date issuerExpiryDate) {
+    protected Date calculateExpiryDate(long lifetimeDays, long profileLifetimeDays, Date issuerExpiryDate) {
+        // Use profile lifetime if specified and valid
+        if (profileLifetimeDays > 0) {
+            log.info("Using profile lifetime of {} days for certificate instead of default {} from intermediate", profileLifetimeDays, lifetimeDays);
+            lifetimeDays = profileLifetimeDays;
+        }
         Date expires = new Date(System.currentTimeMillis() + lifetimeDays * 24 * 60 * 60 * 1000);
         if (expires.after(issuerExpiryDate)) {
             return issuerExpiryDate;
