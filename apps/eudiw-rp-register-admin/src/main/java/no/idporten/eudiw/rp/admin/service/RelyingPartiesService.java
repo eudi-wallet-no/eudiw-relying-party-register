@@ -54,10 +54,6 @@ public class RelyingPartiesService {
         registerClient.createIntendedUse(serviceId, request);
     }
 
-    public List<IntendedUsePolicyTypeResource> getIntendedUsePolicyTypes() {
-        return registerClient.getIntendedUsePolicyTypes();
-    }
-
     public void revokeIntendedUse(UUID serviceId, UUID intendedUseId) {
         registerClient.revokeIntendedUse(serviceId, intendedUseId);
     }

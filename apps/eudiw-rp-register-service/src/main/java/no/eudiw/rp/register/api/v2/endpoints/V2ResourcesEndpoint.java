@@ -16,7 +16,6 @@ import no.eudiw.rp.register.api.v2.endpoints.entities.CreateIntendedUseRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.CreateInstanceRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.CreateRelyingPartyRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.EntitlementsResponse;
-import no.eudiw.rp.register.api.v2.endpoints.entities.IntendedUsePolicyTypeResource;
 import no.eudiw.rp.register.api.v2.endpoints.entities.IntendedUseReplacementResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.IntendedUseResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyInformationRequest;
@@ -33,7 +32,6 @@ import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyServiceInforma
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyServiceEntitlementsRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyServiceRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyServiceResponse;
-import no.eudiw.rp.register.domain.IntendedUsePolicyType;
 import no.idporten.logging.audit.Audit;
 import no.idporten.validators.orgnr.Orgnr;
 import org.springframework.data.web.PagedModel;
@@ -50,7 +48,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -82,17 +79,6 @@ public class V2ResourcesEndpoint {
     private static final String AUDIT_ISSUER_CERTIFICATE_REVOKED = "V2-ISSUER-CERTIFICATE-REVOKED";
 
     private final V2ApiService v2ApiService;
-
-    @Operation(
-        summary = "List permitted Intended Use privacy policy types",
-        description = "Returns the valid privacy policy types for Intended Use forms. Requires X-API-KEY."
-    )
-    @GetMapping(path = "/intended-use-policy-types", produces = MediaType.APPLICATION_JSON_VALUE)
-    public List<IntendedUsePolicyTypeResource> getIntendedUsePolicyTypes() {
-        return Arrays.stream(IntendedUsePolicyType.values())
-            .map(type -> new IntendedUsePolicyTypeResource(type.getValue(), type.getLabel()))
-            .toList();
-    }
 
     @Operation(description = "Creates a service and an instance for an organization.")
     @Audit(auditId = AUDIT_INSTANCE_CREATED)

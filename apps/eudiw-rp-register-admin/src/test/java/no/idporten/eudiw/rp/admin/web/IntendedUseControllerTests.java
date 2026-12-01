@@ -7,7 +7,6 @@ import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.testdata.ResourceGenerator;
 import no.idporten.eudiw.rp.admin.web.form.IntendedUseForm;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
-import no.idporten.eudiw.rp.admin.web.resource.IntendedUsePolicyTypeResource;
 import no.idporten.eudiw.rp.admin.web.security.oidcusers.AuthorizedPartyAuthority;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -74,9 +73,6 @@ class IntendedUseControllerTests {
     void setUpRegistration() {
         registration = ResourceGenerator.sampleRelyingPartyResource();
         when(relyingPartiesService.get(registration.id())).thenReturn(registration);
-        when(relyingPartiesService.getIntendedUsePolicyTypes()).thenReturn(List.of(
-            new IntendedUsePolicyTypeResource(
-                "http://data.europa.eu/eudi/policy/privacy-statement", "Personvernerklæring")));
     }
 
     @Nested
@@ -214,9 +210,7 @@ class IntendedUseControllerTests {
             .andExpect(status().isOk())
             .andReturn();
 
-        assertEquals(List.of(new IntendedUsePolicyTypeResource(
-            "http://data.europa.eu/eudi/policy/privacy-statement", "Personvernerklæring")),
-            result.getModelAndView().getModel().get("privacyPolicyTypes"));
+        assertEquals(1, submittedForm(result).getPrivacyPolicyTypes().size());
         String html = result.getResponse().getContentAsString();
         assertTrue(html.contains("id=\"privacyPolicyType\""));
         assertTrue(html.contains("value=\"http://data.europa.eu/eudi/policy/privacy-statement\" selected=\"selected\""));
@@ -367,7 +361,6 @@ class IntendedUseControllerTests {
         mockMvc.perform(post("/service/intended-use/create/" + registration.id()).with(csrf())
                 .param("purpose[0].lang", "nn")
                 .param("purpose[0].content", "Identifisere brukaren")
-                .param("privacyPolicyType", "http://data.europa.eu/eudi/policy/privacy-statement")
                 .param("privacyPolicyUri", "https://example.test/privacy"))
             .andExpectAll(status().isOk(), view().name("intended_use_form_view"),
                 model().attributeHasFieldErrors("intendedUseForm", "credentials"));

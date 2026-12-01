@@ -3,7 +3,6 @@ package no.eudiw.rp.register.exception;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import no.eudiw.rp.register.api.resource.ErrorResponseResource;
-import no.eudiw.rp.register.domain.IntendedUsePolicyType;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,21 +38,13 @@ public class ApiViolationExceptionHandler {
         String bindingErrorMessages = e.getBindingResult()
             .getFieldErrors()
             .stream()
-            .map(this::getValidationMessage)
+            .map(FieldError::getDefaultMessage)
             .filter(Objects::nonNull)
             .sorted()
             .collect(Collectors.joining(","));
 
         String errorDescription = "Provided resource violates following constraints: " + bindingErrorMessages;
         return apiViolationErrorResponse(errorDescription, e);
-    }
-
-    private String getValidationMessage(FieldError fieldError) {
-        String message = fieldError.getDefaultMessage();
-        if ("invalid_privacy_policy_type".equals(message)) {
-            return message + "; allowed values: " + String.join(", ", IntendedUsePolicyType.allowedValues());
-        }
-        return message;
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

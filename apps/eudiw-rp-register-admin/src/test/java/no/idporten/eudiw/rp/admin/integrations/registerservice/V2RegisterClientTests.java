@@ -116,21 +116,6 @@ class V2RegisterClientTests {
     }
 
     @Test
-    @DisplayName("Should retrieve the valid Intended Use policy types from the register service")
-    void shouldRetrieveValidIntendedUsePolicyTypesFromTheRegisterService() {
-        server.expect(requestTo("https://register.test/v2/intended-use-policy-types"))
-            .andExpect(method(HttpMethod.GET))
-            .andExpect(header("X-API-KEY", "test-api-key"))
-            .andRespond(withSuccess("""
-                [{"value":"http://data.europa.eu/eudi/policy/privacy-statement","label":"Personvernerklæring"}]
-                """, MediaType.APPLICATION_JSON));
-
-        assertEquals(List.of(new no.idporten.eudiw.rp.admin.web.resource.IntendedUsePolicyTypeResource(
-            "http://data.europa.eu/eudi/policy/privacy-statement", "Personvernerklæring")),
-            client.getIntendedUsePolicyTypes());
-    }
-
-    @Test
     @DisplayName("Should change instance roles without URLs or EAA values")
     void shouldChangeInstanceRolesWithoutUrlsOrEaaValues() {
         server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/entitlements"))
