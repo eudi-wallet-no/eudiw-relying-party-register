@@ -142,7 +142,7 @@
                     <option value="dc+sd-jwt" th:selected="${credential.format == 'dc+sd-jwt'}">SD-JWT</option>
                     <option value="mso_mdoc" th:selected="${credential.format == 'mso_mdoc'}">mdoc</option>
                 </select>
-                <p lang="nn" th:id="|credential-format-error-${index}|"
+                <p th:id="|credential-format-error-${index}|"
                    th:if="${#fields.hasErrors('credentials[' + index + '].format')}"
                    th:errors="*{credentials[__${index}__].format}" class="ds-validation-message"></p>
             </div>
@@ -176,7 +176,7 @@
                        type="text" autocomplete="off"
                        th:aria-invalid="${#fields.hasErrors('credentials[' + index + '].doctype')}"
                        th:aria-describedby="${#fields.hasErrors('credentials[' + index + '].doctype')} ? |credential-doctype-error-${index}|">
-                <p lang="nn" th:id="|credential-doctype-error-${index}|"
+                <p th:id="|credential-doctype-error-${index}|"
                    th:if="${#fields.hasErrors('credentials[' + index + '].doctype')}"
                    th:errors="*{credentials[__${index}__].doctype}" class="ds-validation-message"></p>
             </div>

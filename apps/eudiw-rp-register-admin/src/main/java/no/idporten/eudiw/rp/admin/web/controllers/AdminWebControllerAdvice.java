@@ -91,7 +91,7 @@ public class AdminWebControllerAdvice {
     public ModelAndView handleIntendedUseRevocationUnconfirmedException(IntendedUseRevocationUnconfirmedException exception) {
         log.error("IntendedUse revocation outcome is unknown", exception);
         return new ModelAndView("error/5xx", "writeOutcomeMessage",
-            "Revokasjonen kunne ikkje stadfestast. Kontroller statusen før du prøver igjen.");
+            "Vi kan ikkje stadfeste om føremålet er revokert. Kontroller statusen på føremålet før du prøver igjen.");
     }
 
     @ExceptionHandler(AdminServiceException.class)

@@ -18,7 +18,7 @@ import java.util.List;
 public class BaseCreateRelyingPartyForm {
 
     @SaneStringConstraint(message =
-        "Ugyldig tenestenamn. Gyldige teikn er: norske bokstavar, tal, mellomrom og symbola "
+        "Ugyldig tenestenamn. Gyldige teikn er: norske bokstavar, tal, mellemrom og symbola "
             + SaneStringValidator.ALLOWED_SYMBOLS)
     @NotBlank(message = "Tenestenamn må fyllast ut")
     private String tradeName = "";

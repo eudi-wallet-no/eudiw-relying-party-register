@@ -34,7 +34,7 @@
                 </div>
 
                 <p class="ds-paragraph" sec:authorize="!hasRole('ADMIN')">
-                    Berre administratoren kan leggje til eller fjerne roller.
+                    Bare administratoren kan legge til eller fjerne roller.
                 </p>
                 <div class="table-wrap table-wrap--roles" role="region" aria-label="Roller" tabindex="0">
                     <table class="ds-table">
@@ -43,7 +43,7 @@
                         <tr>
                             <th scope="col" sec:authorize="hasRole('ADMIN')">Valt</th>
                             <th scope="col">Rolle</th>
-                            <th scope="col">Utferdar-URL frå tenesta</th>
+                            <th scope="col">Utstedar-URL frå tenesta</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -69,11 +69,11 @@
                                        th:text="${option.displayName}"></label>
                                 <span sec:authorize="!hasRole('ADMIN')" th:text="${option.displayName}"></span>
                                 <p class="ds-paragraph" data-size="sm" th:if="${option.locked}"
-                                   th:id="|role-${iter.index}-lock|">Rolla er kopla til utferdarsertifikat</p>
+                                   th:id="|role-${iter.index}-lock|">Rollen er koblet til utstedarsertifikat</p>
                             </td>
-                            <td data-label="Utferdar-URL frå tenesta">
+                            <td data-label="Utstedar-URL frå tenesta">
                                 <label class="ds-sr-only" th:for="|role-url-${iter.index}|"
-                                       th:text="|Utferdar-URL for ${option.displayName}|"></label>
+                                       th:text="|Utstedar-URL for ${option.displayName}|"></label>
                                 <input class="ds-input" type="text" disabled
                                        th:id="|role-url-${iter.index}|"
                                        th:value="${option.credentialIssuerUrl}">

@@ -27,13 +27,13 @@ public class AdminCreateRelyingPartyForm {
     private String orgno = "";
 
     @SaneStringConstraint(message =
-        "Ugyldig tenestenamn. Gyldige teikn er: norske bokstavar, tal, mellomrom og symbola "
+        "Ugyldig tenestenamn. Gyldige teikn er: norske bokstavar, tal, mellemrom og symbola "
             + SaneStringValidator.ALLOWED_SYMBOLS)
     @NotBlank(message = "Tenestenamn må fyllast ut")
     private String tradeName = "";
 
     @Valid
-    @NotEmpty(message = "Brukarstaden må ha minst ei rolle vald")
+    @NotEmpty(message = "Brukarstaden må ha minst ein rolle valt")
     private List<RelyingPartyEntitlementFormField> entitlements = new ArrayList<>();
 
     public V2RegisterClient.CreateInstanceRequest toRequest() {

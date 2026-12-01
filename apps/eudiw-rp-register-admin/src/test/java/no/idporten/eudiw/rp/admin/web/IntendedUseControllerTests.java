@@ -165,7 +165,7 @@ class IntendedUseControllerTests {
                 view().name("error/5xx"), flash().attributeCount(0),
                 model().attributeDoesNotExist("intendedUseSuccess"),
                 model().attribute("writeOutcomeMessage",
-                    "Revokasjonen kunne ikkje stadfestast. Kontroller statusen før du prøver igjen."));
+                    "Vi kan ikkje stadfeste om føremålet er revokert. Kontroller statusen på føremålet før du prøver igjen."));
         }
 
         private MockHttpServletRequestBuilder revokeRequest() {

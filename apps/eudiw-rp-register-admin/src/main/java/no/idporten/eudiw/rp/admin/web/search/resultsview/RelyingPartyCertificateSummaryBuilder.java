@@ -55,7 +55,7 @@ public class RelyingPartyCertificateSummaryBuilder {
             return new RelyingPartyCertificateSummary.StatusDisplayData("Utgått", "danger", false);
         }
         if (currentTime < validFromMs) {
-            return new RelyingPartyCertificateSummary.StatusDisplayData("Ikkje gyldig enno", "warning", true);
+            return new RelyingPartyCertificateSummary.StatusDisplayData("Ikke gyldig ennå", "warning", true);
         }
 
         long timeRemainingMs = validUntilMs - currentTime;
@@ -70,15 +70,15 @@ public class RelyingPartyCertificateSummaryBuilder {
             style = "success";
         }
         else if (days > 0) {
-            text = "Gyldig i " + days + " dagar";
+            text = "Gyldig i " + days + " dager";
             style = "warning";
         }
         else if (hours > 0) {
-            text = "Gyldig i " + hours + " timar";
+            text = "Gyldig i " + hours + " timer";
             style = "warning";
         }
         else {
-            text = "Gyldig i " + minutes + " minutt";
+            text = "Gyldig i " + minutes + " minutter";
             style = "warning";
         }
 
