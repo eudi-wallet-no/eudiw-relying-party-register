@@ -152,14 +152,7 @@ trustlist-service:
           lang-en: ${trustlist-service.digdir.information-uris.lang-en}
         status-determination-approach: http://uri.etsi.org/19602/WalletProvidersList/StatusDetn/EU
         scheme-type-community-rules: http://uri.etsi.org/19602/WalletProvidersList/schemerules/EU
-      trusted-entities:
-        digdir:
-          trusted-entity-information:
-            te-name: DIGITALISERINGSDIREKTORATET
-            te-trade-name: "NTRNO-NOFOR.991825827"
-            information-uri:
-              a: https://docs.digdir.no/docs/lommebok/lommebok_om.html
-              c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO
+      # trusted-entities blir sett per profil, sidan wallet-tilbydarane er ulike i prod og andre miljø
 
 idporten-key-manager:
   default-keystore: signing-602  # Optional, first keystore becomes default if not specified
