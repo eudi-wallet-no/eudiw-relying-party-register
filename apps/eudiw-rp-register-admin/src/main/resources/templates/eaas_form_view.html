@@ -22,14 +22,14 @@
                 </div>
                 <div th:if="${#fields.hasErrors()}" class="ds-alert" data-color="danger"
                      role="alert" tabindex="-1" autofocus aria-labelledby="eaas-errors-heading">
-                    <h3 id="eaas-errors-heading" class="ds-heading" data-size="sm">Rett feila før du lagrar</h3>
+                    <h3 id="eaas-errors-heading" class="ds-heading" data-size="sm">Kontroller felta før du lagrar</h3>
                     <ul>
                         <li th:each="fieldError : ${#fields.detailedErrors()}" th:text="${fieldError.message}"></li>
                     </ul>
                 </div>
                 <div th:replace="~{fragments/eaa_fragments :: eaa_fields_fragment}"></div>
                 <div class="button-group">
-                    <button class="ds-button" type="submit">Lagre</button>
+                    <button class="ds-button" type="submit">Lagre endringar</button>
                     <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Avbryt</a>
                 </div>
             </div>

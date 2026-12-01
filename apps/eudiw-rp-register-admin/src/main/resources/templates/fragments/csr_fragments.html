@@ -11,7 +11,7 @@
                    for="csr_form"
                    class="ds-label"
                    data-weight="medium">
-                Lim inn gyldig CSR
+                Lim inn CSR
             </label>
             <textarea id="csr_form"
                       th:field="*{csrField}"
@@ -21,7 +21,7 @@
             </textarea>
             <div th:if="${#fields.hasErrors('csrField')}"
                  class="ds-validation-message">
-                Lagt inn CSR er ikkje et gyldig CSR.
+                Lim inn ein komplett CSR i PEM-format.
             </div>
         </div>
 
@@ -60,7 +60,7 @@
         </div>
         <div th:if="${#fields.hasErrors('entitlement')}"
              class="ds-validation-message">
-            Må velge ein rolle.
+            Vel ei rolle.
         </div>
     </fieldset>
 
@@ -70,7 +70,7 @@
                    for="csr_form"
                    class="ds-label"
                    data-weight="medium">
-                Lim inn gyldig CSR
+                Lim inn CSR
             </label>
             <textarea id="csr_form"
                       th:field="*{csrField}"
@@ -80,7 +80,7 @@
             </textarea>
             <div th:if="${#fields.hasErrors('csrField')}"
                  class="ds-validation-message">
-                Lagt inn CSR er ikkje et gyldig CSR.
+                Lim inn ein komplett CSR i PEM-format.
             </div>
         </div>
 
@@ -107,7 +107,7 @@
             <td th:text="${cert.subjectDn}"></td>
         </tr>
         <tr>
-            <th scope="row">Utstedar</th>
+            <th scope="row">Utferdar</th>
             <td th:text="${cert.issuerDn}"></td>
         </tr>
         <tr>
@@ -141,7 +141,7 @@
             <td th:text="${cert.subjectDn}"></td>
         </tr>
         <tr>
-            <th scope="row">Utstedar</th>
+            <th scope="row">Utferdar</th>
             <td th:text="${cert.issuerDn}"></td>
         </tr>
         <tr>

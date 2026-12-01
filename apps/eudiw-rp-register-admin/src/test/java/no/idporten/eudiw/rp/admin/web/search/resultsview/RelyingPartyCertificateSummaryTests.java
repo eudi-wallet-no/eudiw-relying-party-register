@@ -90,47 +90,60 @@ public class RelyingPartyCertificateSummaryTests {
         assertEquals(expected, result2.status());
     }
 
+    @Test
+    @DisplayName("Should show a Nynorsk warning when the certificate is not yet valid")
+    public void shouldShowANynorskWarningWhenTheCertificateIsNotYetValid() {
+        when(certificate.getNotBefore()).thenReturn(new Date(dateNow + 1000000));
+        when(certificate.getNotAfter()).thenReturn(new Date(dateNow + 2000000));
+        when(relyingPartyResource.revocationStatus()).thenReturn(-1);
+
+        var result = relyingPartyCertificateSummaryBuilder.build(relyingPartyResource);
+
+        var expected = new RelyingPartyCertificateSummary.StatusDisplayData("Ikkje gyldig enno", "warning", true);
+        assertEquals(expected, result.status());
+    }
+
     @Nested
     @DisplayName("when expiration date is close")
     public class WhenAlmostOutOfTime {
         @Test
-        @DisplayName("then is should display warning color and x days remaining text for revocationStatus -1")
-        public void shouldBeDaysLeft() {
+        @DisplayName("Should show days remaining in Nynorsk when the certificate expires soon")
+        public void shouldShowDaysRemainingInNynorskWhenTheCertificateExpiresSoon() {
             when(certificate.getNotAfter()).thenReturn(new Date(dateNow + 29L * 24 * 60 * 60 * 1000));
             when( relyingPartyResource.revocationStatus()).thenReturn(-1);
 
             var result = relyingPartyCertificateSummaryBuilder.build(relyingPartyResource);
 
 
-            var expected = new RelyingPartyCertificateSummary.StatusDisplayData("Gyldig i 29 dager",  "warning", true);
+            var expected = new RelyingPartyCertificateSummary.StatusDisplayData("Gyldig i 29 dagar",  "warning", true);
 
             assertEquals(expected, result.status());
         }
 
         @Test
-        @DisplayName("then is should display warning color and x hours remaining text for revocationStatus -1")
-        public void shouldBeHoursLeft() {
+        @DisplayName("Should show hours remaining in Nynorsk when the certificate expires soon")
+        public void shouldShowHoursRemainingInNynorskWhenTheCertificateExpiresSoon() {
             when(certificate.getNotAfter()).thenReturn(new Date(dateNow + 23L * 60 * 60 * 1000));
             when( relyingPartyResource.revocationStatus()).thenReturn(-1);
 
             var result = relyingPartyCertificateSummaryBuilder.build(relyingPartyResource);
 
 
-            var expected = new RelyingPartyCertificateSummary.StatusDisplayData("Gyldig i 23 timer",  "warning", true);
+            var expected = new RelyingPartyCertificateSummary.StatusDisplayData("Gyldig i 23 timar",  "warning", true);
 
             assertEquals(expected, result.status());
         }
 
         @Test
-        @DisplayName("then is should display warning color and x minuts remaining text for revocationStatus -1")
-        public void shouldBeMinutesLeft() {
+        @DisplayName("Should show minutes remaining in Nynorsk when the certificate expires soon")
+        public void shouldShowMinutesRemainingInNynorskWhenTheCertificateExpiresSoon() {
             when(certificate.getNotAfter()).thenReturn(new Date(dateNow + 59L * 60 * 1000));
             when( relyingPartyResource.revocationStatus()).thenReturn(-1);
 
             var result = relyingPartyCertificateSummaryBuilder.build(relyingPartyResource);
 
 
-            var expected = new RelyingPartyCertificateSummary.StatusDisplayData("Gyldig i 59 minutter",  "warning", true);
+            var expected = new RelyingPartyCertificateSummary.StatusDisplayData("Gyldig i 59 minutt",  "warning", true);
 
             assertEquals(expected, result.status());
         }

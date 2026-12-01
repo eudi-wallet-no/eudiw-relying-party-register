@@ -22,6 +22,11 @@
 ## Architecture decision records
 - Follow the [ADR instructions in `docs/adr.md`](../docs/adr.md). They define when to record a decision, the status values and ASD-STE100 requirements.
 
+## UI text and messages
+- Use short, clear Nynorsk UI text and consistent domain terms. Preserve intentional technical English, API messages and logs.
+- Errors state the problem and an available next step. Do not assign fault to the user. Include only confirmed causes and results. Use a neutral error tone and friendly confirmations.
+- Warnings state the consequence and choice. Action buttons name the action and object. Remove jargon, error codes and words that are not necessary.
+
 ## Tests
 - Start from the rule the test must protect, and check the observable response or stored state with the smallest case that would catch a regression.
 - Give each JUnit test a `@DisplayName` starting with `Should` that states the outcome and condition and matches its `should...` method name.

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="nb-no">
+<html xmlns:th="http://www.thymeleaf.org" lang="nn">
 <head>
     <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
-    <title>Uventet feil</title>
+    <title>Resultatet er ikkje tilgjengeleg</title>
 </head>
 
 <body>
@@ -10,17 +10,16 @@
 
     <main id="hovudinnhald" tabindex="-1">
         <h1 class="ds-heading" data-size="lg">
-            Beklager! Me har gjort noko gale.
+            Beklagar! Vi kan ikkje vise resultatet.
         </h1>
 
         <p class="ds-paragraph">
-            Det har skjedd ein uventa feil. Anten noko gale me har gjort eller
-            kontakt med ekstern teneste feila.
+            Gå til startsida. Har du sendt inn ei endring, kontroller statusen før du prøver igjen.
         </p>
 
         <p class="ds-paragraph">
             <a th:href="@{/}" class="ds-button">
-                Heim
+                Gå til startsida
             </a>
         </p>
     </main>

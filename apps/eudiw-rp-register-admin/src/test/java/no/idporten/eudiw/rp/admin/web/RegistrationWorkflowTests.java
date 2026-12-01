@@ -746,7 +746,7 @@ class RegistrationWorkflowTests {
             .andReturn().getResponse().getContentAsString();
         assertFalse(form.contains("type=\"checkbox\""), "Self-service must not get role checkboxes");
         assertFalse(form.contains("for=\"role-0\""), "Self-service role names must not label a missing checkbox");
-        assertTrue(form.contains("Bare administratoren kan legge til eller fjerne roller"));
+        assertTrue(form.contains("Berre administratoren kan leggje til eller fjerne roller"));
 
         enqueueLookup();
         enqueueRoleCatalog();
@@ -798,7 +798,7 @@ class RegistrationWorkflowTests {
 
         mockMvc.perform(post("/roles/edit/" + relyingPartyResource.id()).with(login(true)).with(csrf()))
             .andExpectAll(status().isOk(), view().name("roles_form_view"),
-                content().string(containsString("Brukerstedet må ha minst ei rolle")));
+                content().string(containsString("Brukarstaden må ha minst ei rolle")));
     }
 
     @Test
@@ -813,8 +813,8 @@ class RegistrationWorkflowTests {
                 .param("entitlements[1].entitlement", "urn:second")
                 .param("entitlements[1].credentialIssuerUrl", "https://second.test"))
             .andExpectAll(status().isOk(), view().name("roles_form_view"),
-                content().string(allOf(containsString("Endringen kunne ikke lagres"),
-                    containsString("Second role"), containsString("Rett feila før du lagrar"))));
+                content().string(allOf(containsString("Endringa kunne ikkje lagrast"),
+                    containsString("Second role"), containsString("Kontroller felta før du lagrar"))));
     }
 
     @Test
@@ -922,7 +922,7 @@ class RegistrationWorkflowTests {
                     containsString("name=\"descriptions[0].lang\" value=\"en\""),
                     matchesPattern("(?s).*<textarea[^>]*name=\"descriptions\\[1].content\"[^>]*>Tenesteskildring</textarea>.*"),
                     containsString("Tenesta er mellomledd"),
-                    containsString("Skrivebeskytta"),
+                    containsString("Skriveverna"),
                     not(containsString("id=\"subEntitlements\"")),
                     not(containsString("id=\"providesAttestations\"")))));
 
@@ -994,7 +994,7 @@ class RegistrationWorkflowTests {
                 .param("descriptions[0].lang", "nb").param("descriptions[0].content", "Skildring")
                 .param("email", "post@example.test"))
             .andExpectAll(status().isOk(), view().name("service_information_form_view"),
-                content().string(containsString("Ugyldig tenestenamn")));
+                content().string(containsString("Bruk høgst 255 teikn.")));
     }
 
     @ParameterizedTest

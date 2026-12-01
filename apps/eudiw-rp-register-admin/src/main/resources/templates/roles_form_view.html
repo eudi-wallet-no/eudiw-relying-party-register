@@ -22,7 +22,7 @@
                 </p>
                 <div th:if="${#fields.hasErrors()}" class="ds-alert" data-color="danger"
                      role="alert" tabindex="-1" autofocus aria-labelledby="roles-errors-heading">
-                    <h3 id="roles-errors-heading" class="ds-heading" data-size="sm">Rett feila før du lagrar</h3>
+                    <h3 id="roles-errors-heading" class="ds-heading" data-size="sm">Kontroller felta før du lagrar</h3>
                     <ul>
                         <li th:each="fieldError : ${#fields.detailedErrors()}">
                             <a th:if="${fieldError.fieldName != '*' and fieldError.fieldName != ''}"
@@ -34,7 +34,7 @@
                 </div>
 
                 <p class="ds-paragraph" sec:authorize="!hasRole('ADMIN')">
-                    Bare administratoren kan legge til eller fjerne roller.
+                    Berre administratoren kan leggje til eller fjerne roller.
                 </p>
                 <div class="table-wrap table-wrap--roles" role="region" aria-label="Roller" tabindex="0">
                     <table class="ds-table">
@@ -43,7 +43,7 @@
                         <tr>
                             <th scope="col" sec:authorize="hasRole('ADMIN')">Valt</th>
                             <th scope="col">Rolle</th>
-                            <th scope="col">Utstedar-URL frå tenesta</th>
+                            <th scope="col">Utferdar-URL frå tenesta</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -69,11 +69,11 @@
                                        th:text="${option.displayName}"></label>
                                 <span sec:authorize="!hasRole('ADMIN')" th:text="${option.displayName}"></span>
                                 <p class="ds-paragraph" data-size="sm" th:if="${option.locked}"
-                                   th:id="|role-${iter.index}-lock|">Rollen er koblet til utstedarsertifikat</p>
+                                   th:id="|role-${iter.index}-lock|">Rolla er kopla til utferdarsertifikat</p>
                             </td>
-                            <td data-label="Utstedar-URL frå tenesta">
+                            <td data-label="Utferdar-URL frå tenesta">
                                 <label class="ds-sr-only" th:for="|role-url-${iter.index}|"
-                                       th:text="|Utstedar-URL for ${option.displayName}|"></label>
+                                       th:text="|Utferdar-URL for ${option.displayName}|"></label>
                                 <input class="ds-input" type="text" disabled
                                        th:id="|role-url-${iter.index}|"
                                        th:value="${option.credentialIssuerUrl}">
@@ -84,7 +84,7 @@
                 </div>
 
                 <div class="button-group">
-                    <button class="ds-button" type="submit">Lagre</button>
+                    <button class="ds-button" type="submit">Lagre endringar</button>
                     <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Avbryt</a>
                 </div>
             </div>

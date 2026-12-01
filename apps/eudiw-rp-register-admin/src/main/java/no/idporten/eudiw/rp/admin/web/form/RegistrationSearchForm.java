@@ -8,9 +8,9 @@ import no.idporten.eudiw.rp.admin.validation.SaneStringValidator;
 @Getter
 public class RegistrationSearchForm {
 
-    @Size(max = 255, message = "Ugyldig søk. Maks 255 teikn.")
+    @Size(max = 255, message = "Bruk høgst 255 teikn i søket.")
     @SaneStringConstraint(message =
-        "Ugyldig søk. Gyldige teikn er: norske bokstavar, tal, mellemrom og symbola "
+        "Bruk berre norske bokstavar, tal, mellomrom og symbola "
             + SaneStringValidator.ALLOWED_SYMBOLS,
         nullable = false)
     private String searchTerm = "";

@@ -1,6 +1,6 @@
 document.querySelectorAll(".confirm-revocation").forEach(form => {
     form.addEventListener("submit", event => {
-        if (!window.confirm("Er du sikker på at du vil revokere dette sertifikatet?")) {
+        if (!window.confirm("Vil du revokere sertifikatet?")) {
             event.preventDefault();
         }
     });
@@ -8,7 +8,7 @@ document.querySelectorAll(".confirm-revocation").forEach(form => {
 
 document.querySelectorAll(".confirm-party-revocation").forEach(form => {
     form.addEventListener("submit", event => {
-        if (!window.confirm("Er du sikker på at du vil revokere brukarstaden? Dette kan ikkje angrast.")) {
+        if (!window.confirm("Revokeringa kan ikkje angrast. Vil du revokere brukarstaden?")) {
             event.preventDefault();
         }
     });

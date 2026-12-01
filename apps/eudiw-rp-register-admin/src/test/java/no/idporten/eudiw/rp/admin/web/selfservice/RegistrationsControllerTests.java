@@ -86,7 +86,7 @@ class RegistrationsControllerTests {
             .andExpect(status().isOk())
             .andExpect(model().attributeHasFieldErrors("searchFormAttr", "searchTerm"))
             .andExpect(content().string(containsString("role=\"alert\"")))
-            .andExpect(content().string(containsString("Ugyldig søk.")))
+            .andExpect(content().string(containsString("Bruk berre norske bokstavar, tal, mellomrom og symbola")))
             .andExpect(content().string(containsString("href=\"/registrations\"")))
             .andExpect(content().string(containsString("Vis alle registreringar")));
         verifyNoInteractions(registrationsService);

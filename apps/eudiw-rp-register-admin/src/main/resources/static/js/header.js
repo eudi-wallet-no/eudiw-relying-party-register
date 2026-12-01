@@ -12,7 +12,7 @@
     function setNavigationOpen(open) {
         toggle.setAttribute("aria-expanded", String(open));
         toggle.setAttribute("aria-label", open ? "Lukk meny" : "Meny");
-        toggleLabel.textContent = open ? "Lukk" : "Meny";
+        toggleLabel.textContent = open ? "Lukk meny" : "Meny";
     }
 
     toggle.addEventListener("click", () => {

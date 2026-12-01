@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="nb-no">
+<html xmlns:th="http://www.thymeleaf.org" lang="nn">
 <head>
     <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
     <title>Lag nytt access-sertifikat</title>
@@ -28,8 +28,8 @@
 
         <div th:if="${errorResponseMsgAttr == 'exception.error_response'}">
             <p class="ds-paragraph ds-validation-message">
-                Førespurnaden din ble avvist. Årsaka er anten intern feil eller
-                feil i CSR’en din. Sjekk CSR’en og prøv igjen, eller kontakt support.
+                Førespurnaden om sertifikat vart avvist. Kontroller CSR-en og prøv igjen,
+                eller kontakt brukarstøtta.
             </p>
         </div>
 

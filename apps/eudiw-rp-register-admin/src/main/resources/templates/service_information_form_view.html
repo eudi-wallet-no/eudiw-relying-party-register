@@ -19,7 +19,7 @@
                 <div th:replace="~{fragments/registration_fragments :: card_heading('Teneste', null)}"></div>
                 <div th:if="${#fields.hasErrors()}" class="ds-alert" data-color="danger"
                      role="alert" tabindex="-1" autofocus aria-labelledby="service-errors-heading">
-                    <h3 id="service-errors-heading" class="ds-heading" data-size="sm">Rett feila før du lagrar</h3>
+                    <h3 id="service-errors-heading" class="ds-heading" data-size="sm">Kontroller felta før du lagrar</h3>
                     <ul>
                         <li th:each="fieldError : ${#fields.detailedErrors()}"><a th:href="|#${fieldError.fieldName}|" th:text="${fieldError.message}"></a></li>
                     </ul>
@@ -70,15 +70,15 @@
                         <tr th:replace="~{fragments/details_tabs_fragments :: editable_text_row('phone', 'Telefon', 'Minst éin av tre', 'info', ${#fields.hasErrors('supportUri') and !serviceForm.hasContactInformation()})}"></tr>
                         <th:block th:with="service=${registration.relyingPartyService}">
                             <tr>
-                                <th scope="row">Tenesta er mellomledd<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+                                <th scope="row">Tenesta er mellomledd<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
                                 <td th:text="${service == null ? 'Ikkje registrert.' : (service.isIntermediary ? 'Ja' : 'Nei')}"></td>
                             </tr>
                             <tr>
-                                <th scope="row">Tenesta nyttar mellomledd<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+                                <th scope="row">Tenesta nyttar mellomledd<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
                                 <td th:text="${service?.usesIntermediaries == null ? 'Ikkje registrert.' : (#lists.isEmpty(service.usesIntermediaries) ? 'Nei' : #strings.listJoin(service.usesIntermediaries.![serviceIdentifier + ' (' + #strings.listJoin(identifier.![type + ': ' + identifier], ', ') + ') – ' + registryUri], ', '))}"></td>
                             </tr>
                             <tr>
-                                <th scope="row">Tenesta er aktiv<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+                                <th scope="row">Tenesta er aktiv<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
                                 <td th:text="${service == null ? 'Ikkje registrert.' : (service.active ? 'Ja' : 'Nei')}"></td>
                             </tr>
                         </th:block>
@@ -86,7 +86,7 @@
                     </table>
                 </div>
                 <div class="button-group">
-                    <button class="ds-button" type="submit">Lagre</button>
+                    <button class="ds-button" type="submit">Lagre endringar</button>
                     <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Avbryt</a>
                 </div>
             </div>

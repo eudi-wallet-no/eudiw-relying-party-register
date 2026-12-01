@@ -22,18 +22,18 @@ import java.util.List;
 @EqualsAndHashCode
 public class AdminCreateRelyingPartyForm {
 
-    @Orgnr(message = "Ugyldig organisasjonsnummer")
+    @Orgnr(message = "Kontroller organisasjonsnummeret og skriv det med ni siffer.")
     @NotNull
     private String orgno = "";
 
     @SaneStringConstraint(message =
-        "Ugyldig tenestenamn. Gyldige teikn er: norske bokstavar, tal, mellemrom og symbola "
+        "Bruk høgst 255 teikn. Bruk berre norske bokstavar, tal, mellomrom og symbola "
             + SaneStringValidator.ALLOWED_SYMBOLS)
-    @NotBlank(message = "Tenestenamn må fyllast ut")
+    @NotBlank(message = "Skriv inn tenestenamn.")
     private String tradeName = "";
 
     @Valid
-    @NotEmpty(message = "Brukarstaden må ha minst ein rolle valt")
+    @NotEmpty(message = "Vel minst ei rolle.")
     private List<RelyingPartyEntitlementFormField> entitlements = new ArrayList<>();
 
     public V2RegisterClient.CreateInstanceRequest toRequest() {

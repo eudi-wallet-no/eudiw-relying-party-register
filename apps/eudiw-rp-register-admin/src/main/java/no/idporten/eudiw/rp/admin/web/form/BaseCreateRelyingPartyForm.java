@@ -18,9 +18,9 @@ import java.util.List;
 public class BaseCreateRelyingPartyForm {
 
     @SaneStringConstraint(message =
-        "Ugyldig tenestenamn. Gyldige teikn er: norske bokstavar, tal, mellemrom og symbola "
+        "Bruk høgst 255 teikn. Bruk berre norske bokstavar, tal, mellomrom og symbola "
             + SaneStringValidator.ALLOWED_SYMBOLS)
-    @NotBlank(message = "Tenestenamn må fyllast ut")
+    @NotBlank(message = "Skriv inn tenestenamn.")
     private String tradeName = "";
 
     public static final List<V2RegisterClient.RoleRequest> DEFAULT_NON_ADMIN_ENTITLEMENTS =

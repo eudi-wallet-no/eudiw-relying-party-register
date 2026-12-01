@@ -26,7 +26,7 @@ const idxGen = idxGenerator();
 function makeDeleteButtonFor(elem) {
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
-    deleteButton.innerText = "Slett";
+    deleteButton.innerText = "Slett bevistype";
     deleteButton.addEventListener("click", () => elem.remove());
     deleteButton.className = "ds-button";
     deleteButton.dataset.variant = "secondary";

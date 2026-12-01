@@ -1,4 +1,4 @@
-<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="https://www.thymeleaf.org/extras/spring-security" lang="no-nn">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="https://www.thymeleaf.org/extras/spring-security" lang="nn">
 <th:block th:fragment="default_stylesheets_fragment">
     <link rel="stylesheet" th:href="@{/inter/inter.css}">
     <link rel="stylesheet" th:href="@{/css/index.css}">
@@ -158,6 +158,6 @@
 
 <div th:fragment="generic_invalid_input_field_error_msg(field_name)"
      class="ds-validation-message">
-    Tomt eller ugyldig teikn i obligatorisk felt. Gyldige teikn er norske
+    Fyll ut feltet med høgst 255 teikn. Bruk berre norske
     bokstavar, tal, mellomrom og symbola .,-:'&/
 </div>

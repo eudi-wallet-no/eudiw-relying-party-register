@@ -174,11 +174,13 @@ public class CsrControllerTests {
                     model().attributeDoesNotExist(CsrController.NEW_CERTIFICATE_ATTR),
                     header().doesNotExist("Location"));
             if (timeout) {
-                result.andExpect(content().string(containsString("Det har skjedd ein uventa feil")));
+                result.andExpectAll(
+                    content().string(containsString("Vi kan ikkje vise resultatet")),
+                    content().string(containsString("kontroller statusen før du prøver igjen")));
             } else {
                 result.andExpectAll(
                     model().attribute(CsrController.ERROR_RESPONSE_MSG_ATTR, "exception.error_response"),
-                    content().string(containsString("Førespurnaden din ble avvist")));
+                    content().string(containsString("Førespurnaden om sertifikat vart avvist")));
             }
         }
     }

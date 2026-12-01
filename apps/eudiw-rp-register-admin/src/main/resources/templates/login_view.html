@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="nb-no">
+<html xmlns:th="http://www.thymeleaf.org" lang="nn">
 <head>
     <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
     <title>Brukarstadsregister - logg inn</title>
@@ -31,31 +31,27 @@
              data-color="warning">
 
             <span th:case="'insufficient_authority'">
-                Beklager, du mangler påkrevde rettar. Sjekk at du har valt rett
-                innloggingsmetode, og kontakt oss dersom du meiner noko er gale.
+                Beklagar, kontoen har ikkje administratortilgang. Kontakt oss for å avklare tilgangen.
             </span>
 
             <span th:case="'invalid_authorization_details'">
-                Innlogginga feila på grunn av manglende eller ugyldig organisasjonskopling
-                i ID-tokenet ditt. Sjekk at du har valt rett innloggingsmetode og at du
-                har gyldige Altinn-tenestekoder (f.eks. tenestekode for daglege leiare,
-                eller en av Digdir sine sjølvbeteningsroller).
+                Vi kunne ikkje stadfeste kva verksemd du kan representere.
+                Kontroller tilgangen din til verksemda, eller kontakt oss.
             </span>
 
             <span th:case="'entra_id_not_allowed'">
-                Beklager, Entra ID-innlogging via Ansattporten er ikkje lov i
-                dette miljø. Det kan hende at du har fått tak i et innloggingslenke
-                fra en av test-miljøene vor.
+                Beklagar, Entra ID-innlogging via Ansattporten er ikkje tilgjengeleg i dette miljøet.
+                Bruk eit av innloggingsvala nedanfor.
             </span>
 
             <span th:case="'invalid_token'">
-                Beklager, me kjenner ikkje igjen ID-tokenet ditt. Det kan skyldes feil
-                i tokenet, feil klient-ID, eller slik. Kontakt oss hvis du meiner noko er gale.
+                Beklagar, vi kunne ikkje fullføre innlogginga med denne innloggingsmetoden.
+                Kontakt oss for hjelp med innlogginga.
             </span>
 
             <span th:case="*">
-                Beklager! Innlogginga feila av uventa årsak. Feilen har blitt logga og me
-                skal kikke nærmere på saken.
+                Beklagar, vi kunne ikkje fullføre innlogginga. Prøv å logge inn igjen.
+                Kontakt oss dersom du framleis ikkje kjem inn.
             </span>
         </div>
 
@@ -90,8 +86,8 @@
                 <a th:href="@{/oauth2/authorization/ansattporten(use_entra_id=true)}"
                    class="ds-card">
                     <h2 class="ds-heading">Med Entra ID</h2>
-                    Verksemder som er Digdir-kunde kan også bruke sin
-                    Microsoft-konto til tillsettpålogging.
+                    Verksemder som er Digdir-kundar kan òg bruke
+                    Microsoft-kontoen sin til tilsettinnlogging.
                 </a>
                 <th:block th:if="${@environment.matchesProfiles('docker | systest | test')}">
                     <a th:href="@{/oauth2/authorization/ansattporten(use_synthetic_reportee=true)}"
@@ -111,7 +107,7 @@
                     </h2>
                     <a th:href="@{/oauth2/authorization/entra}"
                        class="ds-button">
-                        Via Microsoft Entra-ID
+                        Logg inn med Microsoft Entra ID
                     </a>
                 </div>
             </th:block>

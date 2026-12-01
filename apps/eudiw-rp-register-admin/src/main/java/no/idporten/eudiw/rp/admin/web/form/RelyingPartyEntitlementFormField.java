@@ -14,7 +14,7 @@ public class RelyingPartyEntitlementFormField {
 
     private String entitlement;
 
-    @URL(protocol = "https", message = "URL'en er ikkje ein gyldig HTTPS-URL")
+    @URL(protocol = "https", message = "Skriv ein fullstendig HTTPS-URL, til dømes https://utsteder.no.")
     private String credentialIssuerUrl;
 
     @EqualsAndHashCode.Exclude

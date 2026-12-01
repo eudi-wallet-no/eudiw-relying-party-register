@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="nb-no">
+<html xmlns:th="http://www.thymeleaf.org" lang="nn">
 <head>
     <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
     <title>Brukarstad finst ikkje</title>
@@ -14,18 +14,18 @@
         </h1>
 
         <p class="ds-paragraph">
-            Brukarstad ikkje funne for ID/organisasjonsnummer:
+            Brukarstad er ikkje funnen for ID/organisasjonsnummer:
             <span th:text="${requestedIdOrOrgnoAttr}"></span>.
         </p>
 
         <p class="ds-paragraph">
-            Sjekk om rett verdi og prøv på ny eller rapporter bug i Jira om du
-            trur noko er gale.
+            Kontroller ID-en eller organisasjonsnummeret.
+            Gå til startsida for å søkje etter brukarstaden.
         </p>
 
         <p class="ds-paragraph">
             <a th:href="@{/}" class="ds-button">
-                Heim
+                Gå til startsida
             </a>
         </p>
     </main>
