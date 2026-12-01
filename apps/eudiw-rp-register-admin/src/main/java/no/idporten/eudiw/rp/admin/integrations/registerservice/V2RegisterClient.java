@@ -3,15 +3,16 @@ package no.idporten.eudiw.rp.admin.integrations.registerservice;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEaaResource;
-import no.idporten.eudiw.rp.admin.web.resource.certificates.RelyingPartyCertificateResource;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
+import no.idporten.eudiw.rp.admin.web.resource.IntendedUsePolicyTypeResource;
+import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEaaResource;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.resource.PagedResponse;
+import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
+import no.idporten.eudiw.rp.admin.web.resource.certificates.RelyingPartyCertificateResource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
@@ -44,6 +45,19 @@ public class V2RegisterClient {
             .body(request)
             .retrieve()
             .toBodilessEntity();
+    }
+
+    public List<IntendedUsePolicyTypeResource> getIntendedUsePolicyTypes() {
+        List<IntendedUsePolicyTypeResource> policyTypes = restClient.get()
+            .uri("/intended-use-policy-types")
+            .retrieve()
+            .body(new ParameterizedTypeReference<>() {});
+        if (policyTypes == null || policyTypes.isEmpty()
+            || policyTypes.stream().anyMatch(type -> type == null || type.value() == null || type.label() == null)) {
+            throw new UnrecognizedErrorResponseException(
+                "Unable to retrieve Intended Use policy types from register service: response is empty or incomplete");
+        }
+        return policyTypes;
     }
 
     public void revokeIntendedUse(UUID serviceId, UUID intendedUseId) {

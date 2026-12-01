@@ -91,7 +91,7 @@
                     <select class="ds-input" id="privacyPolicyType" th:field="*{privacyPolicyType}"
                             th:aria-invalid="${#fields.hasErrors('privacyPolicyType')}"
                             th:aria-describedby="${#fields.hasErrors('privacyPolicyType')} ? 'privacy-policy-type-error'">
-                        <option th:each="type : ${intendedUseForm.privacyPolicyTypes}"
+                        <option th:each="type : ${privacyPolicyTypes}"
                                 th:value="${type.value}" th:text="${type.label}"></option>
                     </select>
                     <p id="privacy-policy-type-error" th:if="${#fields.hasErrors('privacyPolicyType')}"

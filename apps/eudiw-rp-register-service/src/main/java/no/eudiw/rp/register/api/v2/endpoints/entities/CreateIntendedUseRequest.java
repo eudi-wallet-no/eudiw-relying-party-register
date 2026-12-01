@@ -10,6 +10,7 @@ import no.eudiw.rp.register.api.v2.resource.MultiLangStringResource;
 import no.eudiw.rp.register.api.v2.resource.PolicyResource;
 import no.eudiw.rp.register.domain.Credential;
 import no.eudiw.rp.register.domain.IntendedUse;
+import no.eudiw.rp.register.domain.IntendedUsePolicyType;
 import no.eudiw.rp.register.domain.Policy;
 
 import java.time.LocalDate;
@@ -23,12 +24,10 @@ public record CreateIntendedUseRequest(
     @NotEmpty List<@NotNull @Valid PolicyResource> privacyPolicy,
     @NotEmpty List<@NotNull @Valid CredentialResource> credentials
 ) {
-    private static final String PRIVACY_STATEMENT_TYPE = "http://data.europa.eu/eudi/policy/privacy-statement";
-
-    @AssertTrue(message = "invalid_privacy_policy_type; allowed values: " + PRIVACY_STATEMENT_TYPE)
+    @AssertTrue(message = "invalid_privacy_policy_type")
     public boolean hasValidPrivacyPolicyTypes() {
         return privacyPolicy == null || privacyPolicy.stream()
-            .allMatch(policy -> policy == null || PRIVACY_STATEMENT_TYPE.equals(policy.type()));
+            .allMatch(policy -> policy == null || IntendedUsePolicyType.isAllowed(policy.type()));
     }
 
     public IntendedUse toDomain() {

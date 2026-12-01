@@ -499,6 +499,16 @@ class V2ApiIntegrationTest {
         stored.forEach(intendedUse -> assertEquals(expectedPolicies, intendedUse.get("privacyPolicy")));
     }
 
+    @Test
+    @DisplayName("Should list valid Intended Use privacy policy types")
+    void shouldListValidIntendedUsePrivacyPolicyTypes() throws Exception {
+        JsonNode policyTypes = read(get("/v2/intended-use-policy-types"));
+
+        assertEquals(1, policyTypes.size());
+        assertEquals(PRIVACY_STATEMENT_TYPE, policyTypes.get(0).get("value").asString());
+        assertEquals("Personvernerklæring", policyTypes.get(0).get("label").asString());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
         "PrivacyPolicy",
@@ -791,6 +801,7 @@ class V2ApiIntegrationTest {
         Registration registration = createRegistration();
         for (MockHttpServletRequestBuilder builder : List.of(
             get(registration.relyingPartyPath()), get("/v2/services"), get("/v2/instances"), get("/v2/entitlements"),
+            get("/v2/intended-use-policy-types"),
             get("/v2/registrations/" + registration.relyingPartyInstanceId()),
             post("/v2/relying-parties"), post("/v2/instances"), post(registration.relyingPartyPath() + "/services"),
             post(registration.relyingPartyServicePath() + "/instances"),

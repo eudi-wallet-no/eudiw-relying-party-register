@@ -7,6 +7,7 @@ import no.idporten.eudiw.rp.admin.service.exception.IntendedUseRevocationUnconfi
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.web.form.IntendedUseForm;
 import no.idporten.eudiw.rp.admin.web.form.IntendedUseMapper;
+import no.idporten.eudiw.rp.admin.web.resource.IntendedUsePolicyTypeResource;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.security.UserAuthorityService;
 import no.idporten.logging.audit.Audit;
@@ -26,6 +27,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
 import java.util.UUID;
 
 @Controller
@@ -53,11 +55,15 @@ public class IntendedUseController {
     ) {
         // TODO: Legg inn kontroll mot revokert/inaktiv status før oppretting av føremål.
         var registration = getAuthorizedRegistration(id);
+        var privacyPolicyTypes = relyingPartiesService.getIntendedUsePolicyTypes();
         var form = new IntendedUseForm();
+        if (!privacyPolicyTypes.isEmpty()) {
+            form.setPrivacyPolicyType(privacyPolicyTypes.getFirst().value());
+        }
         form.getCredentials().add(new IntendedUseForm.Credential());
         var bindingResult = new BeanPropertyBindingResult(form, FORM_ATTR);
 
-        return formView(registration, form, bindingResult, returnUrl);
+        return formView(registration, form, bindingResult, returnUrl, privacyPolicyTypes);
     }
 
     @Audit(auditId = "RELYING-PARTY-INTENDED-USE-CREATED", includeResult = false, includeParameters = false)
@@ -70,17 +76,18 @@ public class IntendedUseController {
     ) {
         // TODO: Legg inn kontroll mot revokert/inaktiv status før oppretting av føremål.
         var registration = getAuthorizedRegistration(id);
+        var privacyPolicyTypes = relyingPartiesService.getIntendedUsePolicyTypes();
         form.addDefaultPurposeRow();
-        validateForm(form, bindingResult);
+        validateForm(form, bindingResult, privacyPolicyTypes);
 
         if (bindingResult.hasErrors()) {
-            return formView(registration, form, bindingResult, returnUrl);
+            return formView(registration, form, bindingResult, returnUrl, privacyPolicyTypes);
         }
 
         IntendedUseMapper.MappingResult mappingResult = IntendedUseMapper.toCreateRequest(form);
         if (mappingResult.hasError()) {
             bindingResult.rejectValue(mappingResult.errorField(), mappingResult.errorCode(), mappingResult.errorMessage());
-            return formView(registration, form, bindingResult, returnUrl);
+            return formView(registration, form, bindingResult, returnUrl, privacyPolicyTypes);
         }
 
         try {
@@ -88,11 +95,11 @@ public class IntendedUseController {
         } catch (NotFoundException exception) {
             bindingResult.reject("inactive",
                 "Tenesta eller brukarstaden er ikkje lenger tilgjengeleg. Kontroller statusen og prøv igjen.");
-            return formView(registration, form, bindingResult, returnUrl);
+            return formView(registration, form, bindingResult, returnUrl, privacyPolicyTypes);
         } catch (BadRequestException exception) {
             bindingResult.reject("rejected",
                 "Verdiane kunne ikkje lagrast. Kontroller føremålet, adressa til personvernreglane og attributtstiane.");
-            return formView(registration, form, bindingResult, returnUrl);
+            return formView(registration, form, bindingResult, returnUrl, privacyPolicyTypes);
         }
 
         return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
@@ -128,7 +135,11 @@ public class IntendedUseController {
         return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
     }
 
-    private void validateForm(IntendedUseForm form, BindingResult bindingResult) {
+    private void validateForm(
+        IntendedUseForm form,
+        BindingResult bindingResult,
+        List<IntendedUsePolicyTypeResource> privacyPolicyTypes
+    ) {
         if (!form.hasCompletePurposes()) {
             bindingResult.rejectValue("purpose", "incomplete",
                 "Fyll ut både språk og føremål på kvar linje.");
@@ -140,7 +151,7 @@ public class IntendedUseController {
                 "Kvart språk kan berre ha eitt føremål.");
         }
 
-        if (!form.hasValidPrivacyPolicyType()) {
+        if (!form.hasValidPrivacyPolicyType(privacyPolicyTypes)) {
             bindingResult.rejectValue("privacyPolicyType", "invalid",
                 "Vel ein gyldig type personvernreglar.");
         }
@@ -155,12 +166,14 @@ public class IntendedUseController {
         RelyingPartyResource registration,
         IntendedUseForm form,
         BindingResult bindingResult,
-        String returnUrl
+        String returnUrl,
+        List<IntendedUsePolicyTypeResource> privacyPolicyTypes
     ) {
         form.addDefaultPurposeRow();
         ModelAndView modelAndView = new ModelAndView("intended_use_form_view");
         modelAndView.addAllObjects(bindingResult.getModel());
         modelAndView.addObject("registration", registration);
+        modelAndView.addObject("privacyPolicyTypes", privacyPolicyTypes);
         modelAndView.addObject("emptyCredential", new IntendedUseForm.Credential());
         modelAndView.addObject("returnUrl", DetailedViewController.validSearchUrl(returnUrl));
         modelAndView.addObject("detailsUrl", DetailedViewController.detailsUrl(registration.id(), returnUrl));
