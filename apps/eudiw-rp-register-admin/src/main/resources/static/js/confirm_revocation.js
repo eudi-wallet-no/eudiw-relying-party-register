@@ -8,7 +8,7 @@ document.querySelectorAll(".confirm-revocation").forEach(form => {
 
 document.querySelectorAll(".confirm-intended-use-revocation").forEach(form => {
     form.addEventListener("submit", event => {
-        if (!window.confirm(`Vil du revokere føremålet «${form.dataset.intendedUseName}» (${form.dataset.intendedUseIdentifier})?`)) {
+        if (!window.confirm(`Vil du revokere føremålet «${form.dataset.intendedUseName}»?`)) {
             event.preventDefault();
         }
     });

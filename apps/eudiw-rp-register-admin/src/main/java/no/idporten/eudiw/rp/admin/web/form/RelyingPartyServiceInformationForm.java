@@ -25,7 +25,7 @@ public class RelyingPartyServiceInformationForm {
     private static final Pattern LANGUAGE_TAG = Pattern.compile("[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*");
 
     @SaneStringConstraint(message =
-        "Ugyldig tenestenamn. Gyldige teikn er: norske bokstavar, tal, mellemrom og symbola "
+        "Ugyldig tenestenamn. Gyldige teikn er: norske bokstavar, tal, mellomrom og symbola "
             + SaneStringValidator.ALLOWED_SYMBOLS)
     @NotBlank(message = "Skriv inn tenestenamn.")
     private String serviceTradeName;

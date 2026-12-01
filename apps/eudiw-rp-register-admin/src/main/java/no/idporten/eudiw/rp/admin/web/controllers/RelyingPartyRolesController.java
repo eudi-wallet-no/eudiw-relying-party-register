@@ -78,7 +78,7 @@ public class RelyingPartyRolesController {
                 return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
             } catch (BadRequestException e) {
                 bindingResult.reject("rejected",
-                    "Endringen kunne ikke lagres. Kontroller rollene. Roller med utstedersertifikat kan ikke fjernes.");
+                    "Endringa kunne ikkje lagrast. Kontroller rollene. Roller med utferdarsertifikat kan ikkje fjernast.");
             }
         }
 
@@ -140,7 +140,7 @@ public class RelyingPartyRolesController {
 
     private void validateAdministratorSelectedRole(InstanceRolesForm form, BindingResult bindingResult) {
         if (userAuthorityService.userHasAdminAuthority() && form.selectedEntitlements().isEmpty()) {
-            bindingResult.reject("noRoleSelected", "Brukerstedet må ha minst ei rolle");
+            bindingResult.reject("noRoleSelected", "Brukarstaden må ha minst ei rolle");
         }
     }
 

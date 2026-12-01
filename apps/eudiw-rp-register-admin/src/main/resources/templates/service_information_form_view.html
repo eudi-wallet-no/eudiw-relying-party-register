@@ -70,15 +70,15 @@
                         <tr th:replace="~{fragments/details_tabs_fragments :: editable_text_row('phone', 'Telefon', 'Minst éin av tre', 'info', ${#fields.hasErrors('supportUri') and !serviceForm.hasContactInformation()})}"></tr>
                         <th:block th:with="service=${registration.relyingPartyService}">
                             <tr>
-                                <th scope="row">Tenesta er mellomledd<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+                                <th scope="row">Tenesta er mellomledd<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
                                 <td th:text="${service == null ? 'Ikkje registrert.' : (service.isIntermediary ? 'Ja' : 'Nei')}"></td>
                             </tr>
                             <tr>
-                                <th scope="row">Tenesta nyttar mellomledd<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+                                <th scope="row">Tenesta nyttar mellomledd<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
                                 <td th:text="${service?.usesIntermediaries == null ? 'Ikkje registrert.' : (#lists.isEmpty(service.usesIntermediaries) ? 'Nei' : #strings.listJoin(service.usesIntermediaries.![serviceIdentifier + ' (' + #strings.listJoin(identifier.![type + ': ' + identifier], ', ') + ') – ' + registryUri], ', '))}"></td>
                             </tr>
                             <tr>
-                                <th scope="row">Tenesta er aktiv<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+                                <th scope="row">Tenesta er aktiv<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
                                 <td th:text="${service == null ? 'Ikkje registrert.' : (service.active ? 'Ja' : 'Nei')}"></td>
                             </tr>
                         </th:block>

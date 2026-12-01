@@ -21,7 +21,7 @@
             </textarea>
             <div th:if="${#fields.hasErrors('csrField')}"
                  class="ds-validation-message">
-                Lagt inn CSR er ikkje et gyldig CSR.
+                CSR-en som er lagd inn, er ikkje gyldig.
             </div>
         </div>
 
@@ -60,7 +60,7 @@
         </div>
         <div th:if="${#fields.hasErrors('entitlement')}"
              class="ds-validation-message">
-            Må velge ein rolle.
+            Du må velje ei rolle.
         </div>
     </fieldset>
 
@@ -80,7 +80,7 @@
             </textarea>
             <div th:if="${#fields.hasErrors('csrField')}"
                  class="ds-validation-message">
-                Lagt inn CSR er ikkje et gyldig CSR.
+                CSR-en som er lagd inn, er ikkje gyldig.
             </div>
         </div>
 
@@ -107,7 +107,7 @@
             <td th:text="${cert.subjectDn}"></td>
         </tr>
         <tr>
-            <th scope="row">Utstedar</th>
+            <th scope="row">Utferdar</th>
             <td th:text="${cert.issuerDn}"></td>
         </tr>
         <tr>
@@ -141,7 +141,7 @@
             <td th:text="${cert.subjectDn}"></td>
         </tr>
         <tr>
-            <th scope="row">Utstedar</th>
+            <th scope="row">Utferdar</th>
             <td th:text="${cert.issuerDn}"></td>
         </tr>
         <tr>

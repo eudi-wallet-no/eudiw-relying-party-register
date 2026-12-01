@@ -15,7 +15,7 @@
                     <tr>
                         <th scope="col">Serienummer</th>
                         <th scope="col">Subjekt</th>
-                        <th scope="col">Utstedar</th>
+                        <th scope="col">Utferdar</th>
                         <th scope="col">Gyldig frå</th>
                         <th scope="col">Gyldig til</th>
                         <th scope="col">Status</th>
@@ -87,7 +87,7 @@
                     <th scope="col">Rolle</th>
                     <th scope="col">Serienummer</th>
                     <th scope="col">Subjekt</th>
-                    <th scope="col">Utstedar</th>
+                    <th scope="col">Utferdar</th>
                     <th scope="col">Gyldig frå</th>
                     <th scope="col">Gyldig til</th>
                     <th scope="col">Status</th>
@@ -340,18 +340,18 @@
 
             <div class="registration-data-section">
                 <div class="registration-section-bar">
-                    <h3 class="ds-heading" data-size="sm">Roller og utstedar-URL-ar for tenesta</h3>
+                    <h3 class="ds-heading" data-size="sm">Roller og utferdar-URL-ar for tenesta</h3>
                     <a th:href="${'/service/credential-issuer-urls/edit/' + relyingPartyResource.id + '?returnUrl=' + #uris.escapeQueryParam(searchUrlAttr ?: '/search')}"
-                       class="ds-button fit-width" data-variant="secondary" data-size="sm">Rediger roller og utstedar-URL-ar</a>
+                       class="ds-button fit-width" data-variant="secondary" data-size="sm">Rediger roller og utferdar-URL-ar</a>
                 </div>
-                <p class="ds-paragraph">Instansane vel mellom rollene til tenesta. Utstedar-URL-en er felles for instansane som har same rolle.</p>
+                <p class="ds-paragraph">Instansane vel mellom rollene til tenesta. Utferdar-URL-en er felles for instansane som har same rolle.</p>
             </div>
         </details>
     </section>
 
     <section class="ds-card registration-card">
         <details class="ds-details">
-            <summary><h2 class="ds-heading" data-size="sm">Instanser</h2></summary>
+            <summary><h2 class="ds-heading" data-size="sm">Instansar</h2></summary>
             <div>
             <div class="registration-data-section">
             <div class="registration-section-bar">
@@ -370,7 +370,7 @@
                     <thead>
                         <tr>
                             <th scope="col">Rolle</th>
-                            <th scope="col">Utstedar-URL frå tenesta</th>
+                            <th scope="col">Utferdar-URL frå tenesta</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -500,7 +500,7 @@
             <form method="post" class="confirm-intended-use-revocation"
                   th:if="${relyingPartyResource.canRevokeIntendedUses() and intendedUse.revokedAt == null}"
                   th:action="@{/service/intended-use/revoke/{id}/{intendedUseId}(id=${relyingPartyResource.id},intendedUseId=${intendedUse.id})}"
-                  th:attr="data-intended-use-name=${intendedUse.displayLabel},data-intended-use-identifier=${intendedUse.intendedUseIdentifier}">
+                  th:attr="data-intended-use-name=${intendedUse.displayLabel}">
                 <input type="hidden" name="returnUrl" th:value="${searchUrlAttr ?: '/search'}">
                 <button type="submit" class="ds-button" data-variant="secondary" data-color="danger" data-size="sm">Revoker føremål</button>
             </form>
@@ -513,7 +513,7 @@
         <div class="ds-card__block">
             <div th:replace="~{fragments/registration_fragments :: card_heading('Registreringsstatus', null)}"></div>
             <p class="ds-paragraph">
-                Rollene til ein deaktivert registrering blir ikkje publiserte, og det kan ikkje utferdast nye sertifikat. Brukarstaden og tenesta blir framleis publiserte.
+                Rollene til ei deaktivert registrering blir ikkje publiserte, og det kan ikkje utferdast nye sertifikat. Brukarstaden og tenesta blir framleis publiserte.
                 Eksisterande sertifikat må tilbakekallast separat. Gjeld berre denne registreringa.
             </p>
             <p class="ds-paragraph" id="registration-status-blocked"
@@ -602,15 +602,15 @@
             </td>
         </tr>
         <tr>
-            <th scope="row">Sektor<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+            <th scope="row">Sektor<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
             <td th:text="${relyingPartyResource.publicSector ? 'Offentleg' : 'Privat'}"></td>
         </tr>
         <tr>
-            <th scope="row">Leverandørtype<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+            <th scope="row">Leverandørtype<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
             <td th:text="${relyingPartyResource.relyingParty?.providerType == null ? 'Ikkje registrert.' : relyingPartyResource.relyingParty.providerType}"></td>
         </tr>
         <tr>
-            <th scope="row">Juridisk namn<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+            <th scope="row">Juridisk namn<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
             <td>
                 <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.legalPerson?.legalName)}">Ikkje registrert.</em>
                 <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.legalPerson?.legalName)}">
@@ -629,7 +629,7 @@
             </td>
         </tr>
         <tr>
-            <th scope="row">Identifikatorar<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+            <th scope="row">Identifikatorar<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
             <td>
                 <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.identifier)}">Ikkje registrert.</em>
                 <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.identifier)}">
@@ -698,11 +698,11 @@
             </td>
         </tr>
         <tr>
-            <th scope="row">Registeradresse<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+            <th scope="row">Registeradresse<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
             <td class="break-word" th:text="${relyingPartyResource.relyingParty?.registryUri ?: 'Ikkje registrert.'}"></td>
         </tr>
         <tr>
-            <th scope="row">Tilsynsmyndigheit<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+            <th scope="row">Tilsynsmyndigheit<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skriveverna</span></th>
             <td th:with="supervisoryAuthority=${relyingPartyResource.relyingParty?.supervisoryAuthority}">
                 <em th:if="${supervisoryAuthority == null}">Ikkje registrert.</em>
                 <ul th:unless="${supervisoryAuthority == null}">

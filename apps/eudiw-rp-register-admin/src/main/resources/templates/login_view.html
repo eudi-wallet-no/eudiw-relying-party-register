@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="nb-no">
+<html xmlns:th="http://www.thymeleaf.org" lang="nn">
 <head>
     <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
     <title>Brukarstadsregister - logg inn</title>
@@ -31,31 +31,31 @@
              data-color="warning">
 
             <span th:case="'insufficient_authority'">
-                Beklager, du mangler påkrevde rettar. Sjekk at du har valt rett
+                Orsak, du manglar påkravde rettar. Sjekk at du har valt rett
                 innloggingsmetode, og kontakt oss dersom du meiner noko er gale.
             </span>
 
             <span th:case="'invalid_authorization_details'">
-                Innlogginga feila på grunn av manglende eller ugyldig organisasjonskopling
+                Innlogginga feila på grunn av manglande eller ugyldig organisasjonskopling
                 i ID-tokenet ditt. Sjekk at du har valt rett innloggingsmetode og at du
-                har gyldige Altinn-tenestekoder (f.eks. tenestekode for daglege leiare,
-                eller en av Digdir sine sjølvbeteningsroller).
+                har gyldige Altinn-tenestekodar (t.d. tenestekode for daglege leiarar,
+                eller ei av Digdir sine sjølvbeteningsroller).
             </span>
 
             <span th:case="'entra_id_not_allowed'">
-                Beklager, Entra ID-innlogging via Ansattporten er ikkje lov i
-                dette miljø. Det kan hende at du har fått tak i et innloggingslenke
-                fra en av test-miljøene vor.
+                Orsak, Entra ID-innlogging via Ansattporten er ikkje tillaten i
+                dette miljøet. Det kan hende at du har fått tak i ei innloggingslenke
+                frå eit av testmiljøa våre.
             </span>
 
             <span th:case="'invalid_token'">
-                Beklager, me kjenner ikkje igjen ID-tokenet ditt. Det kan skyldes feil
-                i tokenet, feil klient-ID, eller slik. Kontakt oss hvis du meiner noko er gale.
+                Orsak, me kjenner ikkje att ID-tokenet ditt. Det kan kome av feil
+                i tokenet, feil klient-ID, eller liknande. Kontakt oss dersom du meiner noko er gale.
             </span>
 
             <span th:case="*">
-                Beklager! Innlogginga feila av uventa årsak. Feilen har blitt logga og me
-                skal kikke nærmere på saken.
+                Orsak! Innlogginga feila av uventa årsak. Feilen er logga og me
+                skal sjå nærare på saka.
             </span>
         </div>
 
@@ -90,8 +90,8 @@
                 <a th:href="@{/oauth2/authorization/ansattporten(use_entra_id=true)}"
                    class="ds-card">
                     <h2 class="ds-heading">Med Entra ID</h2>
-                    Verksemder som er Digdir-kunde kan også bruke sin
-                    Microsoft-konto til tillsettpålogging.
+                    Verksemder som er Digdir-kundar kan òg bruke
+                    Microsoft-kontoen sin til tilsettinnlogging.
                 </a>
                 <th:block th:if="${@environment.matchesProfiles('docker | systest | test')}">
                     <a th:href="@{/oauth2/authorization/ansattporten(use_synthetic_reportee=true)}"

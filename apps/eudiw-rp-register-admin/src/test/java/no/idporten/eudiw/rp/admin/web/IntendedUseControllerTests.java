@@ -81,7 +81,8 @@ class IntendedUseControllerTests {
         private final UUID intendedUseId = new UUID(0, 2170);
         private final RelyingPartyResource.IntendedUseDetails intendedUse =
             new RelyingPartyResource.IntendedUseDetails(intendedUseId, "urn:test:age-verification",
-                "2026-01-01", null, List.of(), List.of(), List.of());
+                "2026-01-01", null, List.of(), List.of(),
+                List.of(new RelyingPartyResource.CredentialDetails("dc+sd-jwt", Map.of(), List.of(), "Test")));
 
         @BeforeEach
         void setUpActiveParents() {
@@ -90,8 +91,8 @@ class IntendedUseControllerTests {
 
         @ParameterizedTest
         @ValueSource(booleans = {false, true})
-        @DisplayName("Should revoke the selected IntendedUse for an admin or the owning organisation")
-        void shouldRevokeTheSelectedIntendedUseForAnAdminOrTheOwningOrganisation(boolean selfService) throws Exception {
+        @DisplayName("Should revoke the selected IntendedUse and show its name for an admin or the owning organisation")
+        void shouldRevokeTheSelectedIntendedUseAndShowItsNameForAnAdminOrTheOwningOrganisation(boolean selfService) throws Exception {
             var request = revokeRequest().param("returnUrl", "/search?orgno=" + registration.orgno());
 
             if (selfService) {
@@ -101,7 +102,7 @@ class IntendedUseControllerTests {
 
             mockMvc.perform(request).andExpectAll(status().is3xxRedirection(),
                 redirectedUrl("/details/" + registration.id() + "?returnUrl=%2Fsearch%3Forgno%3D" + registration.orgno()),
-                flash().attribute("intendedUseSuccess", "Føremålet urn:test:age-verification er revokert."));
+                flash().attribute("intendedUseSuccess", "Føremålet «Test» er revokert."));
             verify(relyingPartiesService).revokeIntendedUse(registration.relyingPartyServiceId(), intendedUseId);
         }
 

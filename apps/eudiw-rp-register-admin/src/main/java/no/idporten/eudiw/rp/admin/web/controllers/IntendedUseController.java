@@ -123,7 +123,7 @@ public class IntendedUseController {
         }
 
         redirectAttributes.addFlashAttribute("intendedUseSuccess",
-            "Føremålet %s er revokert.".formatted(intendedUse.intendedUseIdentifier()));
+            "Føremålet «%s» er revokert.".formatted(intendedUse.getDisplayLabel()));
 
         return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
     }

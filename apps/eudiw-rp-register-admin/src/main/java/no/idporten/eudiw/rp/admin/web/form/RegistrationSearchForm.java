@@ -10,7 +10,7 @@ public class RegistrationSearchForm {
 
     @Size(max = 255, message = "Ugyldig søk. Maks 255 teikn.")
     @SaneStringConstraint(message =
-        "Ugyldig søk. Gyldige teikn er: norske bokstavar, tal, mellemrom og symbola "
+        "Ugyldig søk. Gyldige teikn er: norske bokstavar, tal, mellomrom og symbola "
             + SaneStringValidator.ALLOWED_SYMBOLS,
         nullable = false)
     private String searchTerm = "";

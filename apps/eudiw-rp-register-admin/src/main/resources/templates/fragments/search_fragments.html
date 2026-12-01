@@ -69,7 +69,7 @@
                            name="hideSyntheticOrgnos"
                            value="true"
                            th:checked="*{hideSyntheticOrgnos}">
-                    <span>Gjem syntetiske orgnummer</span>
+                    <span>Skjul syntetiske orgnummer</span>
                 </label>
                 <label class="ds-chip">
                     <input id="includeInactive"
@@ -128,7 +128,7 @@
              class="ds-alert"
              data-color="info"
              role="status">
-            <p class="ds-paragraph">Fann ingen brukarstader som matcher søket.</p>
+            <p class="ds-paragraph">Fann ingen brukarstader som samsvarar med søket.</p>
         </div>
 
         <div th:unless="${#lists.isEmpty(resultsPage)}" class="table-wrap"
