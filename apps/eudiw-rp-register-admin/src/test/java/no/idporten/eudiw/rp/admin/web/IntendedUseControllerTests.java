@@ -203,6 +203,34 @@ class IntendedUseControllerTests {
         verify(relyingPartiesService, never()).createIntendedUse(any(), any());
     }
 
+    @Test
+    @DisplayName("Should display the privacy statement as the selected policy type")
+    void shouldDisplayThePrivacyStatementAsTheSelectedPolicyType() throws Exception {
+        var result = mockMvc.perform(get("/service/intended-use/create/" + registration.id()))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        assertEquals(1, submittedForm(result).getPrivacyPolicyTypes().size());
+        String html = result.getResponse().getContentAsString();
+        assertTrue(html.contains("id=\"privacyPolicyType\""));
+        assertTrue(html.contains("value=\"http://data.europa.eu/eudi/policy/privacy-statement\" selected=\"selected\""));
+        assertTrue(html.contains(">Personvernerklæring</option>"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "PrivacyPolicy", "http://data.europa.eu/eudi/policy/privacy-policy"})
+    @DisplayName("Should reject an unsupported policy type without saving the intended use")
+    void shouldRejectAnUnsupportedPolicyTypeWithoutSavingTheIntendedUse(String invalidType) throws Exception {
+        mockMvc.perform(manualSubmission(registration.id()).with(submission -> {
+                submission.setParameter("privacyPolicyType", invalidType);
+                return submission;
+            }))
+            .andExpectAll(status().isOk(), view().name("intended_use_form_view"),
+                model().attributeHasFieldErrors("intendedUseForm", "privacyPolicyType"));
+
+        verify(relyingPartiesService, never()).createIntendedUse(any(), any());
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     @DisplayName("Should deny access when the user lacks access to the registration organization")
@@ -417,6 +445,7 @@ class IntendedUseControllerTests {
         return post("/service/intended-use/create/" + id).with(csrf())
             .param("purpose[0].lang", "nn")
             .param("purpose[0].content", "Identifisere brukaren")
+            .param("privacyPolicyType", "http://data.europa.eu/eudi/policy/privacy-statement")
             .param("privacyPolicyUri", "https://example.test/privacy")
             .param("credentials[0].name", "Norsk ID-bevis")
             .param("credentials[0].vct", "urn:example:norsk-id")

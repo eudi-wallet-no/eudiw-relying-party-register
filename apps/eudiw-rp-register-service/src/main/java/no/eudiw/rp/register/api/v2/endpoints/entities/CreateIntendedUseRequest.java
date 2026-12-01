@@ -1,6 +1,8 @@
 package no.eudiw.rp.register.api.v2.endpoints.entities;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import no.eudiw.rp.register.api.v2.resource.CredentialResource;
@@ -17,9 +19,18 @@ import java.util.UUID;
 
 public record CreateIntendedUseRequest(
     @NotEmpty List<@NotNull @Valid MultiLangStringResource> purpose,
+    @Schema(description = "Each policy type must be http://data.europa.eu/eudi/policy/privacy-statement.")
     @NotEmpty List<@NotNull @Valid PolicyResource> privacyPolicy,
     @NotEmpty List<@NotNull @Valid CredentialResource> credentials
 ) {
+    private static final String PRIVACY_STATEMENT_TYPE = "http://data.europa.eu/eudi/policy/privacy-statement";
+
+    @AssertTrue(message = "invalid_privacy_policy_type; allowed values: " + PRIVACY_STATEMENT_TYPE)
+    public boolean hasValidPrivacyPolicyTypes() {
+        return privacyPolicy == null || privacyPolicy.stream()
+            .allMatch(policy -> policy == null || PRIVACY_STATEMENT_TYPE.equals(policy.type()));
+    }
+
     public IntendedUse toDomain() {
         return toDomain(LocalDate.now(ZoneOffset.UTC).toString());
     }

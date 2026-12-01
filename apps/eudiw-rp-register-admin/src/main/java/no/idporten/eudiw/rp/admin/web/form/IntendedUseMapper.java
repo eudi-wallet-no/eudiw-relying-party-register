@@ -15,8 +15,6 @@ import java.util.function.Predicate;
 
 public final class IntendedUseMapper {
 
-    public static final String PRIVACY_STATEMENT_TYPE = "http://data.europa.eu/eudi/policy/privacy-statement";
-
     private static final String SD_JWT_FORMAT = "dc+sd-jwt";
     private static final String MDOC_FORMAT = "mso_mdoc";
     private static final JsonMapper CLAIM_PATH_MAPPER = JsonMapper.builder()
@@ -140,7 +138,7 @@ public final class IntendedUseMapper {
     ) {
         List<V2RegisterClient.IntendedUsePurpose> purpose = mapPurposes(form.getPurpose());
         List<V2RegisterClient.IntendedUsePolicy> privacyPolicy = List.of(
-            new V2RegisterClient.IntendedUsePolicy(PRIVACY_STATEMENT_TYPE, form.getPrivacyPolicyUri().strip()));
+            new V2RegisterClient.IntendedUsePolicy(form.getPrivacyPolicyType(), form.getPrivacyPolicyUri().strip()));
 
         return MappingResult.success(new V2RegisterClient.CreateIntendedUseRequest(
             purpose,
