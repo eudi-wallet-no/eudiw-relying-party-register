@@ -56,6 +56,13 @@ html {
     padding-block-start: var(--ds-size-6);
     border-block-start: var(--ds-border-width-default) solid var(--ds-color-neutral-border-subtle);
 }
+.intended-use-information-table > tbody > tr:last-child > :is(th, td) { border-block-end: 0; }
+.intended-use-summary-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ds-size-2); }
+.intended-use-summary-label > .ds-tag {
+    flex-shrink: 0;
+    --dsc-tag-background: #fff3b0;
+    --dsc-tag-color: var(--ds-color-neutral-text-default);
+}
 .intended-use-page-heading {
     display: grid;
     gap: var(--ds-size-2);

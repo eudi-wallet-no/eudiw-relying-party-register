@@ -5,11 +5,14 @@ import no.idporten.eudiw.rp.admin.web.form.IntendedUseMapper;
 
 import no.idporten.eudiw.rp.admin.integrations.registerservice.config.RelyingPartiesServiceConfig;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.config.RelyingPartiesServiceProperties;
+import no.idporten.eudiw.rp.admin.integrations.registerservice.config.V2CertificateClientConfig;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEaaResource;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.json.JsonCompareMode;
 import org.junit.jupiter.api.AfterEach;
@@ -32,8 +35,10 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -62,6 +67,31 @@ class V2RegisterClientTests {
     @AfterEach
     void verifyRequests() {
         server.verify();
+    }
+
+    @Test
+    @DisplayName("Should revoke the selected IntendedUse")
+    void shouldRevokeTheSelectedIntendedUse() throws Exception {
+        try (var webServer = new MockWebServer()) {
+            webServer.start();
+            var config = revocationClientConfig(webServer);
+
+            try (var httpClient = config.v2CertificateHttpClient()) {
+                var revocationClient = new V2RegisterClient(mock(RestClient.class),
+                    config.v2CertificateRestClient(RestClient.builder(), httpClient));
+                webServer.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
+
+                revocationClient.revokeIntendedUse(new UUID(0, 21), new UUID(0, 70));
+
+                var request = webServer.takeRequest(1, TimeUnit.SECONDS);
+                assertNotNull(request);
+                assertEquals("PATCH", request.getMethod());
+                assertEquals("/v2/services/00000000-0000-0000-0000-000000000015/intended-uses/00000000-0000-0000-0000-000000000046/revoke", request.getPath());
+                assertEquals("test-api-key", request.getHeader("X-API-KEY"));
+                assertEquals(0, request.getBodySize());
+                assertEquals(1, webServer.getRequestCount());
+            }
+        }
     }
 
     private static final UUID RELYING_PARTY_INSTANCE_ID = new UUID(0, 1);
@@ -439,6 +469,14 @@ class V2RegisterClientTests {
             .andRespond(withSuccess());
 
         client.createIntendedUse(serviceId, IntendedUseMapper.toCreateRequest(form).request());
+    }
+
+    private V2CertificateClientConfig revocationClientConfig(MockWebServer webServer) {
+        var properties = new RelyingPartiesServiceProperties(
+            new RelyingPartiesServiceProperties.RegisterServiceApi(webServer.url("/").toString().replaceAll("/$", ""),
+                "X-API-KEY", "test-api-key"), new RelyingPartiesServiceProperties.RestClient(1000, 200), null);
+
+        return new V2CertificateClientConfig(properties);
     }
 
 }

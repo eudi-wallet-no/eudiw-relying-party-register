@@ -46,6 +46,13 @@ public class V2RegisterClient {
             .toBodilessEntity();
     }
 
+    public void revokeIntendedUse(UUID serviceId, UUID intendedUseId) {
+        nonRetryingRestClient.patch()
+            .uri(INTENDED_USES_PATH + "/{id}/revoke", serviceId, intendedUseId)
+            .retrieve()
+            .toBodilessEntity();
+    }
+
     public UUID createInstance(CreateInstanceRequest request) {
         InstanceCreation response = restClient.post()
             .uri("/instances")

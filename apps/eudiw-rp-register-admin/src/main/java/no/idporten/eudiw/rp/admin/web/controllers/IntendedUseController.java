@@ -3,6 +3,7 @@ package no.idporten.eudiw.rp.admin.web.controllers;
 import lombok.RequiredArgsConstructor;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.service.exception.BadRequestException;
+import no.idporten.eudiw.rp.admin.service.exception.IntendedUseRevocationUnconfirmedException;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.web.form.IntendedUseForm;
 import no.idporten.eudiw.rp.admin.web.form.IntendedUseMapper;
@@ -21,7 +22,9 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.UUID;
 
@@ -91,6 +94,36 @@ public class IntendedUseController {
                 "Verdiane kunne ikkje lagrast. Kontroller føremålet, adressa til personvernreglane og attributtstiane.");
             return formView(registration, form, bindingResult, returnUrl);
         }
+
+        return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
+    }
+
+    @Audit(auditId = "RELYING-PARTY-INTENDED-USE-REVOKED", includeResult = false, includeParameters = false)
+    @PostMapping("/service/intended-use/revoke/{id}/{intendedUseId}")
+    public ModelAndView revoke(
+        @PathVariable UUID id,
+        @PathVariable UUID intendedUseId,
+        @RequestParam(defaultValue = "/search") String returnUrl,
+        @AuditIgnore RedirectAttributes redirectAttributes
+    ) {
+        var registration = getAuthorizedRegistration(id);
+        var intendedUse = registration.intendedUses().stream()
+            .filter(candidate -> intendedUseId.equals(candidate.id()))
+            .findFirst()
+            .orElseThrow(() -> new NotFoundException("IntendedUse not found for this service"));
+
+        if (!registration.canRevokeIntendedUses()) {
+            throw new BadRequestException("The WRP and WRPS must be active to revoke an IntendedUse");
+        }
+
+        try {
+            relyingPartiesService.revokeIntendedUse(registration.relyingPartyServiceId(), intendedUse.id());
+        } catch (ResourceAccessException exception) {
+            throw new IntendedUseRevocationUnconfirmedException(exception);
+        }
+
+        redirectAttributes.addFlashAttribute("intendedUseSuccess",
+            "Føremålet «%s» er revokert.".formatted(intendedUse.getDisplayLabel()));
 
         return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
     }

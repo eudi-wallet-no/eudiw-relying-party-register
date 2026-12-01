@@ -49,6 +49,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +61,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -738,6 +742,41 @@ class V2ApiIntegrationTest {
         assertEquals(intendedUse, read(get(registration.intendedUsesPath())).get(0));
         assertEquals(1, relyingPartyServiceRepository.count());
         assertEquals(1, relyingPartyInstanceRepository.count());
+    }
+
+    @Test
+    @DisplayName("Should revoke only the selected IntendedUse and preserve its data and original revocation date")
+    void shouldRevokeOnlyTheSelectedIntendedUseAndPreserveItsDataAndOriginalRevocationDate() throws Exception {
+        Registration registration = createRegistration();
+        JsonNode selected = read(post(registration.intendedUsesPath()), INTENDED_USE);
+        JsonNode other = read(post(registration.intendedUsesPath()), INTENDED_USE.replace("given_name", "family_name"));
+        String selectedPath = registration.intendedUsesPath() + "/" + selected.get("id").asString();
+        LocalDate revocationDate = LocalDate.of(2026, 11, 30);
+
+        try (var dates = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+            dates.when(() -> LocalDate.now(ZoneOffset.UTC)).thenReturn(revocationDate);
+
+            JsonNode revoked = read(patch(selectedPath + "/revoke"));
+
+            assertEquals(selected.get("id"), revoked.get("id"));
+            assertEquals(revocationDate.toString(), revoked.get("revokedAt").asString());
+            assertEquals(selected.get("intendedUseIdentifier"), revoked.get("intendedUseIdentifier"));
+            assertEquals(selected.get("createdAt"), revoked.get("createdAt"));
+            assertEquals(selected.get("purpose"), revoked.get("purpose"));
+            assertEquals(selected.get("privacyPolicy"), revoked.get("privacyPolicy"));
+            assertEquals(selected.get("credentials"), revoked.get("credentials"));
+
+            JsonNode intendedUses = read(get(registration.intendedUsesPath()));
+            assertEquals(2, intendedUses.size());
+
+            for (JsonNode intendedUse : intendedUses) {
+                assertEquals(intendedUse.get("id").equals(selected.get("id")) ? revoked : other, intendedUse);
+            }
+
+            dates.when(() -> LocalDate.now(ZoneOffset.UTC)).thenReturn(revocationDate.plusDays(1));
+            request(patch(selectedPath + "/revoke")).andExpect(status().isBadRequest());
+            assertEquals(intendedUses, read(get(registration.intendedUsesPath())));
+        }
     }
 
     @Test

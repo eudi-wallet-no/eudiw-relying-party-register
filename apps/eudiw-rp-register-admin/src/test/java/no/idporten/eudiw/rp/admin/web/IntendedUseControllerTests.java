@@ -10,6 +10,7 @@ import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.security.oidcusers.AuthorizedPartyAuthority;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.util.List;
 import java.util.Map;
@@ -41,6 +43,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -54,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("junit")
 @AutoConfigureMockMvc
 @WithMockUser(roles = "ADMIN")
-@DisplayName("When creating an IntendedUse")
+@DisplayName("When managing IntendedUses")
 class IntendedUseControllerTests {
 
     @Autowired
@@ -67,8 +71,121 @@ class IntendedUseControllerTests {
 
     @BeforeEach
     void setUpRegistration() {
-        registration = ResourceGenerator.generateRelyingPartyResource();
+        registration = ResourceGenerator.sampleRelyingPartyResource();
         when(relyingPartiesService.get(registration.id())).thenReturn(registration);
+    }
+
+    @Nested
+    @DisplayName("Revoking an IntendedUse")
+    class Revocation {
+        private final UUID intendedUseId = new UUID(0, 2170);
+        private final RelyingPartyResource.IntendedUseDetails intendedUse =
+            new RelyingPartyResource.IntendedUseDetails(intendedUseId, "urn:test:age-verification",
+                "2026-01-01", null, List.of(), List.of(),
+                List.of(new RelyingPartyResource.CredentialDetails("dc+sd-jwt", Map.of(), List.of(), "Test")));
+
+        @BeforeEach
+        void setUpActiveParents() {
+            setParents(null, true);
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {false, true})
+        @DisplayName("Should revoke the selected IntendedUse and show its name for an admin or the owning organisation")
+        void shouldRevokeTheSelectedIntendedUseAndShowItsNameForAnAdminOrTheOwningOrganisation(boolean selfService) throws Exception {
+            var request = revokeRequest().param("returnUrl", "/search?orgno=" + registration.orgno());
+
+            if (selfService) {
+                request.with(user("employee").authorities(new SimpleGrantedAuthority("ROLE_USER"),
+                    new AuthorizedPartyAuthority(registration.orgno(), "Owner", false)));
+            }
+
+            mockMvc.perform(request).andExpectAll(status().is3xxRedirection(),
+                redirectedUrl("/details/" + registration.id() + "?returnUrl=%2Fsearch%3Forgno%3D" + registration.orgno()),
+                flash().attribute("intendedUseSuccess", "Føremålet «Test» er revokert."));
+            verify(relyingPartiesService).revokeIntendedUse(registration.relyingPartyServiceId(), intendedUseId);
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {false, true})
+        @DisplayName("Should reject revocation outside the authorised organisation or without organisation authority")
+        void shouldRejectRevocationOutsideTheAuthorisedOrganisationOrWithoutOrganisationAuthority(boolean wrongOrganisation) throws Exception {
+            var employee = wrongOrganisation
+                ? user("employee").authorities(new SimpleGrantedAuthority("ROLE_USER"),
+                    new AuthorizedPartyAuthority("000000000", "Other organisation", false))
+                : user("employee").roles("USER");
+
+            mockMvc.perform(revokeRequest().with(employee)).andExpect(status().isNotFound());
+            verify(relyingPartiesService, never()).revokeIntendedUse(any(), any());
+        }
+
+        @Test
+        @DisplayName("Should reject an IntendedUse that does not belong to the selected service")
+        void shouldRejectAnIntendedUseThatDoesNotBelongToTheSelectedService() throws Exception {
+            mockMvc.perform(post("/service/intended-use/revoke/{id}/{intendedUseId}", registration.id(), new UUID(0, 42))
+                .with(csrf())).andExpect(status().isNotFound());
+            verify(relyingPartiesService, never()).revokeIntendedUse(any(), any());
+        }
+
+        @ParameterizedTest
+        @CsvSource({"2026-01-02,true", ",false", "2026-01-02,false"})
+        @DisplayName("Should reject revocation when the WRP or WRPS is inactive")
+        void shouldRejectRevocationWhenTheWrpOrWrpsIsInactive(String revokedAt, boolean serviceActive) throws Exception {
+            setParents(revokedAt, serviceActive);
+
+            mockMvc.perform(revokeRequest()).andExpectAll(status().isBadRequest(), view().name("error/bad_request"));
+            verify(relyingPartiesService, never()).revokeIntendedUse(any(), any());
+        }
+
+        @Test
+        @DisplayName("Should require authentication for revocation")
+        void shouldRequireAuthenticationForRevocation() throws Exception {
+            mockMvc.perform(revokeRequest().with(anonymous())).andExpect(status().is3xxRedirection());
+            verify(relyingPartiesService, never()).revokeIntendedUse(any(), any());
+        }
+
+        @Test
+        @DisplayName("Should show rejection without success when the register rejects a stale revocation")
+        void shouldShowRejectionWithoutSuccessWhenTheRegisterRejectsAStaleRevocation() throws Exception {
+            doThrow(new BadRequestException("IntendedUse is already revoked"))
+                .when(relyingPartiesService).revokeIntendedUse(any(), any());
+
+            mockMvc.perform(revokeRequest()).andExpectAll(status().isBadRequest(), view().name("error/bad_request"),
+                flash().attributeCount(0), model().attributeDoesNotExist("intendedUseSuccess"));
+            verify(relyingPartiesService).revokeIntendedUse(registration.relyingPartyServiceId(), intendedUseId);
+        }
+
+        @Test
+        @DisplayName("Should ask the user to check status without showing success when revocation is unconfirmed")
+        void shouldAskTheUserToCheckStatusWithoutShowingSuccessWhenRevocationIsUnconfirmed() throws Exception {
+            doThrow(new ResourceAccessException("Response lost"))
+                .when(relyingPartiesService).revokeIntendedUse(any(), any());
+
+            mockMvc.perform(revokeRequest()).andExpectAll(status().isInternalServerError(),
+                view().name("error/5xx"), flash().attributeCount(0),
+                model().attributeDoesNotExist("intendedUseSuccess"),
+                model().attribute("writeOutcomeMessage",
+                    "Vi kan ikkje stadfeste om føremålet er revokert. Kontroller statusen på føremålet før du prøver igjen."));
+        }
+
+        private MockHttpServletRequestBuilder revokeRequest() {
+            return post("/service/intended-use/revoke/{id}/{intendedUseId}", registration.id(), intendedUseId).with(csrf());
+        }
+
+        private void setParents(String revokedAt, boolean serviceActive) {
+            var relyingParty = new RelyingPartyResource.RelyingPartyDetails(
+                "Test organization", "NO", null, null, List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), null, null, revokedAt);
+            var relyingPartyService = new RelyingPartyResource.RelyingPartyServiceDetails(
+                "urn:test:service", List.of(), null, null, null, List.of(), List.of(), false,
+                List.of(), List.of(), serviceActive);
+
+            registration = registration
+                .withRelyingParty(relyingParty)
+                .withRelyingPartyService(relyingPartyService)
+                .withIntendedUses(List.of(intendedUse));
+            when(relyingPartiesService.get(registration.id())).thenReturn(registration);
+        }
     }
 
     @Test
