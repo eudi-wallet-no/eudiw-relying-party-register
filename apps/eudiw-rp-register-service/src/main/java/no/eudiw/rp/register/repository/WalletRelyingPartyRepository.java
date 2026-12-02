@@ -68,7 +68,7 @@ public interface WalletRelyingPartyRepository
           AND party.id = (
             SELECT service.walletRelyingParty.id
             FROM WalletRelyingPartyService service
-            WHERE service.id = :serviceId AND service.active = TRUE
+            WHERE service.id = :serviceId AND service.status = 'active'
           )
         """)
     Optional<WalletRelyingParty> findByActiveServiceIdForUpdate(UUID serviceId);
@@ -93,7 +93,7 @@ public interface WalletRelyingPartyRepository
             JOIN instance.walletRelyingPartyService service
             WHERE instance.id = :instanceId
               AND instance.active = TRUE
-              AND service.active = TRUE
+              AND service.status = 'active'
           )
         """)
     Optional<WalletRelyingParty> findByActiveInstanceIdForUpdate(UUID instanceId);
