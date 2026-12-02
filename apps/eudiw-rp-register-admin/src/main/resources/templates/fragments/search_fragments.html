@@ -122,7 +122,7 @@
         <p th:unless="${#fields.hasErrors()}"
            class="ds-paragraph search-results__count"
            data-size="sm"
-           th:text="${totalElementsAttr == 1 ? '1 av 1 brukarstad' : #lists.size(resultsPage) + ' av ' + totalElementsAttr + ' brukarstader'}"></p>
+           th:text="${#lists.size(resultsPage) + ' av ' + totalElementsAttr + (totalElementsAttr == 1 ? ' brukarstad' : ' brukarstader')}"></p>
 
         <div th:if="${#lists.isEmpty(resultsPage) and !#fields.hasErrors()}"
              class="ds-alert"
