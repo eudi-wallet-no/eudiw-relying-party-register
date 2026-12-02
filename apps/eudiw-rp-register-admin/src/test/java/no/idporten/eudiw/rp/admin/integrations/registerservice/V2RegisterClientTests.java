@@ -326,6 +326,7 @@ class V2RegisterClientTests {
             .andRespond(withSuccess("""
                 {"content":[
                     {"id":"00000000-0000-0000-0000-000000000001",
+                     "partyId":"00000000-0000-0000-0000-000000000004",
                      "serviceId":"00000000-0000-0000-0000-000000000002","orgno":"123456785",
                      "relyingPartyEntitlements":[],"accessCertificateIds":[],"issuerCertificateIds":[],
                      "createdMs":0,"lastUpdatedMs":0},
