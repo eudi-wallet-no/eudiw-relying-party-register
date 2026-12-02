@@ -121,10 +121,6 @@ public class WalletRelyingPartyService extends BaseEntity {
     @Setter(AccessLevel.NONE)
     private long lastUpdatedMs;
 
-    @Column(name = "active", nullable = false)
-    @Setter(AccessLevel.NONE)
-    private boolean active = true;
-
     @Column(name = "status", nullable = false, length = 16)
     @Setter(AccessLevel.NONE)
     private String status = STATUS_ACTIVE;
@@ -303,6 +299,10 @@ public class WalletRelyingPartyService extends BaseEntity {
         this.lastUpdatedMs = Instant.now().toEpochMilli();
     }
 
+    public boolean isActive() {
+        return STATUS_ACTIVE.equals(status);
+    }
+
     public void suspend() {
         if (STATUS_SUSPENDED.equals(status)) {
             return;
@@ -313,7 +313,6 @@ public class WalletRelyingPartyService extends BaseEntity {
 
         this.status = STATUS_SUSPENDED;
         this.suspendedAt = currentDate();
-        this.active = false;
     }
 
     public void reactivate() {
@@ -326,7 +325,6 @@ public class WalletRelyingPartyService extends BaseEntity {
 
         this.status = STATUS_ACTIVE;
         this.suspendedAt = null;
-        this.active = true;
     }
 
     public void revoke() {
@@ -336,15 +334,6 @@ public class WalletRelyingPartyService extends BaseEntity {
 
         this.status = STATUS_REVOKED;
         this.revokedAt = currentDate();
-        this.active = false;
-    }
-
-    public void setActive(boolean active) {
-        if (active) {
-            reactivate();
-        } else {
-            suspend();
-        }
     }
 
     private static LocalDate currentDate() {

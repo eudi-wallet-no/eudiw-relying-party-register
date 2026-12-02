@@ -111,7 +111,7 @@ public class RelyingPartyInstanceRepositoryTest {
             new RelyingPartyEntitlement("inactive")
         ));
         RelyingPartyInstance inactiveServiceInstance = EntityGenerator.generateRelyingParty();
-        inactiveServiceInstance.getWalletRelyingPartyService().setActive(false);
+        inactiveServiceInstance.getWalletRelyingPartyService().suspend();
         EntityGenerator.setRelyingPartyEntitlements(inactiveServiceInstance, List.of(
             new RelyingPartyEntitlement("inactive-service")
         ));
@@ -227,7 +227,7 @@ public class RelyingPartyInstanceRepositoryTest {
         relyingPartyService.setServiceTradeName("Inactive " + searchTerm);
         switch (inactiveResource) {
             case "RelyingPartyInstance" -> inactiveInstance.setActive(false);
-            case "WalletRelyingPartyService" -> relyingPartyService.setActive(false);
+            case "WalletRelyingPartyService" -> relyingPartyService.suspend();
             case "WalletRelyingParty" -> relyingPartyService.getWalletRelyingParty().revoke();
         }
         repository.saveAndFlush(activeInstance);
