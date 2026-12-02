@@ -220,7 +220,7 @@ public class CertificateAuthorityApiControllerTest {
     @DisplayName("Should list configured profiles when the requested profile does not exist")
     @Test
     void shouldListConfiguredProfilesWhenRequestedProfileDoesNotExist() throws Exception {
-        mockMvc.perform(post("/v1/internal/issue/{intermediate}/{profile}", "eudi_issuer2", "unknown")
+        mockMvc.perform(post("/v1/internal/issue/{intermediate}/{profile}", "eudi_issuer2", "pid_provider2")
                         .header("X-API-KEY", "junit-api-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CERTIFICATE_REQUEST))
@@ -228,7 +228,7 @@ public class CertificateAuthorityApiControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.error").value("invalid_request"))
                 .andExpect(jsonPath("$.error_description").value(startsWith(
-                        "Unknown certificate profile. Available profiles: [pid_issuer, pid_provider2, statuslist, wallet]")));
+                        "Unknown certificate profile. Available profiles: [pid_issuer, statuslist, wallet]")));
         assertEquals(0, certificateRepository.count());
     }
 
@@ -242,7 +242,7 @@ public class CertificateAuthorityApiControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_request"))
                 .andExpect(jsonPath("$.error_description").value(startsWith(
-                        "Profile must be specified for intermediate CA: eudi_issuer2. Available profiles: [pid_issuer, pid_provider2, statuslist, wallet]")));
+                        "Profile must be specified for intermediate CA: eudi_issuer2. Available profiles: [pid_issuer, statuslist, wallet]")));
         assertEquals(0, certificateRepository.count());
     }
 

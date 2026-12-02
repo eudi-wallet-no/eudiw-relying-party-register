@@ -250,9 +250,8 @@ public class CertificateAuthorityServiceTest {
         }
 
         @DisplayName("Should issue a PID certificate with a non-critical QC type and signing key usage")
-        @ParameterizedTest
-        @ValueSource(strings = {"pid_provider2", "pid_issuer"})
-        void shouldIssuePidCertificateWithNonCriticalQcTypeAndSigningKeyUsage(String profile) throws Exception {
+        @Test
+        void shouldIssuePidCertificateWithNonCriticalQcTypeAndSigningKeyUsage() throws Exception {
             String csr = """
                     -----BEGIN NEW CERTIFICATE REQUEST-----
                     MIIBbTCCARQCAQAwXzELMAkGA1UEBhMCbm8xDTALBgNVBAgTBFNvZ24xEjAQBgNV
@@ -265,12 +264,14 @@ public class CertificateAuthorityServiceTest {
                     IF5nyI5eYXYbBBQvdAZFJStX4YgEc+7j/QV3BlIGz2HE
                     -----END NEW CERTIFICATE REQUEST-----""";
             CertificateAuthority intermediate = certificateAuthorities.findIntermediate("eudi_issuer2");
-            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, profile, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
+            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, "pid_issuer", certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
 
             ASN1Sequence statements = ASN1Sequence.getInstance(
                     ASN1OctetString.getInstance(issuedCertificate.getExtensionValue(Extension.qCStatements.getId())).getOctets());
             QCStatement statement = QCStatement.getInstance(statements.getObjectAt(0));
             ASN1Sequence qcTypes = ASN1Sequence.getInstance(statement.getStatementInfo());
+            CertificatePolicies policies = CertificatePolicies.getInstance(
+                    ASN1OctetString.getInstance(issuedCertificate.getExtensionValue(Extension.certificatePolicies.getId())).getOctets());
             assertAll(
                     () -> assertNotNull(issuedCertificate),
                     () -> assertTrue(issuedCertificate.getBasicConstraints() < 0),
@@ -293,7 +294,8 @@ public class CertificateAuthorityServiceTest {
                     () -> assertEquals(1, statements.size()),
                     () -> assertEquals(ETSIQCObjectIdentifiers.id_etsi_qcs_QcType, statement.getStatementId()),
                     () -> assertEquals(1, qcTypes.size()),
-                    () -> assertEquals(new ASN1ObjectIdentifier("0.4.0.194126.1.1"), ASN1ObjectIdentifier.getInstance(qcTypes.getObjectAt(0)))
+                    () -> assertEquals(new ASN1ObjectIdentifier("0.4.0.194126.1.1"), ASN1ObjectIdentifier.getInstance(qcTypes.getObjectAt(0))),
+                    () -> assertEquals("0.4.0.2042.1.1", policies.getPolicyInformation()[0].getPolicyIdentifier().getId())
             );
             issuedCertificate.verify(intermediate.getPublicKey());
             PKIXParameters parameters = new PKIXParameters(Set.of(new TrustAnchor(intermediate.getCertificate(), null)));
