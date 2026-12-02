@@ -157,10 +157,16 @@
     <section class="ds-card registration-card">
         <div class="ds-card__block">
             <div th:replace="~{fragments/registration_fragments :: card_heading('Generelt', null)}"></div>
+        </div>
+        <div class="ds-card__block">
             <div class="table-wrap">
                 <table class="ds-table relying-party-information-table">
-                    <caption class="ds-sr-only">Generelle opplysningar om registreringa</caption>
+                    <caption class="ds-sr-only">Generelle opplysningar om instansen</caption>
                     <tbody>
+                    <tr>
+                        <th scope="row">Instans-ID</th>
+                        <td class="break-word" th:text="${relyingPartyResource.id}"></td>
+                    </tr>
                     <th:block sec:authorize="hasRole('ADMIN')">
                         <tr>
                             <th scope="row">Org.nr.</th>
@@ -171,14 +177,6 @@
                             <td th:text="${relyingPartyResource.orgName}"></td>
                         </tr>
                     </th:block>
-                    <tr>
-                        <th scope="row">Sektor</th>
-                        <td th:text="${relyingPartyResource.publicSector ? 'Offentleg' : 'Privat'}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Føremål</th>
-                        <td th:text="|${#lists.size(relyingPartyResource.intendedUses.?[revokedAt == null])} aktive|"></td>
-                    </tr>
                     <tr>
                         <th scope="row">Oppretta</th>
                         <td th:text="${@timestampFormatter.formatEpochMillis(relyingPartyResource.createdMs)}"></td>
@@ -197,173 +195,17 @@
         </div>
     </section>
 
-    <section th:fragment="relying_party_information_content_fragment(relyingPartyResource)"
-             th:with="editingRelyingParty=${editingRelyingParty == true}" class="ds-card registration-card relying-party-card">
-        <details class="ds-details" th:unless="${editingRelyingParty}">
-            <summary><h2 class="ds-heading" data-size="sm">Brukarstad</h2></summary>
-            <div class="relying-party-card-bar">
-                <h3 class="ds-heading" data-size="sm">Opplysningar om brukarstaden</h3>
-                <a th:href="${'/relying-party/edit/' + relyingPartyResource.id + '?returnUrl=' + #uris.escapeQueryParam(searchUrlAttr ?: '/search')}"
-                   aria-label="Rediger brukarstad" class="ds-button" data-variant="secondary" data-size="sm">Rediger</a>
-            </div>
-            <div th:replace="~{fragments/details_tabs_fragments :: relying_party_information_table(${relyingPartyResource}, false)}"></div>
-            <div class="ds-card__block" th:if="${relyingPartyResource.relyingParty != null}">
-                <p class="ds-paragraph" th:if="${relyingPartyResource.relyingParty.revokedAt != null}"
-                   th:text="|Brukarstaden er revokert ${relyingPartyResource.relyingParty.revokedAt}.|"></p>
-                <form th:if="${relyingPartyResource.relyingParty.revokedAt == null}"
-                      th:action="@{|/relying-party/revoke/${relyingPartyResource.id}|}"
-                      method="post" class="confirm-party-revocation">
-                    <input type="hidden" name="returnUrl" th:value="${searchUrlAttr}">
-                    <button type="submit" class="ds-button" data-variant="secondary" data-color="danger">
-                        Revoker brukarstad
-                    </button>
-                </form>
-            </div>
-        </details>
-        <th:block th:if="${editingRelyingParty}">
-            <div class="ds-card__block">
-                <div th:replace="~{fragments/registration_fragments :: card_heading('Brukarstad', null)}"></div>
-                <p class="ds-paragraph">
-                    Endringar blir synlege for alle tenestene til brukarstaden.
-                </p>
-                <div th:if="${#fields.hasErrors()}" class="ds-alert" data-color="danger"
-                     role="alert" tabindex="-1" autofocus aria-labelledby="relying-party-errors-heading">
-                    <h3 id="relying-party-errors-heading" class="ds-heading" data-size="sm">Rett feila før du lagrar</h3>
-                    <ul>
-                        <li th:each="fieldError : ${#fields.detailedErrors()}"><a th:href="|#${fieldError.fieldName}|" th:text="${fieldError.message}"></a></li>
-                    </ul>
-                </div>
-                <div th:replace="~{fragments/details_tabs_fragments :: relying_party_information_table(${relyingPartyResource}, true)}"></div>
-                <div class="button-group">
-                    <button class="ds-button" type="submit">Lagre</button>
-                    <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Avbryt</a>
-                </div>
-            </div>
-        </th:block>
-    </section>
-
     <section class="ds-card registration-card">
-        <details class="ds-details">
-            <summary><h2 class="ds-heading" data-size="sm">Tenester</h2></summary>
-            <div class="registration-data-section">
+        <div class="ds-card__block">
             <div class="registration-section-bar">
-                <h3 id="service-information-heading" class="ds-heading" data-size="sm">Opplysningar om tenesta</h3>
-                <a th:href="${'/service/edit/' + relyingPartyResource.id + '?returnUrl=' + #uris.escapeQueryParam(searchUrlAttr ?: '/search')}"
-                   aria-label="Rediger grunnopplysningar om tenesta" class="ds-button" data-variant="secondary" data-size="sm">Rediger</a>
-            </div>
-            <div class="table-wrap">
-                <table class="ds-table relying-party-information-table" aria-labelledby="service-information-heading">
-                    <caption class="ds-sr-only">Opplysningar om tenesta</caption>
-                    <tbody>
-                    <tr>
-                        <th scope="row">Tenestenamn</th>
-                        <td th:text="${relyingPartyResource.tradeName}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Tenesteidentifikator</th>
-                        <td th:text="${relyingPartyResource.relyingPartyService?.serviceIdentifier == null ? 'Ikkje registrert.' : relyingPartyResource.relyingPartyService.serviceIdentifier}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Tenesteskildring</th>
-                        <td>
-                            <em th:if="${#lists.isEmpty(relyingPartyResource.relyingPartyService?.srvDescription)}">Ikkje registrert.</em>
-                            <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingPartyService?.srvDescription)}">
-                                <li th:each="description : ${relyingPartyResource.relyingPartyService?.srvDescription}"
-                                    th:text="|${description.lang}: ${description.content}|"></li>
-                            </ul>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Støtteadresse</th>
-                        <td class="break-word" th:text="${relyingPartyResource.relyingPartyService?.supportUri == null ? 'Ikkje registrert.' : relyingPartyResource.relyingPartyService.supportUri}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row">E-post</th>
-                        <td th:text="${relyingPartyResource.relyingPartyService?.email == null ? 'Ikkje registrert.' : relyingPartyResource.relyingPartyService.email}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Telefon</th>
-                        <td th:text="${relyingPartyResource.relyingPartyService?.phone == null ? 'Ikkje registrert.' : relyingPartyResource.relyingPartyService.phone}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Underroller</th>
-                        <td>
-                            <em th:if="${#lists.isEmpty(relyingPartyResource.relyingPartyService?.subEntitlements)}">Ikkje registrert.</em>
-                            <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingPartyService?.subEntitlements)}">
-                                <li th:each="entitlement : ${relyingPartyResource.relyingPartyService?.subEntitlements}" th:text="${entitlement}"></li>
-                            </ul>
-                        </td>
-                    </tr>
-                    <tr th:if="${relyingPartyResource.hasIssuerEntitlements() or !#lists.isEmpty(relyingPartyResource.relyingPartyService?.providesAttestations)}">
-                        <th scope="row">Attestasjonar</th>
-                        <td>
-                            <em th:if="${#lists.isEmpty(relyingPartyResource.relyingPartyService?.providesAttestations)}">Ikkje registrert.</em>
-                            <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingPartyService?.providesAttestations)}">
-                                <li th:each="attestation : ${relyingPartyResource.relyingPartyService?.providesAttestations}"
-                                    th:text="|${attestation.format}: ${attestation.type}|"></li>
-                            </ul>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Tenesta er mellomledd</th>
-                        <td th:text="${relyingPartyResource.relyingPartyService == null ? 'Ikkje registrert.' : (relyingPartyResource.relyingPartyService.isIntermediary ? 'Ja' : 'Nei')}"></td>
-                    </tr>
-                    <tr th:if="${relyingPartyResource.relyingPartyService?.isIntermediary == true}">
-                        <th scope="row">Formidlar for tenestene</th>
-                        <td>
-                            <em th:if="${#lists.isEmpty(relyingPartyResource.relyingPartyService.servedWRPServices)}">Ikkje registrert.</em>
-                            <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingPartyService.servedWRPServices)}">
-                                <li th:each="servedService : ${relyingPartyResource.relyingPartyService.servedWRPServices}"
-                                    th:text="|${servedService.serviceIdentifier} (${#strings.listJoin(servedService.identifier.![type + ': ' + identifier], ', ')}) – ${servedService.registryUri}|"></li>
-                            </ul>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Tenesta nyttar mellomledd</th>
-                        <td>
-                            <span th:if="${#lists.isEmpty(relyingPartyResource.relyingPartyService?.usesIntermediaries)}"
-                                  th:text="${relyingPartyResource.relyingPartyService?.usesIntermediaries == null ? 'Ikkje registrert.' : 'Nei'}"></span>
-                            <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingPartyService?.usesIntermediaries)}">
-                                <li th:each="intermediary : ${relyingPartyResource.relyingPartyService?.usesIntermediaries}"
-                                    th:text="|${intermediary.serviceIdentifier} (${#strings.listJoin(intermediary.identifier.![type + ': ' + identifier], ', ')}) – ${intermediary.registryUri}|"></li>
-                            </ul>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Tenesta er aktiv</th>
-                        <td th:text="${relyingPartyResource.relyingPartyService == null ? 'Ikkje registrert.' : (relyingPartyResource.relyingPartyService.active ? 'Ja' : 'Nei')}"></td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-            </div>
-
-            <div class="registration-data-section">
-                <div class="registration-section-bar">
-                    <h3 class="ds-heading" data-size="sm">Roller og utstedar-URL-ar for tenesta</h3>
-                    <a th:href="${'/service/credential-issuer-urls/edit/' + relyingPartyResource.id + '?returnUrl=' + #uris.escapeQueryParam(searchUrlAttr ?: '/search')}"
-                       class="ds-button fit-width" data-variant="secondary" data-size="sm">Rediger roller og utstedar-URL-ar</a>
-                </div>
-                <p class="ds-paragraph">Instansane vel mellom rollene til tenesta. Utstedar-URL-en er felles for instansane som har same rolle.</p>
-            </div>
-        </details>
-    </section>
-
-    <section class="ds-card registration-card">
-        <details class="ds-details">
-            <summary><h2 class="ds-heading" data-size="sm">Instanser</h2></summary>
-            <div>
-            <div class="registration-data-section">
-            <div class="registration-section-bar">
-                <h3 class="ds-heading" data-size="sm">Roller</h3>
-                <a th:href="${'/roles/edit/' + relyingPartyResource.id + '?returnUrl=' + #uris.escapeQueryParam(searchUrlAttr ?: '/search')}"
+                <h2 class="ds-heading" data-size="sm">Roller</h2>
+                <a th:href="@{/roles/edit/{id}(id=${relyingPartyResource.id},returnUrl=${searchUrlAttr ?: '/search'})}"
                    class="ds-button fit-width" data-variant="secondary" data-size="sm">Rediger roller</a>
             </div>
-
-            <div th:if="${ #lists.isEmpty(relyingPartyResource.relyingPartyEntitlements)}">
-                <em>Ikkje registrert.</em>
-            </div>
-            <div th:unless="${ #lists.isEmpty(relyingPartyResource.relyingPartyEntitlements)}" class="table-wrap"
+        </div>
+        <div class="ds-card__block">
+            <p class="ds-paragraph" th:if="${#lists.isEmpty(relyingPartyResource.relyingPartyEntitlements)}"><em>Ikkje registrert.</em></p>
+            <div th:unless="${#lists.isEmpty(relyingPartyResource.relyingPartyEntitlements)}" class="table-wrap"
                  role="region" aria-label="Roller" tabindex="0">
                 <table class="ds-table fixed-break-table" data-sticky-header="true">
                     <caption class="ds-sr-only">Roller</caption>
@@ -381,19 +223,20 @@
                     </tbody>
                 </table>
             </div>
+        </div>
+    </section>
 
-            </div>
-
-            <div class="registration-data-section">
+    <section class="ds-card registration-card">
+        <div class="ds-card__block">
             <div class="registration-section-bar">
-                <h3 class="ds-heading" data-size="sm">Bevistypar (EAA)</h3>
-                <a th:href="${'/eaas/edit/' + relyingPartyResource.id + '?returnUrl=' + #uris.escapeQueryParam(searchUrlAttr ?: '/search')}"
+                <h2 class="ds-heading" data-size="sm">Bevistypar (EAA)</h2>
+                <a th:href="@{/eaas/edit/{id}(id=${relyingPartyResource.id},returnUrl=${searchUrlAttr ?: '/search'})}"
                    class="ds-button fit-width" data-variant="secondary" data-size="sm">Rediger bevistypar</a>
             </div>
-            <div th:if="${ #lists.isEmpty(relyingPartyResource.relyingPartyEaas)}">
-                <em>Ikkje registrert.</em>
-            </div>
-            <div th:unless="${ #lists.isEmpty(relyingPartyResource.relyingPartyEaas)}" class="table-wrap"
+        </div>
+        <div class="ds-card__block">
+            <p class="ds-paragraph" th:if="${#lists.isEmpty(relyingPartyResource.relyingPartyEaas)}"><em>Ikkje registrert.</em></p>
+            <div th:unless="${#lists.isEmpty(relyingPartyResource.relyingPartyEaas)}" class="table-wrap"
                  role="region" aria-label="Bevistypar" tabindex="0">
                 <table class="ds-table fixed-break-table" data-sticky-header="true">
                     <caption class="ds-sr-only">Bevistypar</caption>
@@ -411,107 +254,15 @@
                     </tbody>
                 </table>
             </div>
-            </div>
-            </div>
-        </details>
-    </section>
-
-    <section class="ds-card registration-card">
-        <details class="ds-details">
-            <summary><h2 class="ds-heading" data-size="sm">Føremål</h2></summary>
-            <div class="registration-section-bar">
-                <h3 class="ds-heading" data-size="sm">Dine registrerte føremål</h3>
-                <a class="ds-button" data-variant="secondary" data-size="sm"
-                   th:href="${'/service/intended-use/create/' + relyingPartyResource.id + '?returnUrl=' + #uris.escapeQueryParam(searchUrlAttr ?: '/search')}">Legg til føremål</a>
-            </div>
-            <p class="ds-paragraph" th:if="${#lists.isEmpty(relyingPartyResource.intendedUses)}">Tenesta har ingen registrerte føremål.</p>
-        <details class="ds-details"
-                 th:each="intendedUse, intendedUseStatus : ${relyingPartyResource.intendedUsesForDisplay}">
-            <summary>
-                <span class="intended-use-summary-label">
-                    <span class="ds-tag" data-color="warning" data-size="sm"
-                          th:if="${intendedUse.revokedAt != null}">Revokert</span>
-                    <span th:text="${intendedUse.displayLabel ?: ('Føremål ' + intendedUseStatus.count)}">Føremål</span>
-                </span>
-            </summary>
-            <div class="table-wrap">
-                <table class="ds-table relying-party-information-table intended-use-information-table">
-                    <caption th:text="${intendedUse.displayLabel ?: ('Føremål ' + intendedUseStatus.count)}">Føremål</caption>
-                    <tbody>
-                    <tr>
-                        <th scope="row">Identifikator</th>
-                        <td th:text="${intendedUse.intendedUseIdentifier ?: 'Ikkje registrert.'}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Status</th>
-                        <td th:text="${intendedUse.revokedAt == null ? 'Aktiv' : 'Revokert'}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Oppretta</th>
-                        <td th:text="${intendedUse.createdAt ?: 'Ikkje registrert.'}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Revokert</th>
-                        <td th:text="${intendedUse.revokedAt ?: 'Nei'}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Føremål</th>
-                        <td>
-                            <em th:if="${#lists.isEmpty(intendedUse.purpose)}">Ikkje registrert.</em>
-                            <ul th:unless="${#lists.isEmpty(intendedUse.purpose)}">
-                                <li th:each="purpose : ${intendedUse.purpose}"
-                                    th:text="|${purpose.lang}: ${purpose.content}|"></li>
-                            </ul>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Personvernreglar</th>
-                        <td>
-                            <em th:if="${#lists.isEmpty(intendedUse.privacyPolicy)}">Ikkje registrert.</em>
-                            <ul th:unless="${#lists.isEmpty(intendedUse.privacyPolicy)}">
-                                <li th:each="policy : ${intendedUse.privacyPolicy}"
-                                    th:text="|${policy.type}: ${policy.policyUri}|"></li>
-                            </ul>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">Etterspurde bevis</th>
-                        <td>
-                            <em th:if="${#lists.isEmpty(intendedUse.credentials)}">Ikkje registrert.</em>
-                            <div th:unless="${#lists.isEmpty(intendedUse.credentials)}"
-                                 th:each="credential : ${intendedUse.credentials}">
-                                <p><strong>Format:</strong>
-                                    <span th:text="${credential.format == null ? 'Ikkje registrert.' : credential.format}"></span>
-                                </p>
-                                <p><strong>Metadata:</strong>
-                                    <code class="break-word"
-                                          th:text="${#maps.isEmpty(credential.meta) ? 'Ikkje registrert.' : credential.meta}"></code>
-                                </p>
-                                <p><strong>Attributt:</strong>
-                                    <code class="break-word"
-                                          th:text="${#lists.isEmpty(credential.claims) ? 'Ikkje registrert.' : credential.claims}"></code>
-                                </p>
-                            </div>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-            <form method="post" class="confirm-intended-use-revocation"
-                  th:if="${relyingPartyResource.canRevokeIntendedUses() and intendedUse.revokedAt == null}"
-                  th:action="@{/service/intended-use/revoke/{id}/{intendedUseId}(id=${relyingPartyResource.id},intendedUseId=${intendedUse.id})}"
-                  th:attr="data-intended-use-name=${intendedUse.displayLabel}">
-                <input type="hidden" name="returnUrl" th:value="${searchUrlAttr ?: '/search'}">
-                <button type="submit" class="ds-button" data-variant="secondary" data-color="danger" data-size="sm">Revoker føremål</button>
-            </form>
-        </details>
-        </details>
+        </div>
     </section>
 
     <section sec:authorize="hasRole('ADMIN')" id="registration-status"
              class="ds-card registration-card">
         <div class="ds-card__block">
             <div th:replace="~{fragments/registration_fragments :: card_heading('Registreringsstatus', null)}"></div>
+        </div>
+        <div class="ds-card__block">
             <p class="ds-paragraph">
                 Rollene til ein deaktivert registrering blir ikkje publiserte, og det kan ikkje utferdast nye sertifikat. Brukarstaden og tenesta blir framleis publiserte.
                 Eksisterande sertifikat må tilbakekallast separat. Gjeld berre denne registreringa.
@@ -539,6 +290,188 @@
         </div>
     </section>
 </div>
+
+<section th:fragment="relying_party_information_content_fragment(relyingParty)" class="ds-card registration-card relying-party-card">
+    <div class="ds-card__block">
+        <div th:replace="~{fragments/registration_fragments :: card_heading('Brukarstad', null)}"></div>
+    </div>
+    <div class="ds-card__block">
+        <p class="ds-paragraph">
+            Endringar blir synlege for alle tenestene til brukarstaden.
+        </p>
+        <div th:if="${#fields.hasErrors()}" class="ds-alert" data-color="danger"
+             role="alert" tabindex="-1" autofocus aria-labelledby="relying-party-errors-heading">
+            <h3 id="relying-party-errors-heading" class="ds-heading" data-size="sm">Nokre opplysningar må endrast før du kan lagre</h3>
+            <ul>
+                <li th:each="fieldError : ${#fields.detailedErrors()}"><a th:href="|#${fieldError.fieldName}|" th:text="${fieldError.message}"></a></li>
+            </ul>
+        </div>
+        <div th:replace="~{fragments/details_tabs_fragments :: relying_party_information_table(${relyingParty}, true)}"></div>
+        <div class="button-group">
+            <button class="ds-button" type="submit">Lagre brukarstaden</button>
+            <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Avbryt endringane</a>
+        </div>
+    </div>
+</section>
+
+<div th:fragment="service_information_table(service, hasIssuerEntitlements)" class="table-wrap">
+    <table class="ds-table relying-party-information-table">
+        <caption class="ds-sr-only">Opplysningar om tenesta</caption>
+        <tbody>
+        <tr>
+            <th scope="row">Tenestenamn</th>
+            <td th:text="${service.serviceTradeName}"></td>
+        </tr>
+        <tr>
+            <th scope="row">Tenesteidentifikator</th>
+            <td th:text="${service.serviceIdentifier == null ? 'Ikkje registrert.' : service.serviceIdentifier}"></td>
+        </tr>
+        <tr>
+            <th scope="row">Tenesteskildring</th>
+            <td>
+                <em th:if="${#lists.isEmpty(service.srvDescription)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(service.srvDescription)}">
+                    <li th:each="description : ${service.srvDescription}"
+                        th:text="|${description.lang}: ${description.content}|"></li>
+                </ul>
+            </td>
+        </tr>
+        <tr>
+            <th scope="row">Støtteadresse</th>
+            <td class="break-word" th:text="${service.supportUri == null ? 'Ikkje registrert.' : service.supportUri}"></td>
+        </tr>
+        <tr>
+            <th scope="row">E-post</th>
+            <td th:text="${service.email == null ? 'Ikkje registrert.' : service.email}"></td>
+        </tr>
+        <tr>
+            <th scope="row">Telefon</th>
+            <td th:text="${service.phone == null ? 'Ikkje registrert.' : service.phone}"></td>
+        </tr>
+        <tr>
+            <th scope="row">Underroller</th>
+            <td>
+                <em th:if="${#lists.isEmpty(service.subEntitlements)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(service.subEntitlements)}">
+                    <li th:each="entitlement : ${service.subEntitlements}" th:text="${entitlement}"></li>
+                </ul>
+            </td>
+        </tr>
+        <tr th:if="${hasIssuerEntitlements or !#lists.isEmpty(service.providesAttestations)}">
+            <th scope="row">Attestasjonar</th>
+            <td>
+                <em th:if="${#lists.isEmpty(service.providesAttestations)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(service.providesAttestations)}">
+                    <li th:each="attestation : ${service.providesAttestations}"
+                        th:text="|${attestation.format}: ${attestation.type}|"></li>
+                </ul>
+            </td>
+        </tr>
+        <tr>
+            <th scope="row">Tenesta er mellomledd</th>
+            <td th:text="${service.isIntermediary == null ? 'Ikkje registrert.' : (service.isIntermediary ? 'Ja' : 'Nei')}"></td>
+        </tr>
+        <tr th:if="${service.isIntermediary == true}">
+            <th scope="row">Formidlar for tenestene</th>
+            <td>
+                <em th:if="${#lists.isEmpty(service.servedWRPServices)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(service.servedWRPServices)}">
+                    <li th:each="servedService : ${service.servedWRPServices}"
+                        th:text="|${servedService.serviceIdentifier} (${#strings.listJoin(servedService.identifier.![type + ': ' + identifier], ', ')}) – ${servedService.registryUri}|"></li>
+                </ul>
+            </td>
+        </tr>
+        <tr>
+            <th scope="row">Tenesta nyttar mellomledd</th>
+            <td>
+                <span th:if="${#lists.isEmpty(service.usesIntermediaries)}"
+                      th:text="${service.usesIntermediaries == null ? 'Ikkje registrert.' : 'Nei'}"></span>
+                <ul th:unless="${#lists.isEmpty(service.usesIntermediaries)}">
+                    <li th:each="intermediary : ${service.usesIntermediaries}"
+                        th:text="|${intermediary.serviceIdentifier} (${#strings.listJoin(intermediary.identifier.![type + ': ' + identifier], ', ')}) – ${intermediary.registryUri}|"></li>
+                </ul>
+            </td>
+        </tr>
+        <tr>
+            <th scope="row">Tenesta er aktiv</th>
+            <td th:text="${service.active ? 'Ja' : 'Nei'}"></td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<div th:fragment="intended_use_information(intendedUse)" class="table-wrap">
+    <table class="ds-table relying-party-information-table intended-use-information-table">
+        <caption th:text="${intendedUse.displayLabel ?: 'Føremål'}">Føremål</caption>
+        <tbody>
+        <tr>
+            <th scope="row">Identifikator</th>
+            <td th:text="${intendedUse.intendedUseIdentifier ?: 'Ikkje registrert.'}"></td>
+        </tr>
+        <tr>
+            <th scope="row">Status</th>
+            <td th:text="${intendedUse.revokedAt == null ? 'Aktiv' : 'Revokert'}"></td>
+        </tr>
+        <tr>
+            <th scope="row">Oppretta</th>
+            <td th:text="${intendedUse.createdAt ?: 'Ikkje registrert.'}"></td>
+        </tr>
+        <tr>
+            <th scope="row">Revokert</th>
+            <td th:text="${intendedUse.revokedAt ?: 'Nei'}"></td>
+        </tr>
+        <tr>
+            <th scope="row">Føremål</th>
+            <td>
+                <em th:if="${#lists.isEmpty(intendedUse.purpose)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(intendedUse.purpose)}">
+                    <li th:each="purpose : ${intendedUse.purpose}"
+                        th:text="|${purpose.lang}: ${purpose.content}|"></li>
+                </ul>
+            </td>
+        </tr>
+        <tr>
+            <th scope="row">Personvernreglar</th>
+            <td>
+                <em th:if="${#lists.isEmpty(intendedUse.privacyPolicy)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(intendedUse.privacyPolicy)}">
+                    <li th:each="policy : ${intendedUse.privacyPolicy}"
+                        th:text="|${policy.type}: ${policy.policyUri}|"></li>
+                </ul>
+            </td>
+        </tr>
+        <tr>
+            <th scope="row">Etterspurde bevis</th>
+            <td>
+                <em th:if="${#lists.isEmpty(intendedUse.credentials)}">Ikkje registrert.</em>
+                <div th:unless="${#lists.isEmpty(intendedUse.credentials)}"
+                     th:each="credential : ${intendedUse.credentials}">
+                    <p><strong>Format:</strong>
+                        <span th:text="${credential.format == null ? 'Ikkje registrert.' : credential.format}"></span>
+                    </p>
+                    <p><strong>Metadata:</strong>
+                        <code class="break-word"
+                              th:text="${#maps.isEmpty(credential.meta) ? 'Ikkje registrert.' : credential.meta}"></code>
+                    </p>
+                    <p><strong>Attributt:</strong>
+                        <code class="break-word"
+                              th:text="${#lists.isEmpty(credential.claims) ? 'Ikkje registrert.' : credential.claims}"></code>
+                    </p>
+                </div>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<form th:fragment="intended_use_revocation(relyingPartyId, serviceId, intendedUse, canRevoke, buttonSize)" method="post" class="confirm-intended-use-revocation"
+      th:if="${canRevoke and intendedUse.revokedAt == null}"
+      th:action="@{/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/{intendedUseId}/revoke(relyingPartyId=${relyingPartyId},serviceId=${serviceId},intendedUseId=${intendedUse.id})}"
+      th:attr="data-intended-use-name=${intendedUse.displayLabel ?: intendedUse.id}">
+    <input type="hidden" name="returnUrl" th:value="${searchUrlAttr ?: '/search'}">
+    <button type="submit" class="ds-button" data-variant="secondary" data-color="danger"
+            th:attr="aria-label=|Revoker føremålet ${intendedUse.displayLabel ?: intendedUse.id}|, data-size=${buttonSize}">Revoker føremålet</button>
+</form>
 
 
 <td th:fragment="relying_party_list_editor(field, label, values)">
@@ -569,17 +502,17 @@
     </td>
 </tr>
 
-<div th:fragment="relying_party_information_table(relyingPartyResource, editingRelyingParty)" class="table-wrap">
+<div th:fragment="relying_party_information_table(relyingParty, editingRelyingParty)" class="table-wrap">
     <table class="ds-table relying-party-information-table" th:classappend="${editingRelyingParty} ? 'relying-party-information-table--editing'">
         <caption th:classappend="${!editingRelyingParty} ? 'ds-sr-only'">Opplysningar om brukarstaden</caption>
         <tbody>
         <tr>
             <th scope="row">Handelsnamn<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status" data-color="neutral" data-size="sm">Valfritt</span></th>
             <td th:unless="${editingRelyingParty}">
-                <span th:if="${relyingPartyResource.relyingParty?.tradeName != null}" th:text="${relyingPartyResource.relyingParty.tradeName}"></span>
-                <th:block th:if="${relyingPartyResource.relyingParty?.tradeName == null}">
+                <span th:if="${relyingParty.tradeName != null}" th:text="${relyingParty.tradeName}"></span>
+                <th:block th:if="${relyingParty.tradeName == null}">
                     <em>Ikkje registrert.</em>
-                    <a th:href="${'/relying-party/edit/' + relyingPartyResource.id + '?returnUrl=' + #uris.escapeQueryParam(searchUrlAttr ?: '/search')}"
+                    <a th:href="${'/relying-party/edit/' + relyingParty.id + '?returnUrl=' + #uris.escapeQueryParam(searchUrlAttr ?: '/search')}"
                        class="ds-link relying-party-add-value">Legg til handelsnamn</a>
                 </th:block>
             </td>
@@ -590,7 +523,7 @@
         </tr>
         <tr>
             <th scope="row">Land<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status" data-color="info" data-size="sm">Obligatorisk</span></th>
-            <td th:unless="${editingRelyingParty}" th:text="${relyingPartyResource.relyingParty?.country == null ? 'Ikkje registrert.' : relyingPartyResource.relyingParty.country}"></td>
+            <td th:unless="${editingRelyingParty}" th:text="${relyingParty.country == null ? 'Ikkje registrert.' : relyingParty.country}"></td>
             <td th:if="${editingRelyingParty}">
                 <label for="country" class="ds-sr-only">Land</label>
                 <input id="country" th:field="*{country}" class="ds-input" type="text" required maxlength="2"
@@ -602,28 +535,32 @@
             </td>
         </tr>
         <tr>
+            <th scope="row">Organisasjonsnummer<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
+            <td th:text="${relyingParty.orgno}"></td>
+        </tr>
+        <tr>
             <th scope="row">Sektor<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
-            <td th:text="${relyingPartyResource.publicSector ? 'Offentleg' : 'Privat'}"></td>
+            <td th:text="${relyingParty.isPSB ? 'Offentleg' : 'Privat'}"></td>
         </tr>
         <tr>
             <th scope="row">Leverandørtype<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
-            <td th:text="${relyingPartyResource.relyingParty?.providerType == null ? 'Ikkje registrert.' : relyingPartyResource.relyingParty.providerType}"></td>
+            <td th:text="${relyingParty.providerType == null ? 'Ikkje registrert.' : relyingParty.providerType}"></td>
         </tr>
         <tr>
             <th scope="row">Juridisk namn<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
             <td>
-                <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.legalPerson?.legalName)}">Ikkje registrert.</em>
-                <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.legalPerson?.legalName)}">
-                    <li th:each="name : ${relyingPartyResource.relyingParty?.legalPerson?.legalName}" th:text="${name}"></li>
+                <em th:if="${#lists.isEmpty(relyingParty.legalPerson?.legalName)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(relyingParty.legalPerson?.legalName)}">
+                    <li th:each="name : ${relyingParty.legalPerson?.legalName}" th:text="${name}"></li>
                 </ul>
             </td>
         </tr>
         <tr>
             <th scope="row">Etablert ved lov</th>
             <td>
-                <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.legalPerson?.establishedByLaw)}">Ikkje registrert.</em>
-                <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.legalPerson?.establishedByLaw)}">
-                    <li th:each="law : ${relyingPartyResource.relyingParty?.legalPerson?.establishedByLaw}"
+                <em th:if="${#lists.isEmpty(relyingParty.legalPerson?.establishedByLaw)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(relyingParty.legalPerson?.establishedByLaw)}">
+                    <li th:each="law : ${relyingParty.legalPerson?.establishedByLaw}"
                         th:text="|${law.legislativeIdentifier}: ${law.legalBasis}|"></li>
                 </ul>
             </td>
@@ -631,9 +568,9 @@
         <tr>
             <th scope="row">Identifikatorar<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
             <td>
-                <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.identifier)}">Ikkje registrert.</em>
-                <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.identifier)}">
-                    <li th:each="identifier : ${relyingPartyResource.relyingParty?.identifier}"
+                <em th:if="${#lists.isEmpty(relyingParty.identifier)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(relyingParty.identifier)}">
+                    <li th:each="identifier : ${relyingParty.identifier}"
                         th:text="|${identifier.type}: ${identifier.identifier}|"></li>
                 </ul>
             </td>
@@ -641,69 +578,69 @@
         <tr>
             <th scope="row">Retningslinjer</th>
             <td>
-                <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.policy)}">Ikkje registrert.</em>
-                <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.policy)}">
-                    <li th:each="policy : ${relyingPartyResource.relyingParty?.policy}"
+                <em th:if="${#lists.isEmpty(relyingParty.policy)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(relyingParty.policy)}">
+                    <li th:each="policy : ${relyingParty.policy}"
                         th:text="|${policy.type}: ${policy.policyUri}|"></li>
                 </ul>
             </td>
         </tr>
         <tr>
             <th scope="row">Postadresser<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status" data-color="neutral" data-size="sm">Valfritt</span></th>
-            <th:block th:if="${editingRelyingParty}"><td th:replace="~{fragments/details_tabs_fragments :: relying_party_list_editor('postalAddress', 'Postadresser', ${relyingParty?.postalAddress})}"></td></th:block>
+            <th:block th:if="${editingRelyingParty}"><td th:replace="~{fragments/details_tabs_fragments :: relying_party_list_editor('postalAddress', 'Postadresser', ${relyingParty.postalAddress})}"></td></th:block>
             <td th:unless="${editingRelyingParty}">
-                <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.postalAddress)}">Ikkje registrert.</em>
-                <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.postalAddress)}">
-                    <li th:each="address : ${relyingPartyResource.relyingParty?.postalAddress}" th:text="${address}"></li>
+                <em th:if="${#lists.isEmpty(relyingParty.postalAddress)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(relyingParty.postalAddress)}">
+                    <li th:each="address : ${relyingParty.postalAddress}" th:text="${address}"></li>
                 </ul>
             </td>
         </tr>
         <tr>
             <th scope="row">E-postadresser<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status" data-color="neutral" data-size="sm">Valfritt</span></th>
-            <th:block th:if="${editingRelyingParty}"><td th:replace="~{fragments/details_tabs_fragments :: relying_party_list_editor('email', 'E-postadresser', ${relyingParty?.email})}"></td></th:block>
+            <th:block th:if="${editingRelyingParty}"><td th:replace="~{fragments/details_tabs_fragments :: relying_party_list_editor('email', 'E-postadresser', ${relyingParty.email})}"></td></th:block>
             <td th:unless="${editingRelyingParty}">
-                <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.email)}">Ikkje registrert.</em>
-                <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.email)}">
-                    <li th:each="email : ${relyingPartyResource.relyingParty?.email}" th:text="${email}"></li>
+                <em th:if="${#lists.isEmpty(relyingParty.email)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(relyingParty.email)}">
+                    <li th:each="email : ${relyingParty.email}" th:text="${email}"></li>
                 </ul>
             </td>
         </tr>
         <tr>
             <th scope="row">Telefonnummer<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status" data-color="neutral" data-size="sm">Valfritt</span></th>
-            <th:block th:if="${editingRelyingParty}"><td th:replace="~{fragments/details_tabs_fragments :: relying_party_list_editor('phone', 'Telefonnummer', ${relyingParty?.phone})}"></td></th:block>
+            <th:block th:if="${editingRelyingParty}"><td th:replace="~{fragments/details_tabs_fragments :: relying_party_list_editor('phone', 'Telefonnummer', ${relyingParty.phone})}"></td></th:block>
             <td th:unless="${editingRelyingParty}">
-                <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.phone)}">Ikkje registrert.</em>
-                <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.phone)}">
-                    <li th:each="phone : ${relyingPartyResource.relyingParty?.phone}" th:text="${phone}"></li>
+                <em th:if="${#lists.isEmpty(relyingParty.phone)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(relyingParty.phone)}">
+                    <li th:each="phone : ${relyingParty.phone}" th:text="${phone}"></li>
                 </ul>
             </td>
         </tr>
         <tr>
             <th scope="row">Informasjonsadresser<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status" data-color="neutral" data-size="sm">Valfritt</span></th>
-            <th:block th:if="${editingRelyingParty}"><td th:replace="~{fragments/details_tabs_fragments :: relying_party_list_editor('informationUri', 'Informasjonsadresser', ${relyingParty?.informationUri})}"></td></th:block>
+            <th:block th:if="${editingRelyingParty}"><td th:replace="~{fragments/details_tabs_fragments :: relying_party_list_editor('informationUri', 'Informasjonsadresser', ${relyingParty.informationUri})}"></td></th:block>
             <td th:unless="${editingRelyingParty}">
-                <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.infoUri)}">Ikkje registrert.</em>
-                <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.infoUri)}">
-                    <li th:each="infoUri : ${relyingPartyResource.relyingParty?.infoUri}" class="break-word" th:text="${infoUri}"></li>
+                <em th:if="${#lists.isEmpty(relyingParty.informationUri)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(relyingParty.informationUri)}">
+                    <li th:each="infoUri : ${relyingParty.informationUri}" class="break-word" th:text="${infoUri}"></li>
                 </ul>
             </td>
         </tr>
         <tr>
             <th scope="row">Sertifikatkjeder (x5c)</th>
             <td>
-                <em th:if="${#lists.isEmpty(relyingPartyResource.relyingParty?.x5c)}">Ikkje registrert.</em>
-                <ul th:unless="${#lists.isEmpty(relyingPartyResource.relyingParty?.x5c)}">
-                    <li th:each="certificate : ${relyingPartyResource.relyingParty?.x5c}" class="break-word" th:text="${certificate}"></li>
+                <em th:if="${#lists.isEmpty(relyingParty.x5c)}">Ikkje registrert.</em>
+                <ul th:unless="${#lists.isEmpty(relyingParty.x5c)}">
+                    <li th:each="certificate : ${relyingParty.x5c}" class="break-word" th:text="${certificate}"></li>
                 </ul>
             </td>
         </tr>
         <tr>
             <th scope="row">Registeradresse<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
-            <td class="break-word" th:text="${relyingPartyResource.relyingParty?.registryUri ?: 'Ikkje registrert.'}"></td>
+            <td class="break-word" th:text="${relyingParty.registryUri ?: 'Ikkje registrert.'}"></td>
         </tr>
         <tr>
             <th scope="row">Tilsynsmyndigheit<span th:if="${editingRelyingParty}" class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
-            <td th:with="supervisoryAuthority=${relyingPartyResource.relyingParty?.supervisoryAuthority}">
+            <td th:with="supervisoryAuthority=${relyingParty.supervisoryAuthority}">
                 <em th:if="${supervisoryAuthority == null}">Ikkje registrert.</em>
                 <ul th:unless="${supervisoryAuthority == null}">
                     <li th:text="|${supervisoryAuthority.name} (${supervisoryAuthority.country})|"></li>

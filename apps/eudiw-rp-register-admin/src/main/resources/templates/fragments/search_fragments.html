@@ -8,7 +8,7 @@
       method="GET">
     <input type="hidden" name="sort" th:value="${orderingAttr}">
     <div class="ds-field">
-        <label for="search_term" class="ds-label">Søk på org.nr. eller namn</label>
+        <label for="search_term" class="ds-label">Søk på organisasjonsnummer eller namn</label>
         <div class="admin-search-form__controls">
             <div class="ds-search admin-search-form__search">
                 <!-- Designsystemet uses :placeholder-shown to hide the clear button when empty. -->
@@ -33,10 +33,10 @@
                     aria-haspopup="dialog"
                     aria-controls="filter-dialog"
                     hidden>
-                Filter
+                Vis filter
                 <span th:if="${activeFilters > 0}"
                       class="ds-badge"
-                      th:attr="data-count=${activeFilters}, aria-label=${activeFilters} + ' aktive filter'"></span>
+                      th:attr="data-count=${activeFilters}, aria-label=${activeFilters == 1 ? '1 aktivt filter' : activeFilters + ' aktive filter'}"></span>
             </button>
             <button type="submit" class="ds-button" data-variant="primary">Søk</button>
         </div>
@@ -69,7 +69,7 @@
                            name="hideSyntheticOrgnos"
                            value="true"
                            th:checked="*{hideSyntheticOrgnos}">
-                    <span>Gjem syntetiske orgnummer</span>
+                    <span>Skjul syntetiske organisasjonsnummer</span>
                 </label>
                 <label class="ds-chip">
                     <input id="includeInactive"
@@ -77,14 +77,14 @@
                            name="includeInactive"
                            value="true"
                            th:checked="*{includeInactive}">
-                    <span>Ta med inaktive</span>
+                    <span>Ta med inaktive brukarstader</span>
                 </label>
             </div>
         </div>
         <div class="ds-dialog__block">
             <fieldset class="ds-fieldset">
                 <legend class="ds-label">Rolle</legend>
-                <p class="ds-paragraph" data-size="sm" data-field="description">Vel rolle for å filtrere brukarstader.</p>
+                <p class="ds-paragraph" data-size="sm" data-field="description">Vel ei rolle for å avgrense søket.</p>
                 <div class="search-filter-dialog__options">
                     <label class="ds-chip" th:each="e : ${entitlementOptionsAttr}">
                         <input type="checkbox"
@@ -102,7 +102,7 @@
                class="ds-button"
                data-variant="tertiary"
                data-reset-filters="keep-search"
-               th:href="@{/search(searchTerm=${searchFormAttr.searchTerm}, sort=${orderingAttr})}">Tilbakestill</a>
+               th:href="@{/search(searchTerm=${searchFormAttr.searchTerm}, sort=${orderingAttr})}">Nullstill filtera</a>
             <div class="search-filter-dialog__buttons">
                 <button id="filter-cancel"
                         type="button"
@@ -122,13 +122,13 @@
         <p th:unless="${#fields.hasErrors()}"
            class="ds-paragraph search-results__count"
            data-size="sm"
-           th:text="|${#lists.size(resultsPage)} av ${totalElementsAttr} brukarstader|"></p>
+           th:text="${totalElementsAttr == 1 ? '1 av 1 brukarstad' : #lists.size(resultsPage) + ' av ' + totalElementsAttr + ' brukarstader'}"></p>
 
         <div th:if="${#lists.isEmpty(resultsPage) and !#fields.hasErrors()}"
              class="ds-alert"
              data-color="info"
              role="status">
-            <p class="ds-paragraph">Fann ingen brukarstader som matcher søket.</p>
+            <p class="ds-paragraph">Ingen brukarstader samsvarar med søket.</p>
         </div>
 
         <div th:unless="${#lists.isEmpty(resultsPage)}" class="table-wrap"
@@ -145,7 +145,7 @@
                             Org.nr.
                         </a>
                     </th>
-                    <th scope="col">Organisasjon</th>
+                    <th scope="col">Brukarstad</th>
                     <th scope="col" th:attr="aria-sort=${currentOrdering == orderingOpts.NAME_ASC ? 'ascending' : null}">
                         <a th:href="@{/search(searchTerm=${searchFormAttr.searchTerm}, includeInactive=${searchFormAttr.includeInactive}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, sort=|${orderingOpts.NAME_ASC}|)}" class="ds-link">
                             Tenestenamn
@@ -160,9 +160,13 @@
 
                 <tr th:each="rp : ${resultsPage}">
                     <td th:text="${rp.orgno}"></td>
-                    <td th:text="${rp.orgName}"></td>
                     <td>
-                        <a th:href="@{/details/{id}(id=${rp.id}, returnUrl=${searchUrlAttr})}" class="ds-link">
+                        <a th:href="@{/relying-parties/{partyId}(partyId=${rp.partyId}, returnUrl=${searchUrlAttr})}" class="ds-link">
+                            <span th:text="${rp.orgName}"></span>
+                        </a>
+                    </td>
+                    <td>
+                        <a th:href="@{/relying-parties/{partyId}/services/{serviceId}(partyId=${rp.partyId}, serviceId=${rp.serviceId}, returnUrl=${searchUrlAttr})}" class="ds-link">
                             <div th:text="${rp.tradeName}"></div>
                         </a>
                     </td>
@@ -182,12 +186,12 @@
              class="ds-alert search-results__filtered"
              data-color="info"
              role="status">
-            <p class="ds-paragraph">Søket er avgrensa av filteret.</p>
+            <p class="ds-paragraph">Søket er avgrensa av aktive filter.</p>
             <a id="filter-reset-all"
                class="ds-button"
                data-variant="secondary"
                data-reset-filters="clear-search"
-               th:href="@{/search(sort=${orderingAttr})}">Tilbakestill</a>
+               th:href="@{/search(sort=${orderingAttr})}">Nullstill søket og filtera</a>
         </div>
     </div>
 

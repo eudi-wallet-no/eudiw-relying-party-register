@@ -7,26 +7,27 @@
 <body>
 <header th:replace="~{fragments/general :: page_header_fragment}"></header>
 <main id="hovudinnhald" tabindex="-1">
-    <p class="ds-paragraph">
-        <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Tilbake til registreringa</a>
-    </p>
+    <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
     <div class="intended-use-page-heading">
         <h1 class="ds-heading break-word" data-size="xl">Legg til føremål</h1>
-        <p class="ds-paragraph">
-            Føremålet gjeld tenesta og blir delt av alle tilhøyrande instansar.
-        </p>
+        <div class="ds-alert" data-color="info">
+            <p class="ds-paragraph" data-size="sm">Føremålet gjeld tenesta og alle instansane hennar.</p>
+        </div>
     </div>
 
-    <form th:action="@{|/service/intended-use/create/${registration.id}|}" th:object="${intendedUseForm}"
+    <form th:action="@{/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/create(relyingPartyId=${relyingPartyId},serviceId=${serviceId})}"
+          th:object="${intendedUseForm}"
           method="post" class="form-container intended-use-form" novalidate>
         <input type="hidden" name="returnUrl" th:value="${returnUrl}">
 
         <section class="ds-card registration-card">
             <div class="ds-card__block">
                 <div th:replace="~{fragments/registration_fragments :: card_heading('Føremål og personvern', null)}"></div>
+            </div>
+            <div class="ds-card__block">
                 <div th:if="${#fields.hasErrors()}" class="ds-alert" data-color="danger"
                      role="alert" tabindex="-1" autofocus aria-labelledby="intended-use-errors-heading">
-                    <h3 id="intended-use-errors-heading" class="ds-heading" data-size="sm">Rett feila før du lagrar</h3>
+                    <h3 id="intended-use-errors-heading" class="ds-heading" data-size="sm">Nokre opplysningar må endrast før du kan lagre</h3>
                     <ul>
                         <li th:each="fieldError : ${#fields.detailedErrors()}">
                             <a th:if="${fieldError.fieldName != '*' and fieldError.fieldName != ''}"
@@ -125,7 +126,7 @@
                         <template id="credential-row-template">
                             <div th:replace="~{::manual_row(0, ${emptyCredential})}"></div>
                         </template>
-                        <button type="button" id="add-credential" class="ds-button" data-variant="secondary">Legg til bevis</button>
+                        <button type="button" id="add-credential" class="ds-button" data-variant="secondary">Legg til nytt bevis</button>
                     </div>
                     <p id="credentials-error" th:if="${#fields.hasErrors('credentials')}"
                        th:errors="*{credentials}" class="ds-validation-message"></p>
@@ -135,7 +136,7 @@
             <div class="ds-card__block">
                 <div class="button-group">
                     <button class="ds-button" type="submit">Lagre føremålet</button>
-                    <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Avbryt</a>
+                    <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Avbryt endringane</a>
                 </div>
             </div>
         </section>

@@ -60,7 +60,9 @@ public class ServiceTest {
     void shouldDisplayRegistrationNamesHistoricalRolesAndCertificateCounts() throws Exception {
         mockWebServer.enqueue(new MockResponse().setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
             .setBody("""
-                {"content":[{"id":"00000000-0000-0000-0000-000000000001","orgno":"123456785",
+                {"content":[{"id":"00000000-0000-0000-0000-000000000001",
+                  "partyId":"00000000-0000-0000-0000-000000000004",
+                  "serviceId":"00000000-0000-0000-0000-000000000003","orgno":"123456785",
                   "organizationName":"Legal name","serviceTradeName":"Service name",
                   "relyingPartyEntitlements":[{"entitlement":"urn:issuer","credentialIssuerUrl":"https://issuer.test"},
                                               {"entitlement":"urn:unknown"}],
@@ -76,7 +78,8 @@ public class ServiceTest {
         PagedResponse<RegistrationSearchResult> results = relyingPartiesService.search(
             SearchForm.empty().toResource().withPage(1));
 
-        assertEquals(new RegistrationSearchResult(new UUID(0, 1), "123456785", "Legal name", "Service name",
+        assertEquals(new RegistrationSearchResult(
+            new UUID(0, 1), new UUID(0, 4), new UUID(0, 3), "123456785", "Legal name", "Service name",
             List.of(new RelyingPartyEntitlementResource("urn:issuer", "Historical issuer", "https://issuer.test"),
                 new RelyingPartyEntitlementResource("urn:unknown", "urn:unknown", null)),
             1700000000000L, 1710000000000L, 1, 0), results.content().getFirst());

@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -46,15 +47,16 @@ public class CreateControllerTests {
     @DisplayName("When GET'ing the /create endpoint")
     class CreateEndpointGetTests {
         @Test
-        @DisplayName("then the correct view with the expected create form is loaded")
-        void testCorrectViewAndModelAttributes() throws Exception {
+        @DisplayName("Should show the create form with search as the administrator breadcrumb parent")
+        void shouldShowCreateFormWithSearchBreadcrumbForAdministrator() throws Exception {
             AdminCreateRelyingPartyForm createForm = new AdminCreateRelyingPartyForm();
 
             mockMvc.perform(get("/create"))
                 .andExpectAll(
                     status().isOk(),
                     view().name("create_form_view"),
-                    model().attribute(CreateController.CREATE_FORM_ATTR, createForm));
+                    model().attribute(CreateController.CREATE_FORM_ATTR, createForm),
+                    content().string(containsString("href=\"/search\"")));
         }
     }
 

@@ -3,7 +3,7 @@
       th:with="relyingPartyResource=${detailedViewDataAttr}">
 <head>
     <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
-    <title th:text="|Detaljar for ${relyingPartyResource.tradeName}|"></title>
+    <title th:text="|Instans av ${relyingPartyResource.tradeName}|"></title>
     <link rel="stylesheet" th:href="@{/css/simple_tabs.css}">
 </head>
 
@@ -13,68 +13,57 @@
 <body th:with="showIssuerCertificatesTab=${relyingPartyResource.hasIssuerEntitlements()}">
     <header th:replace="~{fragments/general :: page_header_fragment}"></header>
 
-    <main id="hovudinnhald" tabindex="-1">
+    <main id="hovudinnhald" class="administration-overview" tabindex="-1">
 
-        <p sec:authorize="hasRole('ADMIN')"
-           class="ds-paragraph">
-            <a th:href="@{${searchUrlAttr}}" class="ds-button" data-variant="secondary">
-                Tilbake til søk
-            </a>
-        </p>
+        <div class="overview-intro">
+            <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
 
-        <p sec:authorize="! hasRole('ADMIN')"
-           class="ds-paragraph">
-            <a th:href="@{/registrations}" class="ds-button" data-variant="secondary">
-                Tilbake til mine registreringar
-            </a>
-        </p>
-
-        <div class="registration-title">
-            <h1 class="ds-heading break-word" data-size="xl">
-                Detaljar for <span th:text="${relyingPartyResource.tradeName}"/>
-            </h1>
-            <span class="ds-tag"
-                  th:with="partyRevoked=${relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null}"
-                  th:attr="data-color=${partyRevoked or !relyingPartyResource.active ? 'danger' : 'success'}"
-                  th:text="${partyRevoked ? 'Revokert' : (relyingPartyResource.active ? 'Aktiv' : 'Inaktiv')}"></span>
-        </div>
-
-        <p class="ds-alert" data-color="success" role="status"
-           th:if="${intendedUseSuccess != null}" th:text="${intendedUseSuccess}"></p>
-
-        <nav id="tabs_container" aria-label="Detaljar om registreringa">
-            <a href="#about" class="tab" data-size="lg">
-                Generelt
-            </a>
-            <a href="#access-certificates" class="tab" data-size="lg">
-                Access-sertifikat
-            </a>
-            <a th:if="${showIssuerCertificatesTab}"
-               href="#issuer-certificates" class="tab" data-size="lg">
-                Issuer-sertifikat
-            </a>
-        </nav>
-
-        <div id="panels_container">
-            <div id="about"
-                 th:insert="~{fragments/details_tabs_fragments
-                                :: general_info_content_fragment(relyingPartyResource=${relyingPartyResource})}">
-            </div>
-            <div id="access-certificates"
-                 th:insert="~{fragments/details_tabs_fragments
-                                :: access_certificates_content_fragment(
-                                    relyingPartyResource=${relyingPartyResource}, certs=${accessCertificateSummariesAttr})}">
-            </div>
-            <div th:if="${showIssuerCertificatesTab}"
-                 id="issuer-certificates"
-                 th:insert="~{fragments/details_tabs_fragments
-                                ::
-                                issuer_certificates_content_fragment(
-                                    relyingPartyResource=${relyingPartyResource}, certs=${issuerCertificateSummariesAttr})}">
+            <div class="registration-title">
+                <h1 class="ds-heading break-word" data-size="xl">Instans</h1>
+                <span class="ds-tag"
+                      th:with="partyRevoked=${relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null}"
+                      th:attr="data-color=${partyRevoked or !relyingPartyResource.active ? 'danger' : 'success'}"
+                      th:text="${partyRevoked ? 'Revokert' : (relyingPartyResource.active ? 'Aktiv' : 'Inaktiv')}"></span>
             </div>
         </div>
 
+        <div class="ds-alert" data-color="info">
+            <p class="ds-paragraph" data-size="sm">Denne instansen har eigne roller og sertifikat.</p>
+        </div>
 
+        <div class="overview-section">
+            <nav id="tabs_container" aria-label="Detaljar om instansen">
+                <a href="#about" class="tab" data-size="lg">
+                    Generelt
+                </a>
+                <a href="#access-certificates" class="tab" data-size="lg">
+                    Access-sertifikat
+                </a>
+                <a th:if="${showIssuerCertificatesTab}"
+                   href="#issuer-certificates" class="tab" data-size="lg">
+                    Issuer-sertifikat
+                </a>
+            </nav>
+
+            <div id="panels_container">
+                <div id="about"
+                     th:insert="~{fragments/details_tabs_fragments
+                                    :: general_info_content_fragment(relyingPartyResource=${relyingPartyResource})}">
+                </div>
+                <div id="access-certificates"
+                     th:insert="~{fragments/details_tabs_fragments
+                                    :: access_certificates_content_fragment(
+                                        relyingPartyResource=${relyingPartyResource}, certs=${accessCertificateSummariesAttr})}">
+                </div>
+                <div th:if="${showIssuerCertificatesTab}"
+                     id="issuer-certificates"
+                     th:insert="~{fragments/details_tabs_fragments
+                                    ::
+                                    issuer_certificates_content_fragment(
+                                        relyingPartyResource=${relyingPartyResource}, certs=${issuerCertificateSummariesAttr})}">
+                </div>
+            </div>
+        </div>
     </main>
 
     <footer th:replace="~{fragments/general :: page_footer_fragment}"></footer>

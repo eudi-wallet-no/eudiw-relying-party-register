@@ -634,7 +634,9 @@ class V2ApiIntegrationTest {
         assertEquals(registration.relyingPartyId(), relyingPartyService.get("partyId").asString());
         assertEquals(registration.relyingPartyInstanceId(), relyingPartyService.at("/instanceIds/0").asString());
         assertEquals(intendedUse.get("id"), relyingPartyService.at("/intendedUseIds/0"));
+        assertFalse(relyingPartyService.has("activeIntendedUseCount"));
         assertEquals("read", relyingPartyInstance.at("/relyingPartyEaas/0/intent").asString());
+        assertEquals(registration.relyingPartyId(), relyingPartyInstance.get("partyId").asString());
         assertEquals(registration.relyingPartyServiceId(), relyingPartyInstance.get("serviceId").asString());
 
         request(patch(registration.relyingPartyPath() + "/revoke")).andExpect(status().isNoContent());

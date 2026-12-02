@@ -23,7 +23,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.ModelAndView;
 
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -48,9 +49,9 @@ public class CsrController {
         RelyingPartyResource relyingPartyResource = relyingPartiesService.get(id);
         userAuthorityService.assertUserHasAccessTo(relyingPartyResource.orgno());
 
-        return new ModelAndView("access_csr_form_view", Map.of(
-                CSR_FORM_ATTR, CsrAccessForm.empty(),
-                DETAILED_VIEW_DATA_ATTR, relyingPartyResource));
+        return csrView("access_csr_form_view", relyingPartyResource,
+            "access-certificates", "Lag nytt access-sertifikat")
+            .addObject(CSR_FORM_ATTR, CsrAccessForm.empty());
     }
 
     @Audit(auditId = LOMMEBOK_11_REGISTER_CSR_REQUEST, includeResult = false)
@@ -63,7 +64,8 @@ public class CsrController {
         RelyingPartyResource relyingPartyResource = relyingPartiesService.get(id);
         userAuthorityService.assertUserHasAccessTo(relyingPartyResource.orgno());
 
-        ModelAndView mav = new ModelAndView("access_csr_form_view", Map.of(DETAILED_VIEW_DATA_ATTR, relyingPartyResource));
+        ModelAndView mav = csrView("access_csr_form_view", relyingPartyResource,
+            "access-certificates", "Lag nytt access-sertifikat");
         if (csrFormBindingResult.hasErrors()) {
             return mav;
         }
@@ -80,6 +82,8 @@ public class CsrController {
 
         mav.setViewName("csr_submit_success_view");
         mav.addObject(NEW_CERTIFICATE_ATTR, relyingPartyCertificateSummaryBuilder.build(certResource));
+        mav.addObject("breadcrumbs", certificateBreadcrumbs(
+            relyingPartyResource, "access-certificates", "Access-sertifikat registrert"));
         return mav;
     }
 
@@ -88,9 +92,9 @@ public class CsrController {
         RelyingPartyResource relyingPartyResource = relyingPartiesService.get(id);
         userAuthorityService.assertUserHasAccessTo(relyingPartyResource.orgno());
 
-        return new ModelAndView("issuer_csr_form_view", Map.of(
-                CSR_FORM_ATTR, CsrIssuerForm.empty(),
-                DETAILED_VIEW_DATA_ATTR, relyingPartyResource));
+        return csrView("issuer_csr_form_view", relyingPartyResource,
+            "issuer-certificates", "Lag nytt issuer-sertifikat")
+            .addObject(CSR_FORM_ATTR, CsrIssuerForm.empty());
     }
 
     @Audit(auditId = LOMMEBOK_11_REGISTER_CSR_REQUEST, includeResult = false)
@@ -103,7 +107,8 @@ public class CsrController {
         RelyingPartyResource relyingPartyResource = relyingPartiesService.get(id);
         userAuthorityService.assertUserHasAccessTo(relyingPartyResource.orgno());
 
-        ModelAndView mav = new ModelAndView("issuer_csr_form_view", Map.of(DETAILED_VIEW_DATA_ATTR, relyingPartyResource));
+        ModelAndView mav = csrView("issuer_csr_form_view", relyingPartyResource,
+            "issuer-certificates", "Lag nytt issuer-sertifikat");
 
         if (csrFormBindingResult.hasErrors()) {
             return mav;
@@ -119,6 +124,31 @@ public class CsrController {
         }
         mav.setViewName("csr_issuer_submit_success_view");
         mav.addObject(NEW_CERTIFICATE_ATTR, relyingPartyCertificateSummaryBuilder.build(certResource));
+        mav.addObject("breadcrumbs", certificateBreadcrumbs(
+            relyingPartyResource, "issuer-certificates", "Issuer-sertifikat registrert"));
         return mav;
+    }
+
+    private ModelAndView csrView(String viewName, RelyingPartyResource registration,
+                                 String certificateTab, String currentPage) {
+        return new ModelAndView(viewName)
+            .addObject(DETAILED_VIEW_DATA_ATTR, registration)
+            .addObject("breadcrumbs", certificateBreadcrumbs(registration, certificateTab, currentPage));
+    }
+
+    private List<AdministrationNavigation.Breadcrumb> certificateBreadcrumbs(
+        RelyingPartyResource registration,
+        String certificateTab,
+        String currentPage
+    ) {
+        var breadcrumbs = new ArrayList<>(AdministrationNavigation.instanceBreadcrumbs(
+            userAuthorityService.userHasAdminAuthority(), registration, "/search"));
+        var instanceIndex = breadcrumbs.size() - 1;
+        var instance = breadcrumbs.get(instanceIndex);
+        breadcrumbs.set(instanceIndex, new AdministrationNavigation.Breadcrumb(
+            instance.label(), "/details/" + registration.id() + "#" + certificateTab));
+        breadcrumbs.add(new AdministrationNavigation.Breadcrumb(currentPage, null));
+
+        return breadcrumbs;
     }
 }

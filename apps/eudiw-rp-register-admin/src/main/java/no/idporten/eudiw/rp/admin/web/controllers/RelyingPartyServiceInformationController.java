@@ -2,9 +2,9 @@ package no.idporten.eudiw.rp.admin.web.controllers;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import no.idporten.eudiw.rp.admin.integrations.registerservice.V2RegisterClient;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.web.form.RelyingPartyServiceInformationForm;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.security.UserAuthorityService;
 import no.idporten.logging.audit.Audit;
 import no.idporten.logging.audit.AuditIgnore;
@@ -39,30 +39,37 @@ public class RelyingPartyServiceInformationController {
             "descriptions[*].content", "supportUri", "email", "phone");
     }
 
-    @GetMapping("/service/edit/{id}")
-    public ModelAndView edit(@PathVariable UUID id,
+    @GetMapping("/relying-parties/{relyingPartyId}/services/{serviceId}/edit")
+    public ModelAndView edit(@PathVariable UUID relyingPartyId, @PathVariable UUID serviceId,
                              @RequestParam(defaultValue = "/search") String returnUrl) {
-        var registration = getAuthorizedRegistration(id);
-        return formView(registration, returnUrl)
-            .addObject(FORM_ATTR, RelyingPartyServiceInformationForm.from(registration));
+        var context = AdministrationAccess.authorizedServiceContext(
+            relyingPartiesService, userAuthorityService, relyingPartyId, serviceId);
+
+        return formView(context.relyingParty(), context.service(), returnUrl)
+            .addObject(FORM_ATTR, RelyingPartyServiceInformationForm.from(context.service()));
     }
 
     @Audit(auditId = "RELYING-PARTY-SERVICE-INFORMATION-UPDATED", includeResult = false, includeParameters = false)
-    @PostMapping("/service/edit/{id}")
-    public ModelAndView update(@PathVariable UUID id,
+    @PostMapping("/relying-parties/{relyingPartyId}/services/{serviceId}/edit")
+    public ModelAndView update(@PathVariable UUID relyingPartyId, @PathVariable UUID serviceId,
                                @ModelAttribute(FORM_ATTR) @Valid RelyingPartyServiceInformationForm form,
                                @AuditIgnore BindingResult bindingResult,
                                @RequestParam(defaultValue = "/search") String returnUrl) {
-        var registration = getAuthorizedRegistration(id);
+        var context = AdministrationAccess.authorizedServiceContext(
+            relyingPartiesService, userAuthorityService, relyingPartyId, serviceId);
+        var service = context.service();
         validate(form, bindingResult);
 
         if (bindingResult.hasErrors()) {
             form.addDefaultDescriptionRow();
-            return formView(registration, returnUrl);
+
+            return formView(context.relyingParty(), service, returnUrl);
         }
 
-        relyingPartiesService.updateServiceInformation(registration.relyingPartyServiceId(), form.toRequest());
-        return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
+        relyingPartiesService.updateServiceInformation(serviceId, form.toRequest());
+
+        return new ModelAndView(
+            "redirect:" + AdministrationNavigation.serviceUrl(relyingPartyId, serviceId, returnUrl));
     }
 
     private void validate(RelyingPartyServiceInformationForm form, BindingResult bindingResult) {
@@ -90,17 +97,15 @@ public class RelyingPartyServiceInformationController {
         }
     }
 
-    private RelyingPartyResource getAuthorizedRegistration(UUID id) {
-        var registration = relyingPartiesService.get(id);
-        userAuthorityService.assertUserHasAccessTo(registration.orgno());
-
-        return registration;
-    }
-
-    private ModelAndView formView(RelyingPartyResource registration, String returnUrl) {
+    private ModelAndView formView(V2RegisterClient.RelyingParty relyingParty,
+                                  V2RegisterClient.ServiceSummary service, String returnUrl) {
         return new ModelAndView("service_information_form_view", Map.of(
-            "registration", registration,
+            "relyingPartyId", relyingParty.id(),
+            "service", service,
             "returnUrl", DetailedViewController.validSearchUrl(returnUrl),
-            "detailsUrl", DetailedViewController.detailsUrl(registration.id(), returnUrl)));
+            "detailsUrl", AdministrationNavigation.serviceUrl(relyingParty.id(), service.id(), returnUrl),
+            "breadcrumbs", AdministrationNavigation.serviceBreadcrumbs(
+                userAuthorityService.userHasAdminAuthority(), relyingParty, service, returnUrl,
+                new AdministrationNavigation.Breadcrumb("Endre grunnopplysningar om tenesta", null))));
     }
 }

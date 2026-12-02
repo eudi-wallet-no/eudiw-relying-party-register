@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="nn">
+<head>
+    <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
+    <title th:text="${purposeName}">Føremål</title>
+</head>
+<body>
+<header th:replace="~{fragments/general :: page_header_fragment}"></header>
+<main id="hovudinnhald" class="administration-overview" tabindex="-1">
+    <div class="overview-intro">
+        <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
+        <div class="registration-title">
+            <h1 class="ds-heading break-word" data-size="xl" th:text="${purposeName}"></h1>
+            <span class="ds-tag" th:attr="data-color=${intendedUse.revokedAt == null ? 'success' : 'danger'}"
+                  th:text="${intendedUse.revokedAt == null ? 'Aktivt' : 'Revokert'}"></span>
+        </div>
+    </div>
+    <div class="overview-cards">
+        <section class="ds-card registration-card" aria-labelledby="intended-use-heading">
+            <div class="ds-card__block">
+                <th:block th:replace="~{fragments/administration_fragments :: section_bar(
+                    'intended-use-heading', 'Om føremålet', null, null)}"></th:block>
+            </div>
+            <div class="ds-card__block">
+                <div th:replace="~{fragments/details_tabs_fragments :: intended_use_information(${intendedUse})}"></div>
+            </div>
+        </section>
+        <section th:if="${intendedUse.revokedAt == null}" class="ds-card registration-card"
+                 aria-labelledby="intended-use-revocation-heading">
+            <div class="ds-card__block">
+                <th:block th:replace="~{fragments/administration_fragments :: section_bar(
+                    'intended-use-revocation-heading', 'Revokasjon av føremålet',
+                    null, null)}"></th:block>
+            </div>
+            <div class="ds-card__block">
+                <p class="ds-paragraph">
+                    Føremålet gjeld alle instansane til tenesta. Når du revokerer det, kan ingen av dei bruke det.
+                </p>
+                <p th:if="${!canRevokeIntendedUse}" class="ds-paragraph">
+                    Brukarstaden og tenesta må vere aktive for at du skal kunne revokera føremålet.
+                    Bruk lenkjene øvst på sida for å sjå statusen deira.
+                </p>
+                <form th:replace="~{fragments/details_tabs_fragments :: intended_use_revocation(
+                    ${relyingPartyId}, ${serviceId}, ${intendedUse}, ${canRevokeIntendedUse}, 'md')}"></form>
+            </div>
+        </section>
+    </div>
+</main>
+<footer th:replace="~{fragments/general :: page_footer_fragment}"></footer>
+<script th:src="@{/js/confirm_revocation.js}"></script>
+</body>
+</html>
