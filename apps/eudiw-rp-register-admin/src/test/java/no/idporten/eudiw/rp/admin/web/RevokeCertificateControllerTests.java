@@ -91,12 +91,16 @@ public class RevokeCertificateControllerTests {
             .andExpectAll(
                 status().is(failureType.equals("notfound") ? 404 : 500),
                 view().name(failureType.equals("notfound") ? "error/certificate_not_found" : "error/5xx"),
-                header().doesNotExist("Location"),
-                content().string(containsString(failureType.equals("notfound") ? "Sertifikat finst ikkje" : "Det har skjedd ein uventa feil")));
+                header().doesNotExist("Location"));
         if (failureType.equals("notfound")) {
             result.andExpectAll(
+                content().string(containsString("Sertifikat finst ikkje")),
                 model().attribute(AdminWebControllerAdvice.requestedIdOrOrgnoAttrId, relyingParty.id().toString()),
                 model().attribute(AdminWebControllerAdvice.certificateId, certificateId.toString()));
+        } else {
+            result.andExpectAll(
+                content().string(containsString("Vi kan ikkje vise resultatet")),
+                content().string(containsString("kontroller statusen før du prøver igjen")));
         }
     }
 

@@ -1,6 +1,6 @@
 document.querySelectorAll(".confirm-revocation").forEach(form => {
     form.addEventListener("submit", event => {
-        if (!window.confirm("Vil du revokere sertifikatet?")) {
+        if (!window.confirm("Revokeringa kan ikkje angrast. Vil du revokere sertifikatet?")) {
             event.preventDefault();
         }
     });
