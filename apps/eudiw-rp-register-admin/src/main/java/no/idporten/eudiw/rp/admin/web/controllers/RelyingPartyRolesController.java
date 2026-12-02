@@ -150,6 +150,9 @@ public class RelyingPartyRolesController {
             "registration", registration,
             "roleOptions", options,
             "returnUrl", DetailedViewController.validSearchUrl(returnUrl),
-            "detailsUrl", DetailedViewController.detailsUrl(registration.id(), returnUrl)));
+            "detailsUrl", DetailedViewController.detailsUrl(registration.id(), returnUrl),
+            "breadcrumbs", AdministrationNavigation.instanceBreadcrumbs(
+                userAuthorityService.userHasAdminAuthority(), registration, returnUrl,
+                new AdministrationNavigation.Breadcrumb("Endre roller for instansen", null))));
     }
 }

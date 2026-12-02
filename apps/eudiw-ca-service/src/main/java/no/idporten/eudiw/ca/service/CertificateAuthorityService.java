@@ -143,16 +143,26 @@ public class CertificateAuthorityService {
         extensions.add(Extension.create(Extension.basicConstraints, true, new BasicConstraints(false)));
         extensions.add(createCrlDistributionPointExtension(certificateAuthority.getCrlDistributionPoint()));
         extensions.add(createAuthorityInformationAccess(certificateAuthority.getCertificateUri()));
-        // key usage
-        extensions.add(Extension.create(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature | KeyUsage.keyEncipherment)));
-        // add extensions from CA certificate profile
         long profileLifetime = 0;
         CertificateProfile certificateProfile = certificateAuthority.getCertificateProfile(profile);
         if (certificateProfile == null) {
-            log.warn("Ignore profile '{}' since no certificate profile found for CA intermediate '{}'", profile, certificateAuthority.getId());
-
+            if (profile != null) {
+                throw new CertificateAuthorityException("invalid_request",
+                        "Unknown certificate profile. Available profiles: " + certificateAuthority.getConfiguredProfileNames(),
+                        HttpStatus.BAD_REQUEST);
+            }
+            log.info("No certificate profile configured for CA intermediate '{}'; use default key usage", certificateAuthority.getId());
         } else {
             log.info("Add extensions from certificate profile '{}' for CA intermediate '{}'", profile, certificateAuthority.getId());
+        }
+        List<CertificateProfile.KeyUsageFlag> keyUsageFlags = certificateProfile == null
+                ? CertificateProfile.DEFAULT_KEY_USAGE
+                : certificateProfile.getKeyUsage();
+        int keyUsage = keyUsageFlags.stream()
+                .mapToInt(CertificateProfile.KeyUsageFlag::getValue)
+                .reduce(0, (a, b) -> a | b);
+        extensions.add(Extension.create(Extension.keyUsage, true, new KeyUsage(keyUsage)));
+        if (certificateProfile != null) {
             addExtensionsFromCertificateProfile(certificateProfile, extensions);
             profileLifetime = certificateProfile.getLifetimeDays();
         }
@@ -178,9 +188,6 @@ public class CertificateAuthorityService {
      * Adds extensions from certificate authority's certificate profile.
      */
     private void addExtensionsFromCertificateProfile(CertificateProfile certificateProfile, List<Extension> extensions) throws Exception {
-        if (certificateProfile == null) {
-            return;
-        }
         if (!certificateProfile.getCertificatePolicies().isEmpty()) {
             PolicyInformation[] policies = certificateProfile.getCertificatePolicies().stream()
                     .map(oid -> new PolicyInformation(new ASN1ObjectIdentifier(oid)))
@@ -209,10 +216,10 @@ public class CertificateAuthorityService {
             if (StringUtils.hasText(certificateProfile.getQcStatements().getQcType())) {
                 extensions.add(
                         Extension.create(Extension.qCStatements,
-                                true,
-                                new QCStatement(
+                                false,
+                                new DERSequence(new QCStatement(
                                         ETSIQCObjectIdentifiers.id_etsi_qcs_QcType,
-                                        new DERUTF8String(certificateProfile.getQcStatements().getQcType()))));
+                                        new DERSequence(new ASN1ObjectIdentifier(certificateProfile.getQcStatements().getQcType()))))));
             }
         }
     }

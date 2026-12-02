@@ -8,6 +8,8 @@ import java.util.UUID;
 
 public record RegistrationSummary(
     UUID id,
+    UUID partyId,
+    UUID serviceId,
     String tradeName,
     List<Role> relyingPartyEntitlements,
     Long createdMs,
@@ -16,7 +18,8 @@ public record RegistrationSummary(
     public static RegistrationSummary from(Registration registration) {
         List<Role> roles = registration.relyingPartyEntitlements() == null ? null
             : registration.relyingPartyEntitlements().stream().map(Role::from).toList();
-        return new RegistrationSummary(registration.id(), registration.serviceTradeName(), roles,
+        return new RegistrationSummary(registration.id(), registration.partyId(), registration.serviceId(),
+            registration.serviceTradeName(), roles,
             registration.createdMs(), registration.lastUpdatedMs());
     }
 

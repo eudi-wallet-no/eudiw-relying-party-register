@@ -37,7 +37,12 @@ html {
     margin: 0;
 }
 .registration-card-heading .ds-heading { margin: 0; overflow-wrap: anywhere; hyphens: auto; min-inline-size: 0; }
-.registration-card { --dsc-card-content-margin-block: var(--ds-size-4) 0; overflow-wrap: anywhere; }
+.registration-card {
+    --dsc-card-background: var(--ds-color-neutral-surface-default);
+    --dsc-card-content-margin-block: var(--ds-size-4) 0;
+    overflow-wrap: anywhere;
+}
+.registration-card > .ds-card__block + .ds-card__block { margin-block-start: 0; }
 .registration-card + .registration-card { margin-block-start: var(--ds-size-6); }
 .registration-card form { margin-block-start: var(--ds-size-4); }
 .registration-card > .ds-details > summary .ds-heading { margin: 0; overflow-wrap: anywhere; }
@@ -45,24 +50,10 @@ html {
 .relying-party-field-status { display: flex; inline-size: fit-content; margin-block-start: var(--ds-size-2); }
 .relying-party-add-value { margin-inline-start: var(--ds-size-3); }
 .relying-party-information-table--editing caption { padding-block-start: var(--ds-size-6); }
-.relying-party-card-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--ds-size-4); }
-.relying-party-card-bar .ds-heading { margin: 0; }
 .registration-section-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--ds-size-4); margin-block: 0 var(--ds-size-2); }
 .registration-section-bar .ds-heading { margin: 0; }
-.relying-party-card-bar .ds-button,
 .registration-section-bar .ds-button { flex-shrink: 0; }
-.registration-data-section + .registration-data-section {
-    margin-block-start: var(--ds-size-8);
-    padding-block-start: var(--ds-size-6);
-    border-block-start: var(--ds-border-width-default) solid var(--ds-color-neutral-border-subtle);
-}
 .intended-use-information-table > tbody > tr:last-child > :is(th, td) { border-block-end: 0; }
-.intended-use-summary-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ds-size-2); }
-.intended-use-summary-label > .ds-tag {
-    flex-shrink: 0;
-    --dsc-tag-background: #fff3b0;
-    --dsc-tag-color: var(--ds-color-neutral-text-default);
-}
 .intended-use-page-heading {
     display: grid;
     gap: var(--ds-size-2);
@@ -87,6 +78,25 @@ html {
 }
 .registration-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-size-4); }
 .registration-title .ds-heading { margin: 0; min-inline-size: 0; }
+/* Spacing scale for the administration pages. Each level is at least twice the level below it. */
+.administration-overview {
+    --overview-page-gap: var(--ds-size-12);
+    --overview-section-gap: var(--ds-size-6);
+    --overview-content-gap: var(--ds-size-3);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--overview-page-gap);
+}
+.administration-overview > *,
+.overview-intro > *,
+.overview-section > * { margin: 0; }
+.administration-overview .ds-card { --dsc-card-border-color: var(--ds-color-neutral-border-strong); }
+.overview-intro { display: grid; gap: var(--overview-content-gap); }
+.overview-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--overview-section-gap); }
+.overview-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-size-6); }
+.overview-cards > .registration-card { margin: 0; }
+.fixed-break-table.overview-table { min-inline-size: 36rem; }
+.overview-table th:first-child { inline-size: 40%; }
 .display-block { display: block; }
 .display-none { display: none; }
 .fit-width { width: fit-content; max-inline-size: 100%; }
@@ -503,6 +513,12 @@ footer ul {
     main {
         padding-block: var(--ds-size-6);
         gap: var(--ds-size-6);
+    }
+
+    .administration-overview {
+        --overview-page-gap: var(--ds-size-8);
+        --overview-section-gap: var(--ds-size-4);
+        --overview-content-gap: var(--ds-size-2);
     }
 }
 

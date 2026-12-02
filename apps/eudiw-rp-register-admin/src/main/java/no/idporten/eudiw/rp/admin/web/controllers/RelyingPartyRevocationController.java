@@ -22,9 +22,11 @@ public class RelyingPartyRevocationController {
     @Audit(auditId = "PARTY-REVOKED", includeResult = false, includeParameters = false)
     @PostMapping("/relying-party/revoke/{id}")
     public ModelAndView revoke(@PathVariable UUID id, @RequestParam(defaultValue = "/search") String returnUrl) {
-        var registration = relyingPartiesService.get(id);
-        userAuthorityService.assertUserHasAccessTo(registration.orgno());
-        relyingPartiesService.revokeRelyingParty(registration.relyingPartyId());
-        return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(id, returnUrl));
+        var relyingParty = AdministrationAccess.authorizedRelyingParty(
+            relyingPartiesService, userAuthorityService, id);
+
+        relyingPartiesService.revokeRelyingParty(relyingParty.id());
+
+        return new ModelAndView("redirect:" + AdministrationNavigation.partyUrl(relyingParty.id(), returnUrl));
     }
 }

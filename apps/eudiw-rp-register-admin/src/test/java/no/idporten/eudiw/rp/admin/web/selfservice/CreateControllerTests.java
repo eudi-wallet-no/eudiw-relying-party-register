@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -43,12 +44,13 @@ public class CreateControllerTests {
     @DisplayName("When GET'ing the /create endpoint")
     class CreateEndpointGetTests {
         @Test
-        @DisplayName("then create view shown if user is authenticated")
-        void testEditViewShownWhenUserLoggedIn() throws Exception {
+        @DisplayName("Should show the create form with registrations as the self-service breadcrumb parent")
+        void shouldShowCreateFormWithRegistrationsBreadcrumbForSelfServiceUser() throws Exception {
             mockMvc.perform(get("/create").with(SecurityTestUtils.oidcLoginForOrgno(TestDataGenerator.generateValidOrgno())))
                    .andExpectAll(
                        status().isOk(),
-                       view().name("create_form_view"));
+                       view().name("create_form_view"),
+                       content().string(containsString("href=\"/registrations\"")));
         }
     }
 

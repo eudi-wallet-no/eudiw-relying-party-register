@@ -8,7 +8,6 @@ import no.idporten.eudiw.rp.admin.service.exception.BadRequestException;
 import no.idporten.eudiw.rp.admin.web.form.RelyingPartyEntitlementFormField;
 import no.idporten.eudiw.rp.admin.web.form.ServiceCredentialIssuerUrlForm;
 import no.idporten.eudiw.rp.admin.web.form.ServiceCredentialIssuerUrlsForm;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.security.UserAuthorityService;
 import no.idporten.eudiw.rp.admin.web.security.exception.InsufficientAuthorityException;
 import no.idporten.logging.audit.Audit;
@@ -48,33 +47,38 @@ public class RelyingPartyServiceCredentialIssuerUrlsController {
             "credentialIssuerUrls[*].credentialIssuerUrl");
     }
 
-    @GetMapping("/service/credential-issuer-urls/edit/{id}")
-    public ModelAndView edit(@PathVariable UUID id,
+    @GetMapping("/relying-parties/{relyingPartyId}/services/{serviceId}/credential-issuer-urls/edit")
+    public ModelAndView edit(@PathVariable UUID relyingPartyId, @PathVariable UUID serviceId,
                              @RequestParam(defaultValue = "/search") String returnUrl) {
-        var registration = getAuthorizedRegistration(id);
-        var serviceEntitlements = relyingPartiesService.getServiceEntitlements(registration.relyingPartyServiceId());
-        var credentialIssuerUrls = relyingPartiesService.getServiceCredentialIssuerUrls(
-            registration.relyingPartyServiceId());
+        var context = AdministrationAccess.authorizedServiceContext(
+            relyingPartiesService, userAuthorityService, relyingPartyId, serviceId);
+        var service = context.service();
+        var credentialIssuerUrls = relyingPartiesService.getServiceCredentialIssuerUrls(serviceId);
 
-        return formView(registration, createForm(serviceEntitlements, credentialIssuerUrls), returnUrl);
+        return formView(context.relyingParty(), service,
+            createForm(service.entitlements(), credentialIssuerUrls), returnUrl);
     }
 
     @Audit(auditId = "RELYING-PARTY-SERVICE-CREDENTIAL-ISSUER-URL-UPDATED", includeResult = false, includeParameters = false)
-    @PostMapping("/service/credential-issuer-urls/edit/{id}")
-    public ModelAndView update(@PathVariable UUID id,
+    @PostMapping("/relying-parties/{relyingPartyId}/services/{serviceId}/credential-issuer-urls/edit")
+    public ModelAndView update(@PathVariable UUID relyingPartyId, @PathVariable UUID serviceId,
                                @ModelAttribute(FORM_ATTR) ServiceCredentialIssuerUrlsForm form,
                                @AuditIgnore BindingResult bindingResult,
                                @RequestParam(defaultValue = "/search") String returnUrl) {
-        var registration = getAuthorizedRegistration(id);
-        var serviceEntitlements = relyingPartiesService.getServiceEntitlements(registration.relyingPartyServiceId());
-        var credentialIssuerUrls = relyingPartiesService.getServiceCredentialIssuerUrls(registration.relyingPartyServiceId());
+        var context = AdministrationAccess.authorizedServiceContext(
+            relyingPartiesService, userAuthorityService, relyingPartyId, serviceId);
+        var service = context.service();
+        var serviceEntitlements = service.entitlements();
+        var credentialIssuerUrls = relyingPartiesService.getServiceCredentialIssuerUrls(serviceId);
         var expectedForm = createForm(serviceEntitlements, credentialIssuerUrls);
         addAvailableRoles(form, expectedForm);
+
         Set<String> selectedEntitlements = new LinkedHashSet<>(form.selectedEntitlements());
         Set<String> currentEntitlements = new HashSet<>(serviceEntitlements);
 
         for (int i = 0; i < form.getCredentialIssuerUrls().size(); i++) {
             var field = form.getCredentialIssuerUrls().get(i);
+
             if (field.isSelected() && field.isHasCredentialIssuerUrl() && field.hasChangedCredentialIssuerUrl()
                 && !field.hasValidCredentialIssuerUrl()) {
                 bindingResult.rejectValue("credentialIssuerUrls[" + i + "].credentialIssuerUrl", "invalid",
@@ -93,30 +97,24 @@ public class RelyingPartyServiceCredentialIssuerUrlsController {
                 if (!currentEntitlements.equals(selectedEntitlements) || !changedUrls.isEmpty()) {
                     if (userAuthorityService.userHasAdminAuthority()) {
                         relyingPartiesService.updateServiceEntitlements(
-                            registration.relyingPartyServiceId(),
+                            serviceId,
                             new V2RegisterClient.ServiceEntitlementsRequest(
                                 List.copyOf(selectedEntitlements), changedUrls));
                     } else {
                         relyingPartiesService.updateServiceCredentialIssuerUrls(
-                            registration.relyingPartyServiceId(), changedUrls);
+                            serviceId, changedUrls);
                     }
                 }
 
-                return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
+                return new ModelAndView("redirect:" + AdministrationNavigation.serviceUrl(
+                    relyingPartyId, serviceId, returnUrl));
             } catch (BadRequestException e) {
                 bindingResult.reject("rejected",
-                    "Rollene eller URL-ane kunne ikkje lagrast. Kontroller verdiane og prøv igjen.");
+                    "Endringane kunne ikkje lagrast. Kontroller rollene og utstedar-URL-ane, og prøv igjen.");
             }
         }
 
-        return formView(registration, form, returnUrl);
-    }
-
-    private RelyingPartyResource getAuthorizedRegistration(UUID id) {
-        var registration = relyingPartiesService.get(id);
-        userAuthorityService.assertUserHasAccessTo(registration.orgno());
-
-        return registration;
+        return formView(context.relyingParty(), service, form, returnUrl);
     }
 
     private ServiceCredentialIssuerUrlsForm createForm(
@@ -144,6 +142,7 @@ public class RelyingPartyServiceCredentialIssuerUrlsController {
         for (String entitlement : selectableEntitlements) {
             var field = new ServiceCredentialIssuerUrlForm();
             String issuerUrl = urlByEntitlement.get(entitlement);
+
             field.setEntitlement(entitlement);
             field.setDisplayName(displayNames.getOrDefault(entitlement, entitlement));
             field.setServiceRole(currentEntitlements.contains(entitlement));
@@ -181,14 +180,19 @@ public class RelyingPartyServiceCredentialIssuerUrlsController {
         }
     }
 
-    private ModelAndView formView(RelyingPartyResource registration,
+    private ModelAndView formView(V2RegisterClient.RelyingParty relyingParty,
+                                  V2RegisterClient.ServiceSummary service,
                                   ServiceCredentialIssuerUrlsForm form,
                                   String returnUrl) {
         return new ModelAndView("service_credential_issuer_urls_form_view", Map.of(
-            "registration", registration,
+            "relyingPartyId", relyingParty.id(),
+            "service", service,
             "isAdministrator", userAuthorityService.userHasAdminAuthority(),
             FORM_ATTR, form,
             "returnUrl", DetailedViewController.validSearchUrl(returnUrl),
-            "detailsUrl", DetailedViewController.detailsUrl(registration.id(), returnUrl)));
+            "detailsUrl", AdministrationNavigation.serviceUrl(relyingParty.id(), service.id(), returnUrl),
+            "breadcrumbs", AdministrationNavigation.serviceBreadcrumbs(
+                userAuthorityService.userHasAdminAuthority(), relyingParty, service, returnUrl,
+                new AdministrationNavigation.Breadcrumb("Endre roller og utstedar-URL-ar for tenesta", null))));
     }
 }

@@ -9,20 +9,7 @@
 <header th:replace="~{fragments/general :: page_header_fragment}"></header>
 
 <main id="hovudinnhald" tabindex="-1">
-
-    <p sec:authorize="hasRole('ADMIN')"
-        class="ds-paragraph">
-        <a th:href="@{/search}" class="ds-button" data-variant="secondary">
-            Tilbake til søk
-        </a>
-    </p>
-
-    <p sec:authorize="! hasRole('ADMIN')"
-       class="ds-paragraph">
-        <a th:href="@{/registrations}" class="ds-button" data-variant="secondary">
-            Tilbake til mine registreringar
-        </a>
-    </p>
+    <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
 
     <h1 class="ds-heading" data-size="xl">
         Legg til ny brukarstad

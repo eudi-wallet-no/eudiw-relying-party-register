@@ -30,16 +30,18 @@ class RegistrationsServiceTests {
     @Test
     @DisplayName("Prepare registrations for display as received, including duplicates and missing fields")
     void shouldKeepRegistrationsAsReceivedForDisplay() {
-        Registration partial = new Registration(new UUID(0, 2), "Kontrollteneste",
+        UUID partyId = new UUID(0, 10);
+        UUID serviceId = new UUID(0, 20);
+        Registration partial = new Registration(new UUID(0, 2), partyId, serviceId, "Kontrollteneste",
             Arrays.asList(new Role("Utferdar"), null), 1700000000000L, null);
-        Registration missing = new Registration(null, null, null, null, null);
+        Registration missing = new Registration(null, null, null, null, null, null, null);
         when(client.getRegistrations(ORGNO)).thenReturn(List.of(partial, missing, partial));
 
         assertEquals(List.of(
-            new RegistrationSummary(partial.id(), "Kontrollteneste",
+            new RegistrationSummary(partial.id(), partyId, serviceId, "Kontrollteneste",
                 List.of(new RegistrationSummary.Role("Utferdar"), new RegistrationSummary.Role(null)), 1700000000000L, null),
-            new RegistrationSummary(missing.id(), null, null, null, null),
-            new RegistrationSummary(partial.id(), "Kontrollteneste",
+            new RegistrationSummary(missing.id(), null, null, null, null, null, null),
+            new RegistrationSummary(partial.id(), partyId, serviceId, "Kontrollteneste",
                 List.of(new RegistrationSummary.Role("Utferdar"), new RegistrationSummary.Role(null)), 1700000000000L, null)
         ), service.getAllByOrgno(ORGNO));
     }
@@ -47,9 +49,13 @@ class RegistrationsServiceTests {
     @Test
     @DisplayName("Should search service names without losing matching duplicates or their order")
     void shouldSearchServiceNamesWithoutLosingMatchingDuplicatesOrTheirOrder() {
-        Registration matching = new Registration(new UUID(0, 1), "KontrollTENESTE", List.of(), null, null);
-        Registration other = new Registration(new UUID(0, 2), "Annan teneste", List.of(), null, null);
-        Registration missing = new Registration(new UUID(0, 3), null, null, null, null);
+        UUID partyId = new UUID(0, 10);
+        UUID serviceId = new UUID(0, 20);
+        Registration matching = new Registration(
+            new UUID(0, 1), partyId, serviceId, "KontrollTENESTE", List.of(), null, null);
+        Registration other = new Registration(
+            new UUID(0, 2), partyId, new UUID(0, 21), "Annan teneste", List.of(), null, null);
+        Registration missing = new Registration(new UUID(0, 3), partyId, new UUID(0, 22), null, null, null, null);
         when(client.getRegistrations(ORGNO)).thenReturn(List.of(matching, other, missing, matching));
 
         assertEquals(List.of(RegistrationSummary.from(matching), RegistrationSummary.from(matching)),

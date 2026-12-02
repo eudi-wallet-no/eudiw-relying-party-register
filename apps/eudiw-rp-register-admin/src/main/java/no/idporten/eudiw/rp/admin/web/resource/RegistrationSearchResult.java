@@ -5,6 +5,8 @@ import java.util.UUID;
 
 public record RegistrationSearchResult(
     UUID id,
+    UUID partyId,
+    UUID serviceId,
     String orgno,
     String orgName,
     String tradeName,

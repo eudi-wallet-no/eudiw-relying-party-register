@@ -8,15 +8,8 @@
 <body th:with="rp=${detailedViewDataAttr}">
 <!--/*@thymesVar id="detailedViewDataAttr" type="no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource"*/-->
     <header th:replace="~{fragments/general :: page_header_fragment}"></header>
-
     <main id="hovudinnhald" tabindex="-1">
-        <p class="ds-paragraph">
-            <a th:href="@{|/details/${rp.id}#access-certificates|}"
-               class="ds-button"
-               data-variant="secondary">
-                Tilbake til <span th:text="${rp.tradeName}"/>
-            </a>
-        </p>
+        <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
 
         <h1 class="ds-heading" data-size="xl">
             Lag nytt access-sertifikat for <span th:text="${rp.tradeName}"></span>

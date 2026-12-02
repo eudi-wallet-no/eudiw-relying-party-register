@@ -64,7 +64,9 @@ public class SearchControllerTests {
 
                     var relyingPartyResource = ResourceGenerator.generateRelyingPartyResource();
                     var result = new RegistrationSearchResult(
-                        relyingPartyResource.id(), relyingPartyResource.orgno(), relyingPartyResource.orgName(),
+                        relyingPartyResource.id(), relyingPartyResource.relyingPartyId(),
+                        relyingPartyResource.relyingPartyServiceId(), relyingPartyResource.orgno(),
+                        relyingPartyResource.orgName(),
                         searchResource.getSearchTerm(), relyingPartyResource.relyingPartyEntitlements(),
                         relyingPartyResource.createdMs(), relyingPartyResource.lastUpdatedMs(),
                         relyingPartyResource.accessCertificates().size(), relyingPartyResource.issuerCertificates().size());

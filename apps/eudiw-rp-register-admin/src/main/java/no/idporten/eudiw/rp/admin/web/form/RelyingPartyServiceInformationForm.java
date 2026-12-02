@@ -35,24 +35,21 @@ public class RelyingPartyServiceInformationForm {
     private String email;
     private String phone;
 
-    public static RelyingPartyServiceInformationForm from(RelyingPartyResource registration) {
-        var service = registration.relyingPartyService();
+    public static RelyingPartyServiceInformationForm from(V2RegisterClient.ServiceSummary service) {
         var form = new RelyingPartyServiceInformationForm();
-        form.setServiceTradeName(registration.tradeName());
+        form.setServiceTradeName(service.serviceTradeName());
+        form.setServiceIdentifier(service.serviceIdentifier());
+        form.setSupportUri(service.supportUri());
+        form.setEmail(service.email());
+        form.setPhone(service.phone());
 
-        if (service != null) {
-            form.setServiceIdentifier(service.serviceIdentifier());
-            form.setSupportUri(service.supportUri());
-            form.setEmail(service.email());
-            form.setPhone(service.phone());
-
-            if (service.srvDescription() != null) {
-                service.srvDescription().forEach(item ->
-                    form.getDescriptions().add(new Description(item.lang(), item.content())));
-            }
+        if (service.srvDescription() != null) {
+            service.srvDescription().forEach(item ->
+                form.getDescriptions().add(new Description(item.lang(), item.content())));
         }
 
         form.addDefaultDescriptionRow();
+
         return form;
     }
 

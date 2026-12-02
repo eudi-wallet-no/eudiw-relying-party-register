@@ -20,6 +20,7 @@ import org.springframework.web.client.RestClient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Component
@@ -103,7 +104,7 @@ public class V2RegisterClient {
             getIntendedUses(registrationDetails.relyingPartyServiceId()));
     }
 
-    private List<RelyingPartyResource.IntendedUseDetails> getIntendedUses(UUID relyingPartyServiceId) {
+    public List<RelyingPartyResource.IntendedUseDetails> getIntendedUses(UUID relyingPartyServiceId) {
         List<RelyingPartyResource.IntendedUseDetails> intendedUses = restClient.get()
             .uri(INTENDED_USES_PATH, relyingPartyServiceId)
             .retrieve()
@@ -112,7 +113,77 @@ public class V2RegisterClient {
             throw new UnrecognizedErrorResponseException(
                 "Unable to retrieve intended uses for service " + relyingPartyServiceId + ": response body is empty");
         }
+
         return intendedUses;
+    }
+
+    public List<ServiceSummary> getServices(UUID relyingPartyId) {
+        List<ServiceSummary> services = new ArrayList<>();
+        long page = 0;
+        long totalPages;
+        do {
+            long currentPage = page;
+            PagedResponse<ServiceSummary> response = restClient.get()
+                .uri(builder -> builder.path("/services")
+                    .queryParam("partyId", relyingPartyId)
+                    .queryParam("page", currentPage)
+                    .queryParam("pageSize", 100)
+                    .build())
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {});
+
+            if (response == null || !hasRequiredServicePageData(response, relyingPartyId, page)) {
+                throw new UnrecognizedErrorResponseException(
+                    "Unable to retrieve services for relying party " + relyingPartyId);
+            }
+
+            services.addAll(response.content());
+            totalPages = response.page().totalPages();
+            page++;
+        } while (page < totalPages);
+
+        return services;
+    }
+
+    public ServiceSummary getService(UUID serviceId) {
+        ServiceSummary service = restClient.get()
+            .uri("/services/{id}", serviceId)
+            .retrieve()
+            .body(ServiceSummary.class);
+        if (!hasRequiredServiceData(service) || !serviceId.equals(service.id())) {
+            throw new UnrecognizedErrorResponseException("Unable to retrieve service " + serviceId);
+        }
+
+        return service;
+    }
+
+    public List<InstanceSummary> getInstances(UUID serviceId) {
+        List<InstanceSummary> instances = new ArrayList<>();
+        long page = 0;
+        long totalPages;
+
+        do {
+            long currentPage = page;
+            PagedResponse<InstanceSummary> response = restClient.get()
+                .uri(builder -> builder.path("/instances")
+                    .queryParam("serviceId", serviceId)
+                    .queryParam("includeInactive", true)
+                    .queryParam("page", currentPage)
+                    .queryParam("pageSize", 100)
+                    .build())
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {});
+
+            if (response == null || !hasRequiredInstancePageData(response, serviceId, page)) {
+                throw new UnrecognizedErrorResponseException("Unable to retrieve instances for service " + serviceId);
+            }
+
+            instances.addAll(response.content());
+            totalPages = response.page().totalPages();
+            page++;
+        } while (page < totalPages);
+
+        return instances;
     }
 
     public PagedResponse<Instance> searchInstances(SearchRelyingPartyResource searchResource) {
@@ -267,9 +338,24 @@ public class V2RegisterClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RelyingParty(UUID id, String orgno, String tradeName, String country,
-                        boolean isPSB, RelyingPartyResource.LegalPersonDetails legalPerson,
-                        List<String> postalAddress, List<String> email, List<String> phone,
-                        @JsonProperty("infoURI") List<String> informationUri) {
+                               boolean isPSB, RelyingPartyResource.LegalPersonDetails legalPerson,
+                               List<String> postalAddress, List<String> email, List<String> phone,
+                               @JsonProperty("infoURI") List<String> informationUri,
+                               String providerType,
+                               List<RelyingPartyResource.IdentifierDetails> identifier,
+                               List<RelyingPartyResource.PolicyDetails> policy,
+                               List<String> x5c,
+                               RelyingPartyResource.SupervisoryAuthorityDetails supervisoryAuthority,
+                               @JsonProperty("registryURI") String registryUri,
+                               String revokedAt) {
+
+        public RelyingParty(UUID id, String orgno, String tradeName, String country,
+                            boolean isPSB, RelyingPartyResource.LegalPersonDetails legalPerson,
+                            List<String> postalAddress, List<String> email, List<String> phone,
+                            List<String> informationUri) {
+            this(id, orgno, tradeName, country, isPSB, legalPerson, postalAddress, email, phone,
+                informationUri, null, null, null, null, null, null, null);
+        }
     }
 
     public record RelyingPartyInformation(String tradeName, String country, List<String> postalAddress,
@@ -299,10 +385,33 @@ public class V2RegisterClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Instance(UUID id, String orgno, String organizationName, String serviceTradeName,
+    public record Instance(UUID id, UUID partyId, UUID serviceId, String orgno, String organizationName,
+                           String serviceTradeName,
                            List<RelyingPartyEntitlement> relyingPartyEntitlements,
                            long createdMs, long lastUpdatedMs,
                            List<UUID> accessCertificateIds, List<UUID> issuerCertificateIds) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ServiceSummary(UUID id, UUID partyId, String serviceTradeName, String serviceIdentifier,
+                                 @JsonProperty("supportURI") String supportUri,
+                                 List<RelyingPartyResource.MultiLangStringDetails> srvDescription,
+                                 boolean active, List<UUID> instanceIds, String email, String phone,
+                                 List<String> entitlements,
+                                 List<String> subEntitlements,
+                                 List<RelyingPartyResource.ProvidedAttestationDetails> providesAttestations,
+                                 @JsonProperty("isIntermediary") Boolean isIntermediary,
+                                 List<RelyingPartyResource.ServiceReferenceDetails> usesIntermediaries,
+                                 List<RelyingPartyResource.ServiceReferenceDetails> servedWRPServices) {
+
+        public ServiceSummary {
+            entitlements = entitlements == null ? List.of() : entitlements;
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record InstanceSummary(UUID id, UUID serviceId, boolean active, long createdMs,
+                                  List<RelyingPartyEntitlement> relyingPartyEntitlements) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -366,12 +475,49 @@ public class V2RegisterClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Registration(UUID id, String serviceTradeName, List<Role> relyingPartyEntitlements,
+    public record Registration(UUID id, UUID partyId, UUID serviceId, String serviceTradeName,
+                               List<Role> relyingPartyEntitlements,
                                Long createdMs, Long lastUpdatedMs) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Role(String displayName) {
+    }
+
+    private static boolean hasRequiredServicePageData(
+        PagedResponse<ServiceSummary> response,
+        UUID partyId,
+        long page
+    ) {
+        return response.content() != null
+            && response.page() != null
+            && response.page().number() == page
+            && response.page().totalPages() >= 0
+            && response.content().stream().allMatch(service -> hasRequiredServiceData(service)
+                && partyId.equals(service.partyId()));
+    }
+
+    private static boolean hasRequiredServiceData(ServiceSummary service) {
+        return service != null
+            && service.id() != null
+            && service.partyId() != null
+            && service.instanceIds() != null
+            && service.instanceIds().stream().noneMatch(Objects::isNull);
+    }
+
+    private static boolean hasRequiredInstancePageData(
+        PagedResponse<InstanceSummary> response,
+        UUID serviceId,
+        long page
+    ) {
+        return response.content() != null
+            && response.page() != null
+            && response.page().number() == page
+            && response.page().totalPages() >= 0
+            && response.content().stream().allMatch(instance -> instance != null
+                && instance.id() != null
+                && serviceId.equals(instance.serviceId())
+                && instance.relyingPartyEntitlements() != null);
     }
 
     private static boolean hasRequiredSearchData(PagedResponse<Instance> searchResponse) {
@@ -383,6 +529,8 @@ public class V2RegisterClient {
     private static boolean hasRequiredInstanceData(Instance relyingPartyInstance) {
         return relyingPartyInstance != null
             && relyingPartyInstance.id() != null
+            && relyingPartyInstance.partyId() != null
+            && relyingPartyInstance.serviceId() != null
             && relyingPartyInstance.orgno() != null
             && relyingPartyInstance.relyingPartyEntitlements() != null
             && relyingPartyInstance.accessCertificateIds() != null

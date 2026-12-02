@@ -1,0 +1,66 @@
+<nav th:fragment="breadcrumbs(trail)" class="ds-breadcrumbs" aria-label="Du er her">
+    <a class="ds-link" th:with="parent=${trail[#lists.size(trail) - 2]}" th:href="${parent.url}" th:text="${parent.label}"></a>
+    <ol>
+        <li th:each="crumb, status : ${trail}">
+            <a th:unless="${status.last}" class="ds-link" th:href="${crumb.url}" th:text="${crumb.label}"></a>
+            <span th:if="${status.last}" aria-current="page" th:text="${crumb.label}"></span>
+        </li>
+    </ol>
+</nav>
+<th:block th:fragment="section_bar(id, title, actionLabel, actionHref)">
+    <div class="registration-section-bar">
+        <h2 th:id="${id}" class="ds-heading" data-size="sm" th:text="${title}"></h2>
+        <a th:if="${actionHref != null}" class="ds-button fit-width" data-variant="secondary" data-size="sm"
+           th:href="${actionHref}" th:text="${actionLabel}"></a>
+    </div>
+</th:block>
+<span th:fragment="status_tag(label, color)" class="ds-tag" th:attr="data-color=${color}" th:text="${label}"></span>
+<div th:fragment="instance_table(instances, relyingPartyId, serviceId, returnUrl)" class="table-wrap"
+     role="region" aria-label="Instansar" tabindex="0">
+    <table class="ds-table fixed-break-table overview-table" data-sticky-header="true">
+        <caption class="ds-sr-only">Instansar</caption>
+        <thead>
+        <tr>
+            <th scope="col">Instans</th>
+            <th scope="col">Status</th>
+            <th scope="col">Oppretta</th>
+            <th scope="col">Roller</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="instance : ${instances}">
+            <!-- TODO: Show a human-readable instance name here when one is available. -->
+            <td><a class="ds-link"
+                   th:href="@{/relying-parties/{relyingPartyId}/services/{serviceId}/instances/{instanceId}(relyingPartyId=${relyingPartyId},serviceId=${serviceId},instanceId=${instance.id},returnUrl=${returnUrl})}"
+                   th:text="${instance.id}"></a></td>
+            <td><span th:replace="~{fragments/administration_fragments :: status_tag(${instance.active ? 'Aktiv' : 'Inaktiv'}, ${instance.active ? 'success' : 'danger'})}"></span></td>
+            <td th:text="${@timestampFormatter.formatEpochMillis(instance.createdMs)}"></td>
+            <td th:text="${#lists.size(instance.relyingPartyEntitlements)}"></td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+<div th:fragment="service_table(services, relyingPartyId, returnUrl)" class="table-wrap"
+     role="region" aria-label="Tenester" tabindex="0">
+    <table class="ds-table fixed-break-table overview-table" data-sticky-header="true">
+        <caption class="ds-sr-only">Tenester</caption>
+        <thead>
+        <tr>
+            <th scope="col">Teneste</th>
+            <th scope="col">Status</th>
+            <th scope="col">Instansar</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="service : ${services}">
+            <td>
+                <a class="ds-link"
+                   th:href="@{/relying-parties/{relyingPartyId}/services/{serviceId}(relyingPartyId=${relyingPartyId},serviceId=${service.id},returnUrl=${returnUrl})}"
+                   th:text="${service.serviceTradeName ?: service.id}"></a>
+            </td>
+            <td><span th:replace="~{fragments/administration_fragments :: status_tag(${service.active ? 'Aktiv' : 'Inaktiv'}, ${service.active ? 'success' : 'danger'})}"></span></td>
+            <td th:text="${#lists.size(service.instanceIds)}"></td>
+        </tr>
+        </tbody>
+    </table>
+</div>
