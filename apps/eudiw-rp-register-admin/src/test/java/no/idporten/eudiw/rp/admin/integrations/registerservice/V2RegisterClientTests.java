@@ -5,11 +5,14 @@ import no.idporten.eudiw.rp.admin.web.form.IntendedUseMapper;
 
 import no.idporten.eudiw.rp.admin.integrations.registerservice.config.RelyingPartiesServiceConfig;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.config.RelyingPartiesServiceProperties;
+import no.idporten.eudiw.rp.admin.integrations.registerservice.config.V2CertificateClientConfig;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEaaResource;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.json.JsonCompareMode;
 import org.junit.jupiter.api.AfterEach;
@@ -32,8 +35,10 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -62,6 +67,31 @@ class V2RegisterClientTests {
     @AfterEach
     void verifyRequests() {
         server.verify();
+    }
+
+    @Test
+    @DisplayName("Should revoke the selected IntendedUse")
+    void shouldRevokeTheSelectedIntendedUse() throws Exception {
+        try (var webServer = new MockWebServer()) {
+            webServer.start();
+            var config = revocationClientConfig(webServer);
+
+            try (var httpClient = config.v2CertificateHttpClient()) {
+                var revocationClient = new V2RegisterClient(mock(RestClient.class),
+                    config.v2CertificateRestClient(RestClient.builder(), httpClient));
+                webServer.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
+
+                revocationClient.revokeIntendedUse(new UUID(0, 21), new UUID(0, 70));
+
+                var request = webServer.takeRequest(1, TimeUnit.SECONDS);
+                assertNotNull(request);
+                assertEquals("PATCH", request.getMethod());
+                assertEquals("/v2/services/00000000-0000-0000-0000-000000000015/intended-uses/00000000-0000-0000-0000-000000000046/revoke", request.getPath());
+                assertEquals("test-api-key", request.getHeader("X-API-KEY"));
+                assertEquals(0, request.getBodySize());
+                assertEquals(1, webServer.getRequestCount());
+            }
+        }
     }
 
     private static final UUID RELYING_PARTY_INSTANCE_ID = new UUID(0, 1);
@@ -384,14 +414,15 @@ class V2RegisterClientTests {
             .andExpect(header("X-API-KEY", "test-api-key"))
             .andExpect(content().json("""
                 {"purpose":[{"lang":"nb","content":"Purpose"}],
-                 "privacyPolicy":[{"type":"PrivacyPolicy","policyURI":"https://example.org/privacy"}],
+                 "privacyPolicy":[{"type":"http://data.europa.eu/eudi/policy/privacy-statement","policyURI":"https://example.org/privacy"}],
                  "credentials":[{"format":"dc+sd-jwt","meta":{"vct_values":["type"]},"claims":[{"path":["name"]}]}]}
                 """, JsonCompareMode.STRICT))
             .andRespond(withSuccess());
 
         client.createIntendedUse(serviceId, new V2RegisterClient.CreateIntendedUseRequest(
             List.of(new V2RegisterClient.IntendedUsePurpose("nb", "Purpose")),
-            List.of(new V2RegisterClient.IntendedUsePolicy("PrivacyPolicy", "https://example.org/privacy")),
+            List.of(new V2RegisterClient.IntendedUsePolicy(
+                "http://data.europa.eu/eudi/policy/privacy-statement", "https://example.org/privacy")),
             List.of(new V2RegisterClient.IntendedUseCredential("dc+sd-jwt",
                 Map.of("vct_values", List.of("type")), List.of(Map.of("path", List.of("name")))))));
     }
@@ -406,6 +437,12 @@ class V2RegisterClientTests {
         form.getCredentials().add(new IntendedUseForm.Credential(
             "Norsk ID-bevis", "urn:example:norsk-id",
             "[\"items\",0,null,2147483648,9223372036854775808,\" name \u2028 \"]\n[\"age\"]"));
+        form.getCredentials().add(new IntendedUseForm.Credential(
+            "Driving licence",
+            null,
+            "[\"org.iso.18013.5.1\",\"given_name\"]",
+            "mso_mdoc",
+            "org.iso.18013.5.1.mDL"));
         var jsonMapper = JsonMapper.builder().build();
         var expectedClaims = jsonMapper.readTree("""
             [{"path":["items",0,null,2147483648,9223372036854775808," name \u2028 "]},
@@ -417,7 +454,13 @@ class V2RegisterClientTests {
             .andExpect(header("X-API-KEY", "test-api-key"))
             .andExpect(request -> {
                 var body = jsonMapper.readTree(((MockClientHttpRequest) request).getBodyAsString());
-                assertEquals(1, body.get("credentials").size());
+                assertEquals(2, body.get("credentials").size());
+                assertEquals("mso_mdoc", body.at("/credentials/1/format").asString());
+                assertEquals("Driving licence", body.at("/credentials/1/displayName").asString());
+                assertEquals(jsonMapper.readTree("{\"doctype\":\"org.iso.18013.5.1.mDL\"}"),
+                    body.at("/credentials/1/meta"));
+                assertEquals(jsonMapper.readTree("[{\"path\":[\"org.iso.18013.5.1\",\"given_name\"]}]"),
+                    body.at("/credentials/1/claims"));
                 assertEquals("Norsk ID-bevis", body.at("/credentials/0/displayName").asString());
                 assertEquals("dc+sd-jwt", body.at("/credentials/0/format").asString());
                 assertEquals(jsonMapper.readTree("[\"urn:example:norsk-id\"]"),
@@ -427,6 +470,14 @@ class V2RegisterClientTests {
             .andRespond(withSuccess());
 
         client.createIntendedUse(serviceId, IntendedUseMapper.toCreateRequest(form).request());
+    }
+
+    private V2CertificateClientConfig revocationClientConfig(MockWebServer webServer) {
+        var properties = new RelyingPartiesServiceProperties(
+            new RelyingPartiesServiceProperties.RegisterServiceApi(webServer.url("/").toString().replaceAll("/$", ""),
+                "X-API-KEY", "test-api-key"), new RelyingPartiesServiceProperties.RestClient(1000, 200), null);
+
+        return new V2CertificateClientConfig(properties);
     }
 
 }

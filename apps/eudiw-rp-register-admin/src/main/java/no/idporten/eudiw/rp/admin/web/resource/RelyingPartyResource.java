@@ -7,6 +7,7 @@ import lombok.With;
 import no.idporten.eudiw.rp.admin.entitlements.Entitlements;
 import no.idporten.eudiw.rp.admin.web.resource.certificates.RelyingPartyCertificateResource;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -82,7 +83,8 @@ public record RelyingPartyResource(
         @JsonProperty("infoURI") List<String> infoUri,
         List<String> x5c,
         SupervisoryAuthorityDetails supervisoryAuthority,
-        @JsonProperty("registryURI") String registryUri
+        @JsonProperty("registryURI") String registryUri,
+        String revokedAt
     ) { }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -168,6 +170,19 @@ public record RelyingPartyResource(
         List<Map<String, Object>> claims,
         String displayName
     ) { }
+
+    @JsonIgnore
+    public boolean canRevokeIntendedUses() {
+        return relyingParty != null && relyingParty.revokedAt() == null
+            && relyingPartyService != null && relyingPartyService.active();
+    }
+
+    @JsonIgnore
+    public List<IntendedUseDetails> getIntendedUsesForDisplay() {
+        return intendedUses == null ? List.of() : intendedUses.stream()
+            .sorted(Comparator.comparing(intendedUse -> intendedUse.revokedAt() != null))
+            .toList();
+    }
 
     @JsonIgnore
     public List<RelyingPartyEntitlementResource> getIssuerEntitlements() {

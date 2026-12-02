@@ -123,7 +123,7 @@ class WrpByIdentifierIntegrationTest {
             "2026-01-01",
             null,
             List.of(new MultiLangString("en", "Account opening")),
-            List.of(new Policy("PrivacyStatement", "https://example.test/privacy"))
+            List.of(new Policy("http://data.europa.eu/eudi/policy/privacy-statement", "https://example.test/privacy"))
         );
         intendedUse.setCredentials(List.of(new Credential(
             "mso_mdoc",
@@ -1689,6 +1689,9 @@ class WrpByIdentifierIntegrationTest {
         assertFalse(service.containsKey("serviceIdentifier"));
         assertFalse(service.containsKey("supportURI"));
         Map<?, ?> intendedUse = (Map<?, ?>) ((List<?>) service.get("intendedUses")).getFirst();
+        assertEquals(List.of(Map.of(
+            "type", "http://data.europa.eu/eudi/policy/privacy-statement",
+            "policyURI", "https://example.test/privacy")), intendedUse.get("privacyPolicy"));
         Map<?, ?> credential = (Map<?, ?>) ((List<?>) intendedUse.get("credentials")).getFirst();
         assertEquals(Map.of("doctype_value", "org.iso.18013-5.1.mDL"), credential.get("meta"));
         assertEquals(

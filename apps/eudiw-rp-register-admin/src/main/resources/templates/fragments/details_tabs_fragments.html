@@ -60,7 +60,7 @@
             </table>
         </div>
     </div>
-    <div th:if="${relyingPartyResource.active}">
+    <div th:if="${relyingPartyResource.active and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null)}">
         <a th:href="@{|/csr/access/${relyingPartyResource.id}|}"
            class="ds-button"
            data-variant="primary">
@@ -133,7 +133,7 @@
             </table>
         </div>
     </div>
-    <div th:if="${relyingPartyResource.active}">
+    <div th:if="${relyingPartyResource.active and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null)}">
         <a th:href="@{|/csr/issuer/${relyingPartyResource.id}|}"
            class="ds-button"
            data-variant="primary">
@@ -207,6 +207,18 @@
                    aria-label="Rediger brukarstad" class="ds-button" data-variant="secondary" data-size="sm">Rediger</a>
             </div>
             <div th:replace="~{fragments/details_tabs_fragments :: relying_party_information_table(${relyingPartyResource}, false)}"></div>
+            <div class="ds-card__block" th:if="${relyingPartyResource.relyingParty != null}">
+                <p class="ds-paragraph" th:if="${relyingPartyResource.relyingParty.revokedAt != null}"
+                   th:text="|Brukarstaden er revokert ${relyingPartyResource.relyingParty.revokedAt}.|"></p>
+                <form th:if="${relyingPartyResource.relyingParty.revokedAt == null}"
+                      th:action="@{|/relying-party/revoke/${relyingPartyResource.id}|}"
+                      method="post" class="confirm-party-revocation">
+                    <input type="hidden" name="returnUrl" th:value="${searchUrlAttr}">
+                    <button type="submit" class="ds-button" data-variant="secondary" data-color="danger">
+                        Revoker brukarstad
+                    </button>
+                </form>
+            </div>
         </details>
         <th:block th:if="${editingRelyingParty}">
             <div class="ds-card__block">
@@ -414,10 +426,16 @@
             </div>
             <p class="ds-paragraph" th:if="${#lists.isEmpty(relyingPartyResource.intendedUses)}">Tenesta har ingen registrerte føremål.</p>
         <details class="ds-details"
-                 th:each="intendedUse, intendedUseStatus : ${relyingPartyResource.intendedUses}">
-            <summary th:text="${intendedUse.displayLabel ?: ('Føremål ' + intendedUseStatus.count)}">Føremål</summary>
+                 th:each="intendedUse, intendedUseStatus : ${relyingPartyResource.intendedUsesForDisplay}">
+            <summary>
+                <span class="intended-use-summary-label">
+                    <span class="ds-tag" data-color="warning" data-size="sm"
+                          th:if="${intendedUse.revokedAt != null}">Revokert</span>
+                    <span th:text="${intendedUse.displayLabel ?: ('Føremål ' + intendedUseStatus.count)}">Føremål</span>
+                </span>
+            </summary>
             <div class="table-wrap">
-                <table class="ds-table relying-party-information-table">
+                <table class="ds-table relying-party-information-table intended-use-information-table">
                     <caption th:text="${intendedUse.displayLabel ?: ('Føremål ' + intendedUseStatus.count)}">Føremål</caption>
                     <tbody>
                     <tr>
@@ -434,7 +452,7 @@
                     </tr>
                     <tr>
                         <th scope="row">Revokert</th>
-                        <td th:text="${intendedUse.revokedAt ?: 'Ikkje revokert.'}"></td>
+                        <td th:text="${intendedUse.revokedAt ?: 'Nei'}"></td>
                     </tr>
                     <tr>
                         <th scope="row">Føremål</th>
@@ -479,6 +497,13 @@
                     </tbody>
                 </table>
             </div>
+            <form method="post" class="confirm-intended-use-revocation"
+                  th:if="${relyingPartyResource.canRevokeIntendedUses() and intendedUse.revokedAt == null}"
+                  th:action="@{/service/intended-use/revoke/{id}/{intendedUseId}(id=${relyingPartyResource.id},intendedUseId=${intendedUse.id})}"
+                  th:attr="data-intended-use-name=${intendedUse.displayLabel}">
+                <input type="hidden" name="returnUrl" th:value="${searchUrlAttr ?: '/search'}">
+                <button type="submit" class="ds-button" data-variant="secondary" data-color="danger" data-size="sm">Revoker føremål</button>
+            </form>
         </details>
         </details>
     </section>
@@ -492,7 +517,11 @@
                 Eksisterande sertifikat må tilbakekallast separat. Gjeld berre denne registreringa.
             </p>
             <p class="ds-paragraph" id="registration-status-blocked"
-               th:if="${!relyingPartyResource.active and relyingPartyResource.relyingPartyService != null and !relyingPartyResource.relyingPartyService.active}">
+               th:if="${!relyingPartyResource.active and relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null}">
+                Brukarstaden er revokert. Registreringa kan ikkje aktiverast.
+            </p>
+            <p class="ds-paragraph" id="registration-status-blocked"
+               th:if="${!relyingPartyResource.active and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and relyingPartyResource.relyingPartyService != null and !relyingPartyResource.relyingPartyService.active}">
                 Tenesta er deaktivert. Aktiver tenesta før du aktiverer registreringa.
             </p>
             <form th:action="@{|/admin/status/${relyingPartyResource.id}|}" method="post"
@@ -500,7 +529,7 @@
                 <input type="hidden" name="active" th:value="${!relyingPartyResource.active}">
                 <input type="hidden" name="returnUrl" th:value="${searchUrlAttr}">
                 <button type="submit" class="ds-button"
-                        th:with="activationBlocked=${!relyingPartyResource.active and relyingPartyResource.relyingPartyService != null and !relyingPartyResource.relyingPartyService.active}"
+                        th:with="activationBlocked=${!relyingPartyResource.active and ((relyingPartyResource.relyingPartyService != null and !relyingPartyResource.relyingPartyService.active) or (relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null))}"
                         th:disabled="${activationBlocked}"
                         th:attr="aria-describedby=${activationBlocked ? 'registration-status-blocked' : null},
                                  data-variant=${relyingPartyResource.active ? 'secondary' : 'primary'},
