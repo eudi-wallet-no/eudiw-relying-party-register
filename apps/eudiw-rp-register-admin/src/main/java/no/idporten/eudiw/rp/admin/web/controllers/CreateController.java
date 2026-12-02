@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.ModelAndView;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,14 +39,16 @@ public class CreateController {
     public ModelAndView createGet() {
         if (userAuthorityService.userHasAdminAuthority()) {
             return new ModelAndView("create_form_view",
-                CREATE_FORM_ATTR, new AdminCreateRelyingPartyForm());
+                CREATE_FORM_ATTR, new AdminCreateRelyingPartyForm())
+                .addObject("breadcrumbs", createBreadcrumbs());
         }
 
         // if user does not have admin authority, they must have a reportee authority.
         AuthorizedPartyAuthority reportee = userAuthorityService.getAuthorizedPartyAuthority();
         return new ModelAndView("create_form_view", Map.of(
             CREATE_FORM_ATTR, new BaseCreateRelyingPartyForm(),
-            REPORTEE_AUTHORITY_ATTR, reportee));
+            REPORTEE_AUTHORITY_ATTR, reportee))
+            .addObject("breadcrumbs", createBreadcrumbs());
     }
 
     @Audit(auditId = LOMMEBOK_10_CREATE_RP_REQUEST, includeResult = false, includeParameters = false)
@@ -57,7 +60,8 @@ public class CreateController {
         if (createFormBindingResult.hasErrors()) {
             return new ModelAndView("create_form_view", Map.of(
                 CREATE_FORM_ATTR, createForm,
-                REPORTEE_AUTHORITY_ATTR, reportee));
+                REPORTEE_AUTHORITY_ATTR, reportee))
+                .addObject("breadcrumbs", createBreadcrumbs());
         }
 
         UUID instanceId = relyingPartiesService.createInstance(createForm.toRequest(reportee.orgno()));
@@ -71,10 +75,17 @@ public class CreateController {
         @ModelAttribute(CREATE_FORM_ATTR) @Valid AdminCreateRelyingPartyForm createForm,
         @AuditIgnore BindingResult createFormBindingResult) {
         if (createFormBindingResult.hasErrors()) {
-            return new ModelAndView("create_form_view", CREATE_FORM_ATTR, createForm);
+            return new ModelAndView("create_form_view", CREATE_FORM_ATTR, createForm)
+                .addObject("breadcrumbs", createBreadcrumbs());
         }
 
         UUID instanceId = relyingPartiesService.createInstance(createForm.toRequest());
         return new ModelAndView("redirect:/details/" + instanceId);
+    }
+
+    private List<AdministrationNavigation.Breadcrumb> createBreadcrumbs() {
+        return AdministrationNavigation.breadcrumbs(
+            userAuthorityService.userHasAdminAuthority(), "/search",
+            new AdministrationNavigation.Breadcrumb("Legg til ny brukarstad", null));
     }
 }

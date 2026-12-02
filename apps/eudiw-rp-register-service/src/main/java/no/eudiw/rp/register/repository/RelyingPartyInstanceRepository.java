@@ -65,7 +65,7 @@ public interface RelyingPartyInstanceRepository
 
     @Query("""
         SELECT new no.eudiw.rp.register.repository.RegistrationSummaryRow(
-            instance.id, service.serviceTradeName, instance.createdMs, instance.lastUpdatedMs,
+            instance.id, party.id, service.id, service.serviceTradeName, instance.createdMs, instance.lastUpdatedMs,
             role.id, serviceRole.entitlement)
         FROM RelyingPartyInstance instance
         JOIN instance.walletRelyingPartyService service

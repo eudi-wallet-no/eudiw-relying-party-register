@@ -1,13 +1,13 @@
 package no.idporten.eudiw.rp.admin.web.controllers;
 
 import lombok.RequiredArgsConstructor;
+import no.idporten.eudiw.rp.admin.integrations.registerservice.V2RegisterClient;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.service.exception.BadRequestException;
 import no.idporten.eudiw.rp.admin.service.exception.IntendedUseRevocationUnconfirmedException;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.web.form.IntendedUseForm;
 import no.idporten.eudiw.rp.admin.web.form.IntendedUseMapper;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.security.UserAuthorityService;
 import no.idporten.logging.audit.Audit;
 import no.idporten.logging.audit.AuditIgnore;
@@ -26,6 +26,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.Map;
 import java.util.UUID;
 
 @Controller
@@ -37,6 +38,48 @@ public class IntendedUseController {
     private final RelyingPartiesService relyingPartiesService;
     private final UserAuthorityService userAuthorityService;
 
+    @GetMapping("/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/{intendedUseId}")
+    public ModelAndView details(
+        @PathVariable UUID relyingPartyId,
+        @PathVariable UUID serviceId,
+        @PathVariable UUID intendedUseId,
+        @RequestParam(defaultValue = "/search") String returnUrl
+    ) {
+        var context = AdministrationAccess.authorizedServiceContext(
+            relyingPartiesService, userAuthorityService, relyingPartyId, serviceId);
+        var relyingParty = context.relyingParty();
+        var service = context.service();
+        var intendedUse = relyingPartiesService.getIntendedUses(serviceId).stream()
+            .filter(candidate -> intendedUseId.equals(candidate.id()))
+            .findFirst()
+            .orElseThrow(() -> new NotFoundException("IntendedUse not found for this service"));
+
+        var serviceName = service.serviceTradeName() == null
+            ? service.id().toString()
+            : service.serviceTradeName();
+        var purposeName = intendedUse.getDisplayLabel();
+
+        if (purposeName == null || purposeName.isBlank()) {
+            purposeName = intendedUse.id().toString();
+        }
+
+        var serviceBreadcrumb = new AdministrationNavigation.Breadcrumb(
+            serviceName, AdministrationNavigation.serviceUrl(relyingPartyId, serviceId, returnUrl));
+        var purposeBreadcrumb = new AdministrationNavigation.Breadcrumb(
+            purposeName, AdministrationNavigation.intendedUseUrl(relyingPartyId, serviceId, intendedUseId, returnUrl));
+
+        return new ModelAndView("intended_use_detail_view", Map.of(
+            "purposeName", purposeName,
+            "intendedUse", intendedUse,
+            "relyingPartyId", relyingPartyId,
+            "serviceId", serviceId,
+            "searchUrlAttr", DetailedViewController.validSearchUrl(returnUrl),
+            "canRevokeIntendedUse", relyingParty.revokedAt() == null && service.active(),
+            "breadcrumbs", AdministrationNavigation.breadcrumbs(
+                userAuthorityService.userHasAdminAuthority(), relyingParty, returnUrl,
+                serviceBreadcrumb, purposeBreadcrumb)));
+    }
+
     @InitBinder(FORM_ATTR)
     public void initBinder(WebDataBinder binder) {
         binder.registerCustomEditor(String.class, new StringTrimmerEditor(true));
@@ -46,78 +89,95 @@ public class IntendedUseController {
             "credentials[*].doctype", "credentials[*].claimPaths");
     }
 
-    @GetMapping("/service/intended-use/create/{id}")
+    @GetMapping("/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/create")
     public ModelAndView createForm(
-        @PathVariable UUID id,
+        @PathVariable UUID relyingPartyId,
+        @PathVariable UUID serviceId,
         @RequestParam(defaultValue = "/search") String returnUrl
     ) {
         // TODO: Legg inn kontroll mot revokert/inaktiv status før oppretting av føremål.
-        var registration = getAuthorizedRegistration(id);
+        var context = AdministrationAccess.authorizedServiceContext(
+            relyingPartiesService, userAuthorityService, relyingPartyId, serviceId);
+        var relyingParty = context.relyingParty();
+        var service = context.service();
+
         var form = new IntendedUseForm();
         form.getCredentials().add(new IntendedUseForm.Credential());
         var bindingResult = new BeanPropertyBindingResult(form, FORM_ATTR);
 
-        return formView(registration, form, bindingResult, returnUrl);
+        return formView(relyingParty, service, form, bindingResult, returnUrl);
     }
 
     @Audit(auditId = "RELYING-PARTY-INTENDED-USE-CREATED", includeResult = false, includeParameters = false)
-    @PostMapping("/service/intended-use/create/{id}")
+    @PostMapping("/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/create")
     public ModelAndView create(
-        @PathVariable UUID id,
+        @PathVariable UUID relyingPartyId,
+        @PathVariable UUID serviceId,
         @ModelAttribute(FORM_ATTR) IntendedUseForm form,
         @AuditIgnore BindingResult bindingResult,
         @RequestParam(defaultValue = "/search") String returnUrl
     ) {
         // TODO: Legg inn kontroll mot revokert/inaktiv status før oppretting av føremål.
-        var registration = getAuthorizedRegistration(id);
+        var context = AdministrationAccess.authorizedServiceContext(
+            relyingPartiesService, userAuthorityService, relyingPartyId, serviceId);
+        var relyingParty = context.relyingParty();
+        var service = context.service();
+
         form.addDefaultPurposeRow();
         validateForm(form, bindingResult);
 
         if (bindingResult.hasErrors()) {
-            return formView(registration, form, bindingResult, returnUrl);
+            return formView(relyingParty, service, form, bindingResult, returnUrl);
         }
 
         IntendedUseMapper.MappingResult mappingResult = IntendedUseMapper.toCreateRequest(form);
+
         if (mappingResult.hasError()) {
             bindingResult.rejectValue(mappingResult.errorField(), mappingResult.errorCode(), mappingResult.errorMessage());
-            return formView(registration, form, bindingResult, returnUrl);
+
+            return formView(relyingParty, service, form, bindingResult, returnUrl);
         }
 
         try {
-            relyingPartiesService.createIntendedUse(registration.relyingPartyServiceId(), mappingResult.request());
+            relyingPartiesService.createIntendedUse(serviceId, mappingResult.request());
         } catch (NotFoundException exception) {
             bindingResult.reject("inactive",
                 "Tenesta eller brukarstaden er ikkje lenger tilgjengeleg. Kontroller statusen og prøv igjen.");
-            return formView(registration, form, bindingResult, returnUrl);
+            return formView(relyingParty, service, form, bindingResult, returnUrl);
         } catch (BadRequestException exception) {
             bindingResult.reject("rejected",
-                "Verdiane kunne ikkje lagrast. Kontroller føremålet, adressa til personvernreglane og attributtstiane.");
-            return formView(registration, form, bindingResult, returnUrl);
+                "Verdiane kunne ikkje lagrast. Kontroller føremålet, adressa til personvernreglane og DCQL-pathane.");
+            return formView(relyingParty, service, form, bindingResult, returnUrl);
         }
 
-        return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
+        return new ModelAndView(
+            "redirect:" + AdministrationNavigation.serviceUrl(relyingPartyId, serviceId, returnUrl));
     }
 
     @Audit(auditId = "RELYING-PARTY-INTENDED-USE-REVOKED", includeResult = false, includeParameters = false)
-    @PostMapping("/service/intended-use/revoke/{id}/{intendedUseId}")
+    @PostMapping("/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/{intendedUseId}/revoke")
     public ModelAndView revoke(
-        @PathVariable UUID id,
+        @PathVariable UUID relyingPartyId,
+        @PathVariable UUID serviceId,
         @PathVariable UUID intendedUseId,
         @RequestParam(defaultValue = "/search") String returnUrl,
         @AuditIgnore RedirectAttributes redirectAttributes
     ) {
-        var registration = getAuthorizedRegistration(id);
-        var intendedUse = registration.intendedUses().stream()
+        var context = AdministrationAccess.authorizedServiceContext(
+            relyingPartiesService, userAuthorityService, relyingPartyId, serviceId);
+        var relyingParty = context.relyingParty();
+        var service = context.service();
+        var intendedUse = relyingPartiesService.getIntendedUses(serviceId).stream()
             .filter(candidate -> intendedUseId.equals(candidate.id()))
             .findFirst()
             .orElseThrow(() -> new NotFoundException("IntendedUse not found for this service"));
 
-        if (!registration.canRevokeIntendedUses()) {
+        if (relyingParty.revokedAt() != null || !service.active()) {
             throw new BadRequestException("The WRP and WRPS must be active to revoke an IntendedUse");
         }
 
         try {
-            relyingPartiesService.revokeIntendedUse(registration.relyingPartyServiceId(), intendedUse.id());
+            relyingPartiesService.revokeIntendedUse(serviceId, intendedUse.id());
         } catch (ResourceAccessException exception) {
             throw new IntendedUseRevocationUnconfirmedException(exception);
         }
@@ -125,7 +185,8 @@ public class IntendedUseController {
         redirectAttributes.addFlashAttribute("intendedUseSuccess",
             "Føremålet «%s» er revokert.".formatted(intendedUse.getDisplayLabel()));
 
-        return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
+        return new ModelAndView(
+            "redirect:" + AdministrationNavigation.serviceUrl(relyingPartyId, serviceId, returnUrl));
     }
 
     private void validateForm(IntendedUseForm form, BindingResult bindingResult) {
@@ -142,7 +203,7 @@ public class IntendedUseController {
 
         if (!form.hasValidPrivacyPolicyType()) {
             bindingResult.rejectValue("privacyPolicyType", "invalid",
-                "Vel ein gyldig type personvernreglar.");
+                "Vel ein type personvernreglar frå lista.");
         }
 
         if (!form.hasValidPrivacyPolicyUri()) {
@@ -152,7 +213,8 @@ public class IntendedUseController {
     }
 
     private ModelAndView formView(
-        RelyingPartyResource registration,
+        V2RegisterClient.RelyingParty relyingParty,
+        V2RegisterClient.ServiceSummary service,
         IntendedUseForm form,
         BindingResult bindingResult,
         String returnUrl
@@ -160,16 +222,16 @@ public class IntendedUseController {
         form.addDefaultPurposeRow();
         ModelAndView modelAndView = new ModelAndView("intended_use_form_view");
         modelAndView.addAllObjects(bindingResult.getModel());
-        modelAndView.addObject("registration", registration);
+        modelAndView.addObject("relyingPartyId", relyingParty.id());
+        modelAndView.addObject("serviceId", service.id());
         modelAndView.addObject("emptyCredential", new IntendedUseForm.Credential());
         modelAndView.addObject("returnUrl", DetailedViewController.validSearchUrl(returnUrl));
-        modelAndView.addObject("detailsUrl", DetailedViewController.detailsUrl(registration.id(), returnUrl));
-        return modelAndView;
-    }
+        modelAndView.addObject("detailsUrl",
+            AdministrationNavigation.serviceUrl(relyingParty.id(), service.id(), returnUrl));
+        modelAndView.addObject("breadcrumbs", AdministrationNavigation.serviceBreadcrumbs(
+            userAuthorityService.userHasAdminAuthority(), relyingParty, service, returnUrl,
+            new AdministrationNavigation.Breadcrumb("Legg til føremål", null)));
 
-    private RelyingPartyResource getAuthorizedRegistration(UUID id) {
-        var registration = relyingPartiesService.get(id);
-        userAuthorityService.assertUserHasAccessTo(registration.orgno());
-        return registration;
+        return modelAndView;
     }
 }

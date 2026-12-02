@@ -79,7 +79,9 @@ public class CsrControllerTests {
                        status().isOk(),
                        view().name("access_csr_form_view"),
                        model().attribute(SearchController.DETAILED_VIEW_DATA_ATTR, rpResource),
-                       model().attribute(CsrController.CSR_FORM_ATTR, CsrAccessForm.empty()));
+                       model().attribute(CsrController.CSR_FORM_ATTR, CsrAccessForm.empty()),
+                       content().string(containsString(
+                           "href=\"/details/" + id + "#access-certificates\"")));
 
             verify(mockRpService, times(1)).get(eq(id));
         }
@@ -117,7 +119,9 @@ public class CsrControllerTests {
                    .andExpectAll(
                        status().isOk(),
                        view().name("csr_submit_success_view"),
-                       model().attribute(CsrController.NEW_CERTIFICATE_ATTR, relyingPartyCertificateSummaryBuilder.build(dummyCertResource)));
+                       model().attribute(CsrController.NEW_CERTIFICATE_ATTR, relyingPartyCertificateSummaryBuilder.build(dummyCertResource)),
+                       content().string(containsString(
+                           "href=\"/details/" + id + "#access-certificates\"")));
 
             verify(mockRpService).get(eq(id));
             verify(mockRpService).requestCertificateForRelyingParty(eq(id), eq(csrResource));
@@ -195,7 +199,9 @@ public class CsrControllerTests {
                 status().isOk(),
                 view().name("issuer_csr_form_view"),
                 model().attribute(CsrController.DETAILED_VIEW_DATA_ATTR, relyingParty),
-                model().attribute(CsrController.CSR_FORM_ATTR, CsrIssuerForm.empty()));
+                model().attribute(CsrController.CSR_FORM_ATTR, CsrIssuerForm.empty()),
+                content().string(containsString(
+                    "href=\"/details/" + relyingParty.id() + "#issuer-certificates\"")));
     }
 
     @ParameterizedTest
@@ -220,7 +226,9 @@ public class CsrControllerTests {
                 status().isOk(),
                 view().name("csr_issuer_submit_success_view"),
                 model().attribute(CsrController.NEW_CERTIFICATE_ATTR, relyingPartyCertificateSummaryBuilder.build(certificate)),
-                model().attributeDoesNotExist(CsrController.ERROR_RESPONSE_MSG_ATTR));
+                model().attributeDoesNotExist(CsrController.ERROR_RESPONSE_MSG_ATTR),
+                content().string(containsString(
+                    "href=\"/details/" + relyingParty.id() + "#issuer-certificates\"")));
 
         verify(mockRpService).requestIssuerCertificateForEntitlement(relyingParty.id(), request);
     }

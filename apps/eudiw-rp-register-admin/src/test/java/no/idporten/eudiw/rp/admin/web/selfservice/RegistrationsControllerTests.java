@@ -39,19 +39,25 @@ class RegistrationsControllerTests {
     @DisplayName("Should show registrations for the signed-in organization without a search field")
     void shouldShowRegistrationsForAuthorizedOrganizationWithoutSearchField() throws Exception {
         String authorizedOrgno = "123456785";
-        RegistrationSummary registration = new RegistrationSummary(new UUID(0, 42), "Test service",
+        UUID partyId = new UUID(0, 10);
+        UUID firstServiceId = new UUID(0, 20);
+        UUID secondServiceId = new UUID(0, 21);
+        RegistrationSummary registration = new RegistrationSummary(
+            new UUID(0, 42), partyId, firstServiceId, "Test service",
             List.of(new RegistrationSummary.Role("Test role"), new RegistrationSummary.Role(null)),
             1700000000000L, 1710000000000L);
-        RegistrationSummary missingFields = new RegistrationSummary(new UUID(0, 43), null, null, null, null);
+        RegistrationSummary missingFields = new RegistrationSummary(
+            new UUID(0, 43), partyId, secondServiceId, null, null, null, null);
         when(registrationsService.searchByOrgno(authorizedOrgno, "")).thenReturn(List.of(registration, missingFields));
 
         String html = mockMvc.perform(get("/registrations").param("orgno", "987654321")
                 .with(SecurityTestUtils.oidcLoginForOrgno(authorizedOrgno)))
             .andExpect(status().isOk())
-            .andExpect(content().string(containsString("/details/" + registration.id())))
+            .andExpect(content().string(containsString("/relying-parties/" + partyId + "/services/" + firstServiceId)))
             .andExpect(content().string(containsString("Test service")))
             .andExpect(content().string(containsString("Test role")))
-            .andExpect(content().string(containsString("/details/" + missingFields.id())))
+            .andExpect(content().string(containsString(
+                "/relying-parties/" + partyId + "/services/" + secondServiceId)))
             .andExpect(content().string(containsString("aria-label=\"Vis registrering " + missingFields.id() + "\"")))
             .andReturn().getResponse().getContentAsString();
 
@@ -73,7 +79,7 @@ class RegistrationsControllerTests {
             .andExpect(content().string(containsString("Test</strong>")))
             .andExpect(content().string(containsString("href=\"/registrations\"")))
             .andExpect(content().string(containsString("Vis alle registreringar")))
-            .andExpect(content().string(containsString("Fann ingen registrerte brukarstader.")));
+            .andExpect(content().string(containsString("Ingen registrerte brukarstader.")));
         verify(registrationsService).searchByOrgno("123456785", "Test");
         verifyNoMoreInteractions(registrationsService);
     }

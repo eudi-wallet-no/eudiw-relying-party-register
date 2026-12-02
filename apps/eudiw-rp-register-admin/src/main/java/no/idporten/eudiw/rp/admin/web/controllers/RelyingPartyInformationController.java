@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.V2RegisterClient;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.web.form.RelyingPartyInformationForm;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.security.UserAuthorityService;
 import no.idporten.logging.audit.Audit;
 import no.idporten.logging.audit.AuditIgnore;
@@ -38,9 +37,9 @@ public class RelyingPartyInformationController {
     @GetMapping("/relying-party/edit/{id}")
     public ModelAndView edit(@PathVariable UUID id,
                              @RequestParam(defaultValue = "/search") String returnUrl) {
-        var registration = getAuthorizedRegistration(id);
-        var relyingParty = getAuthorizedRelyingParty(registration.relyingPartyId());
-        return formView(registration, relyingParty, returnUrl)
+        var relyingParty = getAuthorizedRelyingParty(id);
+
+        return formView(relyingParty, returnUrl)
             .addObject("relyingPartyForm", RelyingPartyInformationForm.from(relyingParty));
     }
 
@@ -50,38 +49,31 @@ public class RelyingPartyInformationController {
                                @ModelAttribute("relyingPartyForm") @Valid RelyingPartyInformationForm form,
                                @AuditIgnore BindingResult bindingResult,
                                @RequestParam(defaultValue = "/search") String returnUrl) {
-        var registration = getAuthorizedRegistration(id);
-        var relyingParty = getAuthorizedRelyingParty(registration.relyingPartyId());
+        var relyingParty = getAuthorizedRelyingParty(id);
         if (!form.hasValidInformationUris()) {
             bindingResult.rejectValue("informationUri", "invalid",
                 "Skriv inn ei fullstendig adresse, til dømes https://digdir.no.");
         }
         if (bindingResult.hasErrors()) {
-            return formView(registration, relyingParty, returnUrl);
+            return formView(relyingParty, returnUrl);
         }
 
         relyingPartiesService.updateRelyingPartyInformation(relyingParty.id(), form.toRequest(relyingParty));
-        return new ModelAndView("redirect:" + DetailedViewController.detailsUrl(registration.id(), returnUrl));
-    }
 
-    private RelyingPartyResource getAuthorizedRegistration(UUID id) {
-        var registration = relyingPartiesService.get(id);
-        userAuthorityService.assertUserHasAccessTo(registration.orgno());
-        return registration;
+        return new ModelAndView("redirect:" + AdministrationNavigation.partyUrl(relyingParty.id(), returnUrl));
     }
 
     private V2RegisterClient.RelyingParty getAuthorizedRelyingParty(UUID id) {
-        var relyingParty = relyingPartiesService.getRelyingPartyInformation(id);
-        userAuthorityService.assertUserHasAccessTo(relyingParty.orgno());
-        return relyingParty;
+        return AdministrationAccess.authorizedRelyingParty(relyingPartiesService, userAuthorityService, id);
     }
 
-    private ModelAndView formView(RelyingPartyResource registration, V2RegisterClient.RelyingParty relyingParty,
-                                  String returnUrl) {
+    private ModelAndView formView(V2RegisterClient.RelyingParty relyingParty, String returnUrl) {
         return new ModelAndView("relying_party_information_form_view", Map.of(
-            "registration", registration,
             "relyingParty", relyingParty,
             "returnUrl", DetailedViewController.validSearchUrl(returnUrl),
-            "detailsUrl", DetailedViewController.detailsUrl(registration.id(), returnUrl)));
+            "detailsUrl", AdministrationNavigation.partyUrl(relyingParty.id(), returnUrl),
+            "breadcrumbs", AdministrationNavigation.breadcrumbs(
+                userAuthorityService.userHasAdminAuthority(), relyingParty, returnUrl,
+                new AdministrationNavigation.Breadcrumb("Endre grunnopplysningar om brukarstaden", null))));
     }
 }

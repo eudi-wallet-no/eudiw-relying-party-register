@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="nn">
+<head>
+    <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
+    <title th:text="${service.serviceTradeName ?: 'Teneste'}">Teneste</title>
+</head>
+<body>
+<header th:replace="~{fragments/general :: page_header_fragment}"></header>
+<main id="hovudinnhald" class="administration-overview" tabindex="-1">
+    <div class="overview-intro">
+        <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
+        <div class="registration-title">
+            <h1 class="ds-heading break-word" data-size="xl" th:text="${service.serviceTradeName ?: service.id}"></h1>
+            <span class="ds-tag" th:attr="data-color=${service.active ? 'success' : 'danger'}"
+                  th:text="${service.active ? 'Aktiv' : 'Inaktiv'}"></span>
+        </div>
+    </div>
+    <p class="ds-alert" data-color="success" role="status"
+       th:if="${intendedUseSuccess != null}" th:text="${intendedUseSuccess}"></p>
+    <div class="overview-cards">
+        <section class="ds-card registration-card" aria-labelledby="service-heading">
+            <div class="ds-card__block">
+                <th:block th:replace="~{fragments/administration_fragments :: section_bar('service-heading', 'Om tenesta', 'Rediger tenesta',
+                    @{/relying-parties/{relyingPartyId}/services/{serviceId}/edit(relyingPartyId=${relyingPartyId},serviceId=${service.id},returnUrl=${searchUrlAttr})})}"></th:block>
+            </div>
+            <div class="ds-card__block">
+                <div th:replace="~{fragments/details_tabs_fragments :: service_information_table(${service}, ${hasIssuerEntitlements})}"></div>
+            </div>
+        </section>
+        <section class="ds-card registration-card" aria-labelledby="service-roles-heading">
+            <div class="ds-card__block">
+                <th:block th:replace="~{fragments/administration_fragments :: section_bar('service-roles-heading', 'Roller og utstedar-URL-ar',
+                    'Rediger roller og utstedar-URL-ar',
+                    @{/relying-parties/{relyingPartyId}/services/{serviceId}/credential-issuer-urls/edit(relyingPartyId=${relyingPartyId},serviceId=${service.id},returnUrl=${searchUrlAttr})})}"></th:block>
+            </div>
+            <div class="ds-card__block">
+                <p th:if="${#lists.isEmpty(roles)}" class="ds-paragraph"><em>Tenesta har ingen registrerte roller.</em></p>
+                <div th:unless="${#lists.isEmpty(roles)}" class="table-wrap" role="region"
+                     aria-label="Roller og utstedar-URL-ar for tenesta" tabindex="0">
+                    <table class="ds-table fixed-break-table overview-table" data-sticky-header="true">
+                        <caption class="ds-sr-only">Roller og utstedar-URL-ar for tenesta</caption>
+                        <thead><tr><th scope="col">Rolle</th><th scope="col">Utstedar-URL</th></tr></thead>
+                        <tbody>
+                        <tr th:each="role : ${roles}">
+                            <td th:text="${role.displayName}"></td>
+                            <td class="break-word" th:text="${role.showIssuerUrl ? (role.issuerUrl ?: 'Ikkje registrert.') : '–'}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        <section class="ds-card registration-card" aria-labelledby="purposes-heading">
+            <div class="ds-card__block">
+                <th:block th:replace="~{fragments/administration_fragments :: section_bar('purposes-heading', 'Føremål',
+                    'Legg til føremål',
+                    @{/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/create(relyingPartyId=${relyingPartyId},serviceId=${service.id},returnUrl=${searchUrlAttr})})}"></th:block>
+            </div>
+            <div class="ds-card__block">
+                <p th:if="${#lists.isEmpty(purposes)}" class="ds-paragraph"><em>Tenesta har ingen registrerte føremål.</em></p>
+                <div th:unless="${#lists.isEmpty(purposes)}" class="table-wrap" role="region"
+                     aria-label="Føremål for tenesta" tabindex="0">
+                    <table class="ds-table fixed-break-table overview-table" data-sticky-header="true">
+                        <caption class="ds-sr-only">Føremål for tenesta</caption>
+                        <thead>
+                        <tr>
+                            <th scope="col">Føremål</th>
+                            <th scope="col">Status</th>
+                            <th scope="col"><span class="ds-sr-only">Handlingar</span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="intendedUse : ${purposes}">
+                            <td class="break-word" th:text="${intendedUse.displayLabel ?: 'Føremål'}"></td>
+                            <td>
+                                <span th:replace="~{fragments/administration_fragments :: status_tag(
+                                    ${intendedUse.revokedAt == null ? 'Aktiv' : 'Revokert'},
+                                    ${intendedUse.revokedAt == null ? 'success' : 'danger'})}"></span>
+                            </td>
+                            <td>
+                                <a class="ds-link"
+                                   th:href="@{/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/{intendedUseId}(relyingPartyId=${relyingPartyId},serviceId=${service.id},intendedUseId=${intendedUse.id},returnUrl=${searchUrlAttr})}"
+                                   th:attr="aria-label=|Vis detaljar for føremål ${intendedUse.displayLabel ?: intendedUse.id}|">Vis detaljar</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        <section class="ds-card registration-card" aria-labelledby="instances-heading">
+            <div class="ds-card__block">
+                <th:block th:replace="~{fragments/administration_fragments :: section_bar('instances-heading', 'Instansar', null, null)}"></th:block>
+            </div>
+            <div class="ds-card__block">
+                <p th:if="${#lists.isEmpty(instances)}" class="ds-paragraph"><em>Ingen instansar er registrerte.</em></p>
+                <div th:unless="${#lists.isEmpty(instances)}"
+                     th:replace="~{fragments/administration_fragments :: instance_table(${instances}, ${relyingPartyId}, ${service.id}, ${searchUrlAttr})}"></div>
+            </div>
+        </section>
+    </div>
+</main>
+<footer th:replace="~{fragments/general :: page_footer_fragment}"></footer>
+</body>
+</html>

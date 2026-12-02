@@ -78,6 +78,9 @@ public class RelyingPartyEaasController {
         return new ModelAndView("eaas_form_view", Map.of(
             "registration", registration,
             "returnUrl", DetailedViewController.validSearchUrl(returnUrl),
-            "detailsUrl", DetailedViewController.detailsUrl(registration.id(), returnUrl)));
+            "detailsUrl", DetailedViewController.detailsUrl(registration.id(), returnUrl),
+            "breadcrumbs", AdministrationNavigation.instanceBreadcrumbs(
+                userAuthorityService.userHasAdminAuthority(), registration, returnUrl,
+                new AdministrationNavigation.Breadcrumb("Endre bevistypar for instansen", null))));
     }
 }

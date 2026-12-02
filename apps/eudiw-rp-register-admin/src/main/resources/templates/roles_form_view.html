@@ -7,22 +7,22 @@
 <body>
 <header th:replace="~{fragments/general :: page_header_fragment}"></header>
 <main id="hovudinnhald" tabindex="-1">
-    <p class="ds-paragraph">
-        <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Tilbake til registreringa</a>
-    </p>
+    <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
     <h1 class="ds-heading break-word" data-size="xl">Endre roller for instansen</h1>
+    <div class="ds-alert" data-color="info">
+        <p class="ds-paragraph" data-size="sm">Endringane gjeld berre denne instansen.</p>
+    </div>
     <form th:action="@{|/roles/edit/${registration.id}|}" th:object="${editFormAttr}" method="post"
           class="form-container roles-edit-form" novalidate>
         <input type="hidden" name="returnUrl" th:value="${returnUrl}">
         <section class="ds-card registration-card">
             <div class="ds-card__block">
                 <div th:replace="~{fragments/registration_fragments :: card_heading('Roller', null)}"></div>
-                <p class="ds-paragraph">
-                    Endringane gjeld berre denne instansen.
-                </p>
+            </div>
+            <div class="ds-card__block">
                 <div th:if="${#fields.hasErrors()}" class="ds-alert" data-color="danger"
                      role="alert" tabindex="-1" autofocus aria-labelledby="roles-errors-heading">
-                    <h3 id="roles-errors-heading" class="ds-heading" data-size="sm">Rett feila før du lagrar</h3>
+                    <h3 id="roles-errors-heading" class="ds-heading" data-size="sm">Nokre opplysningar må endrast før du kan lagre</h3>
                     <ul>
                         <li th:each="fieldError : ${#fields.detailedErrors()}">
                             <a th:if="${fieldError.fieldName != '*' and fieldError.fieldName != ''}"
@@ -84,8 +84,8 @@
                 </div>
 
                 <div class="button-group">
-                    <button class="ds-button" type="submit">Lagre</button>
-                    <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Avbryt</a>
+                    <button class="ds-button" type="submit">Lagre rollene</button>
+                    <a th:href="${detailsUrl}" class="ds-button" data-variant="secondary">Avbryt endringane</a>
                 </div>
             </div>
         </section>

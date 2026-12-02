@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -72,7 +73,139 @@ class IntendedUseControllerTests {
     @BeforeEach
     void setUpRegistration() {
         registration = ResourceGenerator.sampleRelyingPartyResource();
-        when(relyingPartiesService.get(registration.id())).thenReturn(registration);
+        setParents(null, true, List.of());
+    }
+
+    private void setParents(String revokedAt, boolean serviceActive,
+                            List<RelyingPartyResource.IntendedUseDetails> intendedUses) {
+        var relyingParty = new V2RegisterClient.RelyingParty(
+            registration.relyingPartyId(), registration.orgno(), "Test organization", "NO",
+            registration.publicSector(), null, List.of(), List.of(), List.of(), List.of(),
+            null, List.of(), List.of(), List.of(), null, null, revokedAt);
+        var service = new V2RegisterClient.ServiceSummary(
+            registration.relyingPartyServiceId(), registration.relyingPartyId(), registration.tradeName(),
+            "urn:test:service", null, List.of(), serviceActive, List.of(), null, null,
+            List.of(), List.of(), List.of(), false, List.of(), List.of());
+        when(relyingPartiesService.getRelyingPartyInformation(registration.relyingPartyId())).thenReturn(relyingParty);
+        when(relyingPartiesService.getService(registration.relyingPartyServiceId())).thenReturn(service);
+        when(relyingPartiesService.getIntendedUses(registration.relyingPartyServiceId())).thenReturn(intendedUses);
+    }
+
+    private String createPath() {
+        return "/relying-parties/" + registration.relyingPartyId() + "/services/"
+            + registration.relyingPartyServiceId() + "/purposes/create";
+    }
+
+    private String detailsPath(UUID intendedUseId) {
+        return "/relying-parties/" + registration.relyingPartyId() + "/services/"
+            + registration.relyingPartyServiceId() + "/purposes/" + intendedUseId;
+    }
+
+    private String revokePath(UUID intendedUseId) {
+        return "/relying-parties/" + registration.relyingPartyId() + "/services/"
+            + registration.relyingPartyServiceId() + "/purposes/" + intendedUseId + "/revoke";
+    }
+
+    private RelyingPartyResource.IntendedUseDetails intendedUse(UUID id, String revokedAt) {
+        return new RelyingPartyResource.IntendedUseDetails(id, "urn:test:age-verification", null,
+            revokedAt, List.of(), List.of(),
+            List.of(new RelyingPartyResource.CredentialDetails("dc+sd-jwt", Map.of(), List.of(), "Test")));
+    }
+
+    @Nested
+    @DisplayName("Viewing an IntendedUse")
+    class Details {
+
+        @Test
+        @DisplayName("Should show purpose details before revocation for an active purpose")
+        void shouldShowPurposeDetailsBeforeRevocationForAnActivePurpose() throws Exception {
+            UUID intendedUseId = UUID.randomUUID();
+            String returnUrl = "/search?orgno=" + registration.orgno();
+            setParents(null, true, List.of(intendedUse(intendedUseId, null)));
+
+            MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)).param("returnUrl", returnUrl))
+                .andExpectAll(status().isOk(),
+                    view().name("intended_use_detail_view"),
+                    model().attribute("canRevokeIntendedUse", true),
+                    model().attribute("searchUrlAttr", returnUrl))
+                .andReturn();
+            String html = result.getResponse().getContentAsString();
+            int detailsHeadingIndex = html.indexOf("Om føremålet");
+            int revocationHeadingIndex = html.indexOf("Revokasjon av føremålet");
+
+            assertAll(
+                () -> assertTrue(detailsHeadingIndex >= 0),
+                () -> assertTrue(revocationHeadingIndex > detailsHeadingIndex),
+                () -> assertFalse(html.contains("<div class=\"ds-alert\" data-color=\"info\">")),
+                () -> assertTrue(html.contains(
+                    "Føremålet gjeld alle instansane til tenesta. Når du revokerer det, kan ingen av dei bruke det.")),
+                () -> assertTrue(html.contains("Revoker føremålet")),
+                () -> assertTrue(html.contains(revokePath(intendedUseId))),
+                () -> assertTrue(html.contains("confirm_revocation-")));
+        }
+
+        @Test
+        @DisplayName("Should hide the revocation section for an already revoked purpose")
+        void shouldHideTheRevocationSectionForAnAlreadyRevokedPurpose() throws Exception {
+            UUID intendedUseId = UUID.randomUUID();
+            setParents(null, true, List.of(intendedUse(intendedUseId, "2026-01-01")));
+
+            MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)))
+                .andExpect(status().isOk())
+                .andReturn();
+            String html = result.getResponse().getContentAsString();
+
+            assertAll(
+                () -> assertTrue(html.contains("Revokert")),
+                () -> assertFalse(html.contains("Revokasjon av føremålet")),
+                () -> assertFalse(html.contains("Føremålet er allereie revokert.")),
+                () -> assertFalse(html.contains("Revoker føremålet")));
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {false, true})
+        @DisplayName("Should hide the revocation action when the relying party or service is inactive")
+        void shouldHideTheRevocationActionWhenTheRelyingPartyOrServiceIsInactive(
+            boolean relyingPartyRevoked
+        ) throws Exception {
+            UUID intendedUseId = UUID.randomUUID();
+            setParents(relyingPartyRevoked ? "2026-01-01" : null, relyingPartyRevoked,
+                List.of(intendedUse(intendedUseId, null)));
+
+            MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)))
+                .andExpect(status().isOk())
+                .andReturn();
+            String html = result.getResponse().getContentAsString();
+
+            assertFalse(html.contains("Revoker føremålet"));
+            assertAll(
+                () -> assertTrue(html.contains(
+                    "Brukarstaden og tenesta må vere aktive for at du skal kunne revokera føremålet.")),
+                () -> assertTrue(html.contains(
+                    "Bruk lenkjene øvst på sida for å sjå statusen deira.")));
+        }
+
+        @Test
+        @DisplayName("Should reject a purpose that does not belong to the selected service")
+        void shouldRejectAPurposeThatDoesNotBelongToTheSelectedService() throws Exception {
+            mockMvc.perform(get(detailsPath(UUID.randomUUID())))
+                .andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("Should deny purpose details to another organisation")
+        void shouldDenyPurposeDetailsToAnotherOrganisation() throws Exception {
+            UUID intendedUseId = UUID.randomUUID();
+            String otherOrgno = "991825827".equals(registration.orgno()) ? "123456785" : "991825827";
+            var unauthorizedUser = user("employee").authorities(
+                new SimpleGrantedAuthority("ROLE_USER"),
+                new AuthorizedPartyAuthority(otherOrgno, "Other organisation", false));
+
+            mockMvc.perform(get(detailsPath(intendedUseId)).with(unauthorizedUser))
+                .andExpect(status().isNotFound());
+
+            verify(relyingPartiesService, never()).getIntendedUses(any());
+        }
     }
 
     @Nested
@@ -86,7 +219,7 @@ class IntendedUseControllerTests {
 
         @BeforeEach
         void setUpActiveParents() {
-            setParents(null, true);
+            setParents(null, true, List.of(intendedUse));
         }
 
         @ParameterizedTest
@@ -101,7 +234,8 @@ class IntendedUseControllerTests {
             }
 
             mockMvc.perform(request).andExpectAll(status().is3xxRedirection(),
-                redirectedUrl("/details/" + registration.id() + "?returnUrl=%2Fsearch%3Forgno%3D" + registration.orgno()),
+                redirectedUrl("/relying-parties/" + registration.relyingPartyId() + "/services/"
+                    + registration.relyingPartyServiceId() + "?returnUrl=%2Fsearch%3Forgno%3D" + registration.orgno()),
                 flash().attribute("intendedUseSuccess", "Føremålet «Test» er revokert."));
             verify(relyingPartiesService).revokeIntendedUse(registration.relyingPartyServiceId(), intendedUseId);
         }
@@ -122,7 +256,7 @@ class IntendedUseControllerTests {
         @Test
         @DisplayName("Should reject an IntendedUse that does not belong to the selected service")
         void shouldRejectAnIntendedUseThatDoesNotBelongToTheSelectedService() throws Exception {
-            mockMvc.perform(post("/service/intended-use/revoke/{id}/{intendedUseId}", registration.id(), new UUID(0, 42))
+            mockMvc.perform(post(revokePath(new UUID(0, 42)))
                 .with(csrf())).andExpect(status().isNotFound());
             verify(relyingPartiesService, never()).revokeIntendedUse(any(), any());
         }
@@ -131,7 +265,7 @@ class IntendedUseControllerTests {
         @CsvSource({"2026-01-02,true", ",false", "2026-01-02,false"})
         @DisplayName("Should reject revocation when the WRP or WRPS is inactive")
         void shouldRejectRevocationWhenTheWrpOrWrpsIsInactive(String revokedAt, boolean serviceActive) throws Exception {
-            setParents(revokedAt, serviceActive);
+            setParents(revokedAt, serviceActive, List.of(intendedUse));
 
             mockMvc.perform(revokeRequest()).andExpectAll(status().isBadRequest(), view().name("error/bad_request"));
             verify(relyingPartiesService, never()).revokeIntendedUse(any(), any());
@@ -169,44 +303,33 @@ class IntendedUseControllerTests {
         }
 
         private MockHttpServletRequestBuilder revokeRequest() {
-            return post("/service/intended-use/revoke/{id}/{intendedUseId}", registration.id(), intendedUseId).with(csrf());
-        }
-
-        private void setParents(String revokedAt, boolean serviceActive) {
-            var relyingParty = new RelyingPartyResource.RelyingPartyDetails(
-                "Test organization", "NO", null, null, List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), null, null, revokedAt);
-            var relyingPartyService = new RelyingPartyResource.RelyingPartyServiceDetails(
-                "urn:test:service", List.of(), null, null, null, List.of(), List.of(), false,
-                List.of(), List.of(), serviceActive);
-
-            registration = registration
-                .withRelyingParty(relyingParty)
-                .withRelyingPartyService(relyingPartyService)
-                .withIntendedUses(List.of(intendedUse));
-            when(relyingPartiesService.get(registration.id())).thenReturn(registration);
+            return post(revokePath(intendedUseId)).with(csrf());
         }
     }
 
     @Test
     @DisplayName("Should return one empty manual proof when the user has access to the registration")
     void shouldReturnOneEmptyManualProofWhenTheUserHasAccessToTheRegistration() throws Exception {
-        var result = mockMvc.perform(get("/service/intended-use/create/" + registration.id()))
+        var result = mockMvc.perform(get(createPath()))
             .andExpectAll(status().isOk(), view().name("intended_use_form_view"),
-                model().attribute("registration", registration),
+                model().attribute("relyingPartyId", registration.relyingPartyId()),
+                model().attribute("serviceId", registration.relyingPartyServiceId()),
                 model().attributeHasNoErrors("intendedUseForm"))
             .andReturn();
 
         var form = submittedForm(result);
+        String html = result.getResponse().getContentAsString();
         assertEquals(1, form.getCredentials().size());
         assertCredentialValues(form.getCredentials().getFirst(), null, null, null);
+        assertTrue(html.contains("<div class=\"ds-alert\" data-color=\"info\">"));
+        assertTrue(html.contains("Føremålet gjeld tenesta og alle instansane hennar."));
         verify(relyingPartiesService, never()).createIntendedUse(any(), any());
     }
 
     @Test
     @DisplayName("Should display the privacy statement as the selected policy type")
     void shouldDisplayThePrivacyStatementAsTheSelectedPolicyType() throws Exception {
-        var result = mockMvc.perform(get("/service/intended-use/create/" + registration.id()))
+        var result = mockMvc.perform(get(createPath()))
             .andExpect(status().isOk())
             .andReturn();
 
@@ -221,7 +344,7 @@ class IntendedUseControllerTests {
     @ValueSource(strings = {"", "PrivacyPolicy", "http://data.europa.eu/eudi/policy/privacy-policy"})
     @DisplayName("Should reject an unsupported policy type without saving the intended use")
     void shouldRejectAnUnsupportedPolicyTypeWithoutSavingTheIntendedUse(String invalidType) throws Exception {
-        mockMvc.perform(manualSubmission(registration.id()).with(submission -> {
+        mockMvc.perform(manualSubmission().with(submission -> {
                 submission.setParameter("privacyPolicyType", invalidType);
                 return submission;
             }))
@@ -242,18 +365,32 @@ class IntendedUseControllerTests {
                 new AuthorizedPartyAuthority(otherOrgno, "Other organization", false));
         }
 
-        mockMvc.perform(get("/service/intended-use/create/" + registration.id()).with(unauthorizedUser))
+        mockMvc.perform(get(createPath()).with(unauthorizedUser))
             .andExpect(status().isNotFound());
-        mockMvc.perform(manualSubmission(registration.id()).with(unauthorizedUser))
+        mockMvc.perform(manualSubmission().with(unauthorizedUser))
             .andExpect(status().isNotFound());
 
         verify(relyingPartiesService, never()).createIntendedUse(any(), any());
     }
 
     @Test
+    @DisplayName("Should reject creating an IntendedUse when the service belongs to another relying party")
+    void shouldRejectCreatingAnIntendedUseWhenTheServiceBelongsToAnotherRelyingParty() throws Exception {
+        var otherPartyId = UUID.randomUUID();
+        when(relyingPartiesService.getRelyingPartyInformation(otherPartyId)).thenReturn(
+            new V2RegisterClient.RelyingParty(otherPartyId, registration.orgno(), "Other", "NO",
+                false, null, List.of(), List.of(), List.of(), List.of()));
+
+        mockMvc.perform(get("/relying-parties/" + otherPartyId + "/services/"
+                + registration.relyingPartyServiceId() + "/purposes/create"))
+            .andExpect(status().isNotFound());
+        verify(relyingPartiesService, never()).createIntendedUse(any(), any());
+    }
+
+    @Test
     @DisplayName("Should save all manual proofs using only permitted fields")
     void shouldSaveAllManualProofsUsingOnlyPermittedFields() throws Exception {
-        mockMvc.perform(manualSubmission(registration.id())
+        mockMvc.perform(manualSubmission()
                 .param("returnUrl", "/search?orgno=991825827")
                 .with(submission -> {
                     submission.setParameter("credentials[0].name", " Norsk ID-bevis ");
@@ -267,7 +404,8 @@ class IntendedUseControllerTests {
                 .param("credentials[1].vct", "urn:example:age")
                 .param("credentials[1].claimPaths", "[\"age_over_18\"]"))
             .andExpectAll(status().is3xxRedirection(),
-                redirectedUrl("/details/" + registration.id() + "?returnUrl=%2Fsearch%3Forgno%3D991825827"));
+                redirectedUrl("/relying-parties/" + registration.relyingPartyId() + "/services/"
+                    + registration.relyingPartyServiceId() + "?returnUrl=%2Fsearch%3Forgno%3D991825827"));
 
         var requestCaptor = ArgumentCaptor.forClass(V2RegisterClient.CreateIntendedUseRequest.class);
         verify(relyingPartiesService).createIntendedUse(eq(registration.relyingPartyServiceId()), requestCaptor.capture());
@@ -293,7 +431,7 @@ class IntendedUseControllerTests {
     })
     @DisplayName("Should keep all manual proofs without saving when a later DCQL path is invalid")
     void shouldKeepAllManualProofsWithoutSavingWhenALaterDcqlPathIsInvalid(String invalidPath) throws Exception {
-        var result = mockMvc.perform(manualSubmission(registration.id())
+        var result = mockMvc.perform(manualSubmission()
                 .param("credentials[1].name", "Aldersbevis")
                 .param("credentials[1].vct", "urn:example:age")
                 .param("credentials[1].claimPaths", invalidPath)
@@ -323,7 +461,7 @@ class IntendedUseControllerTests {
         doThrow(serviceException)
             .when(relyingPartiesService).createIntendedUse(eq(registration.relyingPartyServiceId()), any());
 
-        var result = mockMvc.perform(manualSubmission(registration.id()))
+        var result = mockMvc.perform(manualSubmission())
             .andExpectAll(status().isOk(), view().name("intended_use_form_view"))
             .andReturn();
 
@@ -345,7 +483,7 @@ class IntendedUseControllerTests {
     })
     @DisplayName("Should identify a missing value without saving")
     void shouldIdentifyAMissingValueWithoutSaving(String field, String errorField) throws Exception {
-        mockMvc.perform(manualSubmission(registration.id()).with(submission -> {
+        mockMvc.perform(manualSubmission().with(submission -> {
                 submission.setParameter(field, " ");
                 return submission;
             }))
@@ -358,7 +496,7 @@ class IntendedUseControllerTests {
     @Test
     @DisplayName("Should reject a request without a manual proof")
     void shouldRejectARequestWithoutAManualProof() throws Exception {
-        mockMvc.perform(post("/service/intended-use/create/" + registration.id()).with(csrf())
+        mockMvc.perform(post(createPath()).with(csrf())
                 .param("purpose[0].lang", "nn")
                 .param("purpose[0].content", "Identifisere brukaren")
                 .param("privacyPolicyUri", "https://example.test/privacy"))
@@ -371,7 +509,7 @@ class IntendedUseControllerTests {
     @Test
     @DisplayName("Should save mdoc and SD-JWT credentials with their selected formats and metadata")
     void shouldSaveMdocAndSdJwtCredentialsWithTheirSelectedFormatsAndMetadata() throws Exception {
-        mockMvc.perform(manualSubmission(registration.id())
+        mockMvc.perform(manualSubmission()
                 .param("credentials[1].format", "mso_mdoc")
                 .param("credentials[1].name", "Driving licence")
                 .param("credentials[1].doctype", " org.iso.18013.5.1.mDL ")
@@ -379,7 +517,8 @@ class IntendedUseControllerTests {
                     "[\"org.iso.18013.5.1\", \"given_name\"]\n[\"org.iso.18013.5.1\", \"family_name\"]"))
             .andExpectAll(
                 status().is3xxRedirection(),
-                redirectedUrl("/details/" + registration.id() + "?returnUrl=%2Fsearch"));
+                redirectedUrl("/relying-parties/" + registration.relyingPartyId() + "/services/"
+                    + registration.relyingPartyServiceId() + "?returnUrl=%2Fsearch"));
 
         var requestCaptor = ArgumentCaptor.forClass(V2RegisterClient.CreateIntendedUseRequest.class);
         verify(relyingPartiesService).createIntendedUse(eq(registration.relyingPartyServiceId()), requestCaptor.capture());
@@ -409,7 +548,7 @@ class IntendedUseControllerTests {
     void shouldRetainAllSubmittedValuesWithAFieldErrorAndNotSaveInvalidMdocInput(
         String field, String invalidValue, String errorField
     ) throws Exception {
-        var result = mockMvc.perform(manualSubmission(registration.id())
+        var result = mockMvc.perform(manualSubmission()
                 .param("credentials[1].format", "mso_mdoc")
                 .param("credentials[1].name", "Driving licence")
                 .param("credentials[1].vct", "urn:example:retained")
@@ -441,8 +580,8 @@ class IntendedUseControllerTests {
         verify(relyingPartiesService, never()).createIntendedUse(any(), any());
     }
 
-    private static MockHttpServletRequestBuilder manualSubmission(UUID id) {
-        return post("/service/intended-use/create/" + id).with(csrf())
+    private MockHttpServletRequestBuilder manualSubmission() {
+        return post(createPath()).with(csrf())
             .param("purpose[0].lang", "nn")
             .param("purpose[0].content", "Identifisere brukaren")
             .param("privacyPolicyType", "http://data.europa.eu/eudi/policy/privacy-statement")

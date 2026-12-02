@@ -13,6 +13,7 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record RelyingPartyInstanceResponse(
     UUID id,
+    @JsonProperty("partyId") UUID relyingPartyId,
     @JsonProperty("serviceId") UUID relyingPartyServiceId,
     String orgno,
     String organizationName,
@@ -31,6 +32,7 @@ public record RelyingPartyInstanceResponse(
 
         return new RelyingPartyInstanceResponse(
             relyingPartyInstance.getId(),
+            relyingParty.getId(),
             relyingPartyService.getId(),
             relyingParty.getOrgno(),
             relyingParty.getName(),

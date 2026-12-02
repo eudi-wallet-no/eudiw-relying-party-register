@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.web;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.V2RegisterClient;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.testdata.ResourceGenerator;
 import no.idporten.eudiw.rp.admin.web.controllers.DetailedViewController;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.*;
@@ -86,9 +88,9 @@ public class DetailedViewControllerTests {
                    .andExpect(status().isOk())
                    .andExpect(view().name("details_view"))
                    .andExpect(content().string(containsString("href=\"/search\"")))
+                   .andExpect(content().string(containsString(
+                       "Denne instansen har eigne roller og sertifikat.")))
                    .andExpect(content().string(containsString("Ikkje registrert.")))
-                   .andExpect(content().string(org.hamcrest.Matchers.matchesPattern(
-                       "(?s).*Tenesta nyttar mellomledd</th>\\s*<td>\\s*<span>Ikkje registrert\\.</span>.*")))
                    .andExpect(model().attribute(
                        DetailedViewController.DETAILED_VIEW_DATA_ATTR, relyingPartyResource))
                    .andExpect(model().attribute(DetailedViewController.ACCESS_CERTIFICATE_SUMMARIES_ATTR, expectedAccessCerts))
@@ -98,8 +100,165 @@ public class DetailedViewControllerTests {
         }
 
         @Test
-        @DisplayName("Should display relying party, relying party service and intended-use fields")
-        void shouldDisplayRelyingPartyServiceAndIntendedUseFields() throws Exception {
+        @DisplayName("Should show unregistered for an issuer without a URL")
+        void shouldShowUnregisteredForIssuerWithoutUrl() throws Exception {
+            var relyingPartyResource = ResourceGenerator.generateRelyingPartyResource();
+            var issuerWithoutUrl = new RelyingPartyEntitlementResource("urn:issuer", "Issuer", null);
+            relyingPartyResource = relyingPartyResource.withRelyingPartyEntitlements(List.of(issuerWithoutUrl));
+            when(mockRelyingPartiesService.get(relyingPartyResource.id())).thenReturn(relyingPartyResource);
+
+            mockMvc.perform(get("/details/" + relyingPartyResource.id()))
+                .andExpectAll(status().isOk(), content().string(org.hamcrest.Matchers.matchesPattern(
+                    "(?s).*<td>Issuer</td>\\s*<td>Ikkje registrert\\.</td>.*")));
+        }
+    }
+
+    @Nested
+    @DisplayName("when viewing the administration hierarchy")
+    class AdministrationHierarchyTests {
+
+        private static final String RETURN_URL = "/search?name=MinID&page=2";
+
+        @Test
+        @DisplayName("Should show full relying party information with an edit button on the relying party overview")
+        void shouldShowFullRelyingPartyInformationWithAnEditButtonOnTheRelyingPartyOverview() throws Exception {
+            var registration = arrangeHierarchy();
+
+            var overview = html(partyPath(registration));
+
+            assertAll(
+                () -> assertTrue(overview.contains(registration.orgno())),
+                () -> assertTrue(overview.contains("Party trade name")),
+                () -> assertTrue(overview.contains("https://example.test/info")),
+                () -> assertTrue(overview.contains("EUID: NO-123")),
+                () -> assertTrue(overview.contains("Datatilsynet")),
+                () -> assertTrue(overview.contains("https://registry.example.test/wrp")),
+                () -> assertTrue(overview.contains("/relying-party/edit/" + registration.relyingPartyId())),
+                () -> assertFalse(overview.contains("<th scope=\"col\">Føremål</th>")),
+                () -> assertFalse(overview.contains("Sjå detaljar")));
+        }
+
+        @Test
+        @DisplayName("Should show full service information on the service overview")
+        void shouldShowFullServiceInformationOnTheServiceOverview() throws Exception {
+            var registration = arrangeHierarchy();
+            var servicePath = servicePath(registration);
+
+            var overview = html(servicePath);
+            assertAll(
+                () -> assertTrue(overview.contains("service-1")),
+                () -> assertTrue(overview.contains("en: Service description")),
+                () -> assertTrue(overview.contains(servicePath + "/purposes/create")),
+                () -> assertTrue(overview.contains("service@example.test")),
+                () -> assertTrue(overview.matches(
+                    "(?s).*Tenesta nyttar mellomledd</th>\\s*<td>\\s*<span>Nei</span>.*")),
+                () -> assertFalse(overview.contains("Instansane vel mellom rollene til tenesta.")),
+                () -> assertFalse(overview.contains("Føremåla gjeld alle instansane til tenesta.")),
+                () -> assertFalse(overview.contains("Kvar instans har eigne roller og sertifikat.")),
+                () -> assertTrue(overview.contains(servicePath + "/edit")),
+                () -> assertTrue(overview.contains(servicePath + "/credential-issuer-urls/edit")));
+        }
+
+        @Test
+        @DisplayName("Should let users review service purposes and open details without revoking them")
+        void shouldLetUsersReviewServicePurposesAndOpenDetailsWithoutRevokingThem() throws Exception {
+            var registration = arrangeHierarchy();
+            var servicePath = servicePath(registration);
+            var activePurpose = registration.intendedUses().getFirst();
+            var revokedPurpose = registration.intendedUses().getLast();
+
+            var overview = html(servicePath);
+
+            assertAll(
+                () -> assertTrue(overview.contains("Personal ID")),
+                () -> assertTrue(overview.contains("Aktiv")),
+                () -> assertFalse(overview.contains("en: Verify identity")),
+                () -> assertFalse(overview.contains("https://example.test/intended-privacy")),
+                () -> assertFalse(overview.contains("dc+sd-jwt")),
+                () -> assertTrue(overview.contains("revoked-use")),
+                () -> assertTrue(overview.contains("Vis detaljar")),
+                () -> assertTrue(overview.contains("/purposes/" + activePurpose.id())),
+                () -> assertFalse(overview.contains(servicePath + "/purposes/" + activePurpose.id() + "/revoke")),
+                () -> assertFalse(overview.contains(servicePath + "/purposes/" + revokedPurpose.id() + "/revoke")),
+                () -> assertFalse(overview.contains("aria-label=\"Revoker føremålet Personal ID\"")),
+                () -> assertFalse(overview.contains("confirm-intended-use-revocation")),
+                () -> assertFalse(overview.contains("/js/confirm_revocation")));
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        @DisplayName("Should hide purpose revocation when the relying party or service is inactive")
+        void shouldHidePurposeRevocationWhenTheRelyingPartyOrServiceIsInactive(boolean partyRevoked) throws Exception {
+            var registration = arrangeHierarchy();
+            var partyId = registration.relyingPartyId();
+            var serviceId = registration.relyingPartyServiceId();
+            var party = mockRelyingPartiesService.getRelyingPartyInformation(partyId);
+            when(mockRelyingPartiesService.getRelyingPartyInformation(partyId))
+                .thenReturn(new V2RegisterClient.RelyingParty(
+                    party.id(), party.orgno(), party.tradeName(), party.country(), party.isPSB(),
+                    party.legalPerson(), party.postalAddress(), party.email(), party.phone(),
+                    party.informationUri(), party.providerType(), party.identifier(), party.policy(),
+                    party.x5c(), party.supervisoryAuthority(), party.registryUri(),
+                    partyRevoked ? "2026-01-01" : null));
+            when(mockRelyingPartiesService.getService(serviceId)).thenReturn(
+                new V2RegisterClient.ServiceSummary(serviceId, partyId, "Service name", null, null, List.of(),
+                    partyRevoked, List.of(), null, null, List.of(), List.of(), List.of(), false,
+                    List.of(), List.of()));
+
+            var overview = html(servicePath(registration));
+
+            assertTrue(overview.contains("Personal ID"));
+            assertFalse(overview.contains("confirm-intended-use-revocation"));
+        }
+
+        @Test
+        @DisplayName("Should let users open services and instances by selecting their names")
+        void shouldLetUsersOpenServicesAndInstancesBySelectingTheirNames() throws Exception {
+            var registration = arrangeHierarchy();
+            var servicePath = servicePath(registration);
+
+            var partyOverview = html(partyPath(registration));
+            var serviceOverview = html(servicePath);
+
+            assertAll(
+                () -> assertTrue(partyOverview.matches("(?s).*<td>\\s*<a class=\"ds-link\"\\s+href=\""
+                    + servicePath + "\\?returnUrl=[^\"]*\">Service name</a>\\s*</td>.*")),
+                () -> assertTrue(serviceOverview.matches("(?s).*<td><a class=\"ds-link\"\\s+href=\""
+                    + instancePath(registration) + "\\?returnUrl=[^\"]*\">" + registration.id() + "</a></td>.*")));
+        }
+
+        @Test
+        @DisplayName("Should reject an instance path that names the wrong relying party or service")
+        void shouldRejectAnInstancePathThatNamesTheWrongRelyingPartyOrService() throws Exception {
+            var registration = arrangeHierarchy();
+            var mismatchedPath = "/relying-parties/" + UUID.randomUUID()
+                + "/services/" + registration.relyingPartyServiceId() + "/instances/" + registration.id();
+
+            mockMvc.perform(get(mismatchedPath))
+                .andExpect(status().isNotFound());
+        }
+
+        private String html(String path) throws Exception {
+            return mockMvc.perform(get(path).param("returnUrl", RETURN_URL))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        }
+
+        private String partyPath(RelyingPartyResource registration) {
+            return "/relying-parties/" + registration.relyingPartyId();
+        }
+
+        private String servicePath(RelyingPartyResource registration) {
+            return partyPath(registration) + "/services/" + registration.relyingPartyServiceId();
+        }
+
+        private String instancePath(RelyingPartyResource registration) {
+            return servicePath(registration) + "/instances/" + registration.id();
+        }
+
+        private RelyingPartyResource arrangeHierarchy() {
             var relyingPartyResource = ResourceGenerator.generateRelyingPartyResource()
                 .withRelyingParty(new RelyingPartyResource.RelyingPartyDetails(
                     "Party trade name",
@@ -150,52 +309,44 @@ public class DetailedViewControllerTests {
                     new RelyingPartyResource.IntendedUseDetails(
                         UUID.randomUUID(), "revoked-use", "2025-01-01T00:00:00Z",
                         "2026-01-01T00:00:00Z", List.of(), List.of(), List.of())));
+            var service = new V2RegisterClient.ServiceSummary(relyingPartyResource.relyingPartyServiceId(),
+                relyingPartyResource.relyingPartyId(), "Service name", "service-1", "https://example.test/support",
+                List.of(new RelyingPartyResource.MultiLangStringDetails("en", "Service description")), true,
+                List.of(relyingPartyResource.id()), "service@example.test", "+4798765432",
+                List.of(), List.of("urn:example:sub"),
+                List.of(new RelyingPartyResource.ProvidedAttestationDetails("jwt", "attestation")),
+                true, List.of(), List.of(new RelyingPartyResource.ServiceReferenceDetails(
+                    List.of(new RelyingPartyResource.IdentifierDetails("EUID", "NO-456")),
+                    "service-2", "https://registry.example.test/wrp")));
+            var relyingParty = relyingPartyResource.relyingParty();
+            when(mockRelyingPartiesService.getRelyingPartyInformation(relyingPartyResource.relyingPartyId()))
+                .thenReturn(new V2RegisterClient.RelyingParty(
+                    relyingPartyResource.relyingPartyId(),
+                    relyingPartyResource.orgno(),
+                    relyingParty.tradeName(),
+                    relyingParty.country(),
+                    relyingPartyResource.publicSector(),
+                    relyingParty.legalPerson(),
+                    relyingParty.postalAddress(),
+                    relyingParty.email(),
+                    relyingParty.phone(),
+                    relyingParty.infoUri(),
+                    relyingParty.providerType(),
+                    relyingParty.identifier(),
+                    relyingParty.policy(),
+                    relyingParty.x5c(),
+                    relyingParty.supervisoryAuthority(),
+                    relyingParty.registryUri(),
+                    relyingParty.revokedAt()));
             when(mockRelyingPartiesService.get(relyingPartyResource.id())).thenReturn(relyingPartyResource);
-
-            var response = mockMvc.perform(get("/details/" + relyingPartyResource.id())
-                    .param("returnUrl", "/search?name=MinID&page=2"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-
-            assertAll(
-                () -> assertTrue(response.contains("Party trade name")),
-                () -> assertTrue(response.contains("EUID: NO-123")),
-                () -> assertTrue(response.contains("Datatilsynet")),
-                () -> assertTrue(response.contains("https://registry.example.test/wrp")),
-                () -> assertTrue(response.contains("en: Service description")),
-                () -> assertTrue(response.matches("(?s).*<div class=\"registration-section-bar\">\\s*"
-                    + "<h3[^>]*>Dine registrerte føremål</h3>\\s*"
-                    + "<a[^>]*class=\"ds-button\"[^>]*>Legg til føremål</a>\\s*</div>.*")),
-                () -> assertTrue(response.contains("/service/intended-use/create/" + relyingPartyResource.id()
-                    + "?returnUrl=/search?name%3DMinID%26page%3D2")),
-                () -> assertTrue(response.contains("pid-verification")),
-                () -> assertTrue(response.matches("(?s).*<summary>\\s*<span class=\"intended-use-summary-label\">\\s*<span>Personal ID</span>\\s*</span>\\s*</summary>.*")),
-                () -> assertTrue(response.contains("<caption>Personal ID</caption>")),
-                () -> assertTrue(response.contains("<td>pid-verification</td>")),
-                () -> assertTrue(response.matches("(?s).*<summary>\\s*<span class=\"intended-use-summary-label\">.*?<span>revoked-use</span>\\s*</span>\\s*</summary>.*")),
-                () -> assertTrue(response.contains("<caption>revoked-use</caption>")),
-                () -> assertTrue(response.contains("Verify identity")),
-                () -> assertTrue(response.contains("<td>1 aktive</td>")),
-                () -> assertTrue(response.matches("(?s).*Generelt</h2>.*Brukarstad</h2>.*Tenester</h2>"
-                    + ".*Instanser</h2>.*Føremål</h2>.*")),
-                () -> assertTrue(response.contains("dc+sd-jwt")),
-                () -> assertTrue(response.contains("Aktiv")),
-                () -> assertTrue(response.contains("Revokert")));
-        }
-
-        @Test
-        @DisplayName("Should show unregistered for an issuer without a URL")
-        void shouldShowUnregisteredForIssuerWithoutUrl() throws Exception {
-            var relyingPartyResource = ResourceGenerator.generateRelyingPartyResource();
-            var issuerWithoutUrl = new RelyingPartyEntitlementResource("urn:issuer", "Issuer", null);
-            relyingPartyResource = relyingPartyResource.withRelyingPartyEntitlements(List.of(issuerWithoutUrl));
-            when(mockRelyingPartiesService.get(relyingPartyResource.id())).thenReturn(relyingPartyResource);
-
-            mockMvc.perform(get("/details/" + relyingPartyResource.id()))
-                .andExpectAll(status().isOk(), content().string(org.hamcrest.Matchers.matchesPattern(
-                    "(?s).*<td>Issuer</td>\\s*<td>Ikkje registrert\\.</td>.*")));
+            when(mockRelyingPartiesService.getServices(service.partyId())).thenReturn(List.of(service));
+            when(mockRelyingPartiesService.getService(service.id())).thenReturn(service);
+            when(mockRelyingPartiesService.getInstances(service.id())).thenReturn(
+                List.of(new V2RegisterClient.InstanceSummary(relyingPartyResource.id(), service.id(), true,
+                    relyingPartyResource.createdMs(), List.of())));
+            when(mockRelyingPartiesService.getIntendedUses(service.id()))
+                .thenReturn(relyingPartyResource.intendedUses());
+            return relyingPartyResource;
         }
     }
 }

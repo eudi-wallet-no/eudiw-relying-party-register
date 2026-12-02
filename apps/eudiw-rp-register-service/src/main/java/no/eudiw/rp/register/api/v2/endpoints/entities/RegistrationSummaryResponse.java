@@ -11,6 +11,8 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record RegistrationSummaryResponse(
     UUID id,
+    UUID partyId,
+    UUID serviceId,
     String serviceTradeName,
     List<Role> relyingPartyEntitlements,
     long createdMs,
@@ -20,7 +22,8 @@ public record RegistrationSummaryResponse(
         RegistrationSummaryRow registration = rows.getFirst();
         List<Role> roles = rows.stream().filter(row -> row.roleId() != null)
             .map(row -> Role.from(row.entitlement(), entitlements)).toList();
-        return new RegistrationSummaryResponse(registration.instanceId(), registration.serviceTradeName(), roles,
+        return new RegistrationSummaryResponse(registration.instanceId(), registration.partyId(),
+            registration.serviceId(), registration.serviceTradeName(), roles,
             registration.createdMs(), registration.lastUpdatedMs());
     }
 

@@ -98,6 +98,109 @@ class V2RegisterClientTests {
     private static final String REGISTRATION_URL = "https://register.test/v2/registrations/" + RELYING_PARTY_INSTANCE_ID;
 
     @Test
+    @DisplayName("Should retrieve all service pages for the relying party")
+    void shouldRetrieveAllServicePagesForTheRelyingParty() {
+        UUID partyId = new UUID(0, 10);
+        UUID firstServiceId = new UUID(0, 11);
+        UUID secondServiceId = new UUID(0, 12);
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=0&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
+                 "page":{"size":100,"number":0,"totalElements":2,"totalPages":2}}
+                """.formatted(firstServiceId, partyId), MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=1&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
+                 "page":{"size":100,"number":1,"totalElements":2,"totalPages":2}}
+                """.formatted(secondServiceId, partyId), MediaType.APPLICATION_JSON));
+
+        var services = client.getServices(partyId);
+
+        assertEquals(List.of(firstServiceId, secondServiceId),
+            services.stream().map(V2RegisterClient.ServiceSummary::id).toList());
+    }
+
+    @Test
+    @DisplayName("Should reject a service list belonging to another relying party")
+    void shouldRejectAServiceListBelongingToAnotherRelyingParty() {
+        UUID partyId = new UUID(0, 10);
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=0&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
+                 "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}
+                """.formatted(new UUID(0, 11), new UUID(0, 20)), MediaType.APPLICATION_JSON));
+
+        assertThrows(UnrecognizedErrorResponseException.class, () -> client.getServices(partyId));
+    }
+
+    @Test
+    @DisplayName("Should retrieve all instance pages for a service")
+    void shouldRetrieveAllInstancePagesForAService() {
+        UUID serviceId = new UUID(0, 11);
+        UUID firstInstanceId = new UUID(0, 21);
+        UUID secondInstanceId = new UUID(0, 22);
+        server.expect(requestTo("https://register.test/v2/instances?serviceId=" + serviceId
+                + "&includeInactive=true&page=0&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"%s","serviceId":"%s","active":true,"createdMs":1,"relyingPartyEntitlements":[]}],
+                 "page":{"size":100,"number":0,"totalElements":2,"totalPages":2}}
+                """.formatted(firstInstanceId, serviceId), MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://register.test/v2/instances?serviceId=" + serviceId
+                + "&includeInactive=true&page=1&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"%s","serviceId":"%s","active":false,"createdMs":2,"relyingPartyEntitlements":[]}],
+                 "page":{"size":100,"number":1,"totalElements":2,"totalPages":2}}
+                """.formatted(secondInstanceId, serviceId), MediaType.APPLICATION_JSON));
+
+        var instances = client.getInstances(serviceId);
+
+        assertEquals(List.of(firstInstanceId, secondInstanceId),
+            instances.stream().map(V2RegisterClient.InstanceSummary::id).toList());
+    }
+
+    @Test
+    @DisplayName("Should reject an instance list belonging to another service")
+    void shouldRejectAnInstanceListBelongingToAnotherService() {
+        UUID serviceId = new UUID(0, 11);
+        server.expect(requestTo("https://register.test/v2/instances?serviceId=" + serviceId
+                + "&includeInactive=true&page=0&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"%s","serviceId":"%s","active":true,"createdMs":1,"relyingPartyEntitlements":[]}],
+                 "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}
+                """.formatted(new UUID(0, 21), new UUID(0, 99)), MediaType.APPLICATION_JSON));
+
+        assertThrows(UnrecognizedErrorResponseException.class, () -> client.getInstances(serviceId));
+    }
+
+    @Test
+    @DisplayName("Should retrieve full service details without an instance")
+    void shouldRetrieveFullServiceDetailsWithoutAnInstance() {
+        var serviceId = new UUID(0, 11);
+        server.expect(requestTo("https://register.test/v2/services/" + serviceId))
+            .andRespond(withSuccess("""
+                {"id":"%s","partyId":"%s","instanceIds":[],"active":true,
+                 "email":"service@example.test","phone":"123","entitlements":["urn:issuer"],
+                 "subEntitlements":["urn:sub"],
+                 "providesAttestations":[{"format":"jwt","type":"pid"}],
+                 "isIntermediary":true,
+                 "usesIntermediaries":[],
+                 "servedWRPServices":[{"identifier":[{"type":"EUID","identifier":"NO-1"}],
+                                       "serviceIdentifier":"service-2","registryURI":"https://registry.test"}]}
+                """.formatted(serviceId, new UUID(0, 10)), MediaType.APPLICATION_JSON));
+
+        var service = client.getService(serviceId);
+
+        assertAll(
+            () -> assertEquals("service@example.test", service.email()),
+            () -> assertEquals("123", service.phone()),
+            () -> assertEquals(List.of("urn:issuer"), service.entitlements()),
+            () -> assertEquals(List.of("urn:sub"), service.subEntitlements()),
+            () -> assertEquals("pid", service.providesAttestations().getFirst().type()),
+            () -> assertTrue(service.isIntermediary()),
+            () -> assertEquals("https://registry.test", service.servedWRPServices().getFirst().registryUri()));
+    }
+
+    @Test
     @DisplayName("Should create an instance and return its ID")
     void shouldCreateInstanceAndReturnItsId() {
         server.expect(requestTo("https://register.test/v2/instances"))
@@ -213,13 +316,18 @@ class V2RegisterClientTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"null", "{\"createdMs\":0,\"lastUpdatedMs\":0}"})
+    @ValueSource(strings = {"null", "{\"createdMs\":0,\"lastUpdatedMs\":0}",
+        "{\"id\":\"00000000-0000-0000-0000-000000000003\",\"orgno\":\"123456785\","
+            + "\"relyingPartyEntitlements\":[],\"accessCertificateIds\":[],\"issuerCertificateIds\":[],"
+            + "\"createdMs\":0,\"lastUpdatedMs\":0}"})
     @DisplayName("Should reject the whole search page when a registration is missing required data")
     void shouldRejectSearchPageWithIncompleteRegistration(String incompleteRegistration) {
         server.expect(requestTo("https://register.test/v2/instances?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
             .andRespond(withSuccess("""
                 {"content":[
-                    {"id":"00000000-0000-0000-0000-000000000001","orgno":"123456785",
+                    {"id":"00000000-0000-0000-0000-000000000001",
+                     "partyId":"00000000-0000-0000-0000-000000000004",
+                     "serviceId":"00000000-0000-0000-0000-000000000002","orgno":"123456785",
                      "relyingPartyEntitlements":[],"accessCertificateIds":[],"issuerCertificateIds":[],
                      "createdMs":0,"lastUpdatedMs":0},
                     %s
@@ -361,12 +469,16 @@ class V2RegisterClientTests {
         server.expect(requestTo("https://register.test/v2/registrations?orgno=123456785"))
             .andExpect(header("X-API-KEY", "test-api-key"))
             .andRespond(withSuccess("""
-                [{"id":"00000000-0000-0000-0000-000000000001","serviceTradeName":"Kontrollteneste",
+                [{"id":"00000000-0000-0000-0000-000000000001",
+                  "partyId":"00000000-0000-0000-0000-000000000010",
+                  "serviceId":"00000000-0000-0000-0000-000000000020",
+                  "serviceTradeName":"Kontrollteneste",
                   "relyingPartyEntitlements":[{"displayName":"Utferdar"}],
                   "createdMs":1700000000000,"lastUpdatedMs":1710000000000}]
                 """, MediaType.APPLICATION_JSON));
 
-        assertEquals(List.of(new V2RegisterClient.Registration(new UUID(0, 1), "Kontrollteneste",
+        assertEquals(List.of(new V2RegisterClient.Registration(new UUID(0, 1), new UUID(0, 0x10), new UUID(0, 0x20),
+            "Kontrollteneste",
             List.of(new V2RegisterClient.Role("Utferdar")), 1700000000000L, 1710000000000L)),
             client.getRegistrations("123456785"));
     }

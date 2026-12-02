@@ -49,6 +49,22 @@ public class RelyingPartiesService {
         return registerClient.getRelyingParty(id);
     }
 
+    public List<V2RegisterClient.ServiceSummary> getServices(UUID relyingPartyId) {
+        return registerClient.getServices(relyingPartyId);
+    }
+
+    public V2RegisterClient.ServiceSummary getService(UUID serviceId) {
+        return registerClient.getService(serviceId);
+    }
+
+    public List<V2RegisterClient.InstanceSummary> getInstances(UUID serviceId) {
+        return registerClient.getInstances(serviceId);
+    }
+
+    public List<RelyingPartyResource.IntendedUseDetails> getIntendedUses(UUID serviceId) {
+        return registerClient.getIntendedUses(serviceId);
+    }
+
     public void createIntendedUse(UUID serviceId, V2RegisterClient.CreateIntendedUseRequest request) {
         // TODO: Legg inn kontroll mot revokert/inaktiv status før oppretting av føremål.
         registerClient.createIntendedUse(serviceId, request);
@@ -171,7 +187,8 @@ public class RelyingPartiesService {
             .toList();
 
         return new RegistrationSearchResult(
-            instance.id(), instance.orgno(), instance.organizationName(), instance.serviceTradeName(), entitlements,
+            instance.id(), instance.partyId(), instance.serviceId(), instance.orgno(), instance.organizationName(),
+            instance.serviceTradeName(), entitlements,
             instance.createdMs(), instance.lastUpdatedMs(),
             instance.accessCertificateIds().size(), instance.issuerCertificateIds().size());
     }

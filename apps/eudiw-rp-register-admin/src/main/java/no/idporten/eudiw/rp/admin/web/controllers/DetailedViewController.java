@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
+import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
+import no.idporten.eudiw.rp.admin.web.controllers.AdministrationNavigation.Breadcrumb;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.search.resultsview.RelyingPartyCertificateSummary;
 import no.idporten.eudiw.rp.admin.web.search.resultsview.RelyingPartyCertificateSummaryBuilder;
@@ -43,12 +45,29 @@ public class DetailedViewController {
         RelyingPartyResource relyingPartyResource = relyingPartiesService.get(id);
         userAuthorityService.assertUserHasAccessTo(relyingPartyResource.orgno());
 
+        return detailsView(relyingPartyResource, returnUrl);
+    }
+
+    @GetMapping("/relying-parties/{relyingPartyId}/services/{serviceId}/instances/{id}")
+    public ModelAndView instanceDetailsGet(@PathVariable UUID relyingPartyId, @PathVariable UUID serviceId,
+                                           @PathVariable("id") @Valid UUID id,
+                                           @RequestParam(defaultValue = "/search") String returnUrl) {
+        var relyingPartyResource = relyingPartiesService.get(id);
+        userAuthorityService.assertUserHasAccessTo(relyingPartyResource.orgno());
+        if (!relyingPartyId.equals(relyingPartyResource.relyingPartyId())
+            || !serviceId.equals(relyingPartyResource.relyingPartyServiceId())) {
+            throw new NotFoundException("Instance not found for this service and relying party");
+        }
+
+        return detailsView(relyingPartyResource, returnUrl);
+    }
+
+    private ModelAndView detailsView(RelyingPartyResource relyingPartyResource, String returnUrl) {
         List<RelyingPartyCertificateSummary> accessCertificates =
             relyingPartyResource.accessCertificates()
                                 .stream()
                                 .map(relyingPartyCertificateSummaryBuilder::build)
                                 .toList();
-
 
         List<RelyingPartyCertificateSummary> issuerCertificates =
             relyingPartyResource.issuerCertificates()
@@ -60,8 +79,14 @@ public class DetailedViewController {
             DETAILED_VIEW_DATA_ATTR, relyingPartyResource,
             ACCESS_CERTIFICATE_SUMMARIES_ATTR, accessCertificates,
             ISSUER_CERTIFICATE_SUMMARIES_ATTR, issuerCertificates,
-            "searchUrlAttr", validSearchUrl(returnUrl))
+            "searchUrlAttr", validSearchUrl(returnUrl),
+            "breadcrumbs", breadcrumbs(relyingPartyResource, returnUrl))
         );
+    }
+
+    private List<Breadcrumb> breadcrumbs(RelyingPartyResource registration, String returnUrl) {
+        return AdministrationNavigation.instanceBreadcrumbs(
+            userAuthorityService.userHasAdminAuthority(), registration, returnUrl);
     }
 
     static String detailsUrl(UUID id, String returnUrl) {
@@ -73,6 +98,8 @@ public class DetailedViewController {
     }
 
     static String validSearchUrl(String returnUrl) {
-        return returnUrl != null && (returnUrl.equals("/search") || returnUrl.startsWith("/search?")) ? returnUrl : "/search";
+        return returnUrl != null && (returnUrl.equals("/search") || returnUrl.startsWith("/search?"))
+            ? returnUrl
+            : "/search";
     }
 }

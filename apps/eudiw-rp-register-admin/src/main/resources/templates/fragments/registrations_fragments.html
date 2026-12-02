@@ -15,7 +15,7 @@
         </div>
 
         <div th:if="${#lists.isEmpty(registrations)}">
-            <span th:unless="${#fields.hasErrors()}">Fann ingen registrerte brukarstader.</span>
+            <span th:unless="${#fields.hasErrors()}">Ingen registrerte brukarstader.</span>
         </div>
 
         <div th:unless="${#lists.isEmpty(registrations)}" class="table-wrap"
@@ -34,7 +34,7 @@
 
                 <tr th:each="rp : ${registrations}">
                     <td>
-                        <a th:href="@{|/details/${rp.id}|}" class="ds-link"
+                        <a th:href="@{/relying-parties/{partyId}/services/{serviceId}(partyId=${rp.partyId}, serviceId=${rp.serviceId})}" class="ds-link"
                            th:attr="aria-label=${#strings.isEmpty(rp.tradeName) ? 'Vis registrering ' + rp.id : null}">
                             <div th:text="${rp.tradeName}"></div>
                         </a>
