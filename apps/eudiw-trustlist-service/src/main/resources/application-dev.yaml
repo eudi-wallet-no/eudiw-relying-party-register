@@ -60,7 +60,7 @@ trustlist-service:
 
     tsl-wallet:
       scheme-information:
-        list-issue-date-time: 2026-12-01T00:00:00.00Z
+        list-issue-date-time: 2026-12-02T00:00:00.00Z
       trusted-entities:
         eudi-wallet-ri:
           trusted-entity-information:
