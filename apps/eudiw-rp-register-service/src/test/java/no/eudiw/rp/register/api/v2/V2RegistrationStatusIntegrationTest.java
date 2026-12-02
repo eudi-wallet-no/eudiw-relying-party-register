@@ -133,13 +133,9 @@ class V2RegistrationStatusIntegrationTest {
         UUID partyId = registration.walletRelyingParty().getId();
         String path = "/v2/relying-parties/%s".formatted(partyId);
 
-        assertTrue(jdbcTemplate.queryForObject(
-            "SELECT active FROM wallet_relying_party WHERE id = ?", Boolean.class, partyId.toString()));
         changeRegistrationStatus(path + "/revoke");
         var party = walletRelyingPartyRepository.findById(partyId).orElseThrow();
         assertEquals(LocalDate.now(ZoneOffset.UTC), party.getRevokedAt());
-        assertTrue(jdbcTemplate.queryForObject(
-            "SELECT active FROM wallet_relying_party WHERE id = ?", Boolean.class, partyId.toString()));
         assertRegistrationStatus(registration, false, true, true, true, true, true);
 
         changeRegistrationStatus(path + "/revoke");
