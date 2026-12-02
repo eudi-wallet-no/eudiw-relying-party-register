@@ -384,6 +384,16 @@ public class CertificateAuthorityServiceTest {
             );
         }
 
+        @DisplayName("Should issue a wallet certificate with critical signing and content commitment key usage")
+        @Test
+        void shouldIssueWalletCertificateWithCriticalSigningAndContentCommitmentKeyUsage() throws Exception {
+            X509Certificate certificate = sign("eudi_issuer2", "wallet");
+            assertAll(
+                    () -> assertArrayEquals(new boolean[]{true, true, false, false, false, false, false, false, false}, certificate.getKeyUsage()),
+                    () -> assertTrue(certificate.getCriticalExtensionOIDs().contains(Extension.keyUsage.getId()))
+            );
+        }
+
         @DisplayName("Should reject empty key usage when configuring a profile")
         @Test
         void shouldRejectEmptyKeyUsageWhenConfiguringProfile() {
