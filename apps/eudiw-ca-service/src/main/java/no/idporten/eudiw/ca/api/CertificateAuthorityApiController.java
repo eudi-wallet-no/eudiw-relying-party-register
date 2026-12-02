@@ -227,7 +227,12 @@ public class CertificateAuthorityApiController {
             @PathVariable(value = "profile", required = false) String profile) throws Exception {
 
         if(profile == null && !allowNoProfile.contains(intermediate)) {
-            throw new no.idporten.eudiw.ca.exception.CertificateAuthorityException("invalid_request", "Profile must be specified for intermediate CA: " + intermediate, org.springframework.http.HttpStatus.BAD_REQUEST);
+            String description = "Profile must be specified for intermediate CA: " + intermediate;
+            var configuredIntermediate = certificateAuthorities.findConfiguredIntermediate(intermediate);
+            if (configuredIntermediate.isPresent()) {
+                description += ". Available profiles: " + configuredIntermediate.get().getConfiguredProfileNames();
+            }
+            throw new no.idporten.eudiw.ca.exception.CertificateAuthorityException("invalid_request", description, org.springframework.http.HttpStatus.BAD_REQUEST);
         }
         PKCS10CertificationRequest pkcs10CertificationRequest = certificateAuthorityService.decodeCsr(certificateRequest.getCsr());
         X509Certificate signedCertificate =

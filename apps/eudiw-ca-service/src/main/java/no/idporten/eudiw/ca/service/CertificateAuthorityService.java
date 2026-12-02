@@ -147,7 +147,9 @@ public class CertificateAuthorityService {
         CertificateProfile certificateProfile = certificateAuthority.getCertificateProfile(profile);
         if (certificateProfile == null) {
             if (profile != null) {
-                throw new CertificateAuthorityException("invalid_request", "Unknown certificate profile", HttpStatus.BAD_REQUEST);
+                throw new CertificateAuthorityException("invalid_request",
+                        "Unknown certificate profile. Available profiles: " + certificateAuthority.getConfiguredProfileNames(),
+                        HttpStatus.BAD_REQUEST);
             }
             log.info("No certificate profile configured for CA intermediate '{}'; use default key usage", certificateAuthority.getId());
         } else {
