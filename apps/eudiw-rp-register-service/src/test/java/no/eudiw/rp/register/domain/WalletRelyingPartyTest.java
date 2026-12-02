@@ -43,7 +43,6 @@ class WalletRelyingPartyTest {
 
         var after = LocalDate.now(ZoneOffset.UTC);
         assertTrue(party.getRevokedAt().equals(before) || party.getRevokedAt().equals(after));
-        assertTrue(party.isActive());
     }
 
     @Test

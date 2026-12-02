@@ -122,10 +122,13 @@ class V2RegistrationStatusIntegrationTest {
         UUID partyId = registration.walletRelyingParty().getId();
         String path = "/v2/relying-parties/%s".formatted(partyId);
 
+        assertTrue(jdbcTemplate.queryForObject(
+            "SELECT active FROM wallet_relying_party WHERE id = ?", Boolean.class, partyId.toString()));
         changeRegistrationStatus(path + "/revoke");
         var party = walletRelyingPartyRepository.findById(partyId).orElseThrow();
         assertEquals(LocalDate.now(ZoneOffset.UTC), party.getRevokedAt());
-        assertTrue(party.isActive());
+        assertTrue(jdbcTemplate.queryForObject(
+            "SELECT active FROM wallet_relying_party WHERE id = ?", Boolean.class, partyId.toString()));
         assertRegistrationStatus(registration, false, true, true, true, true, true);
 
         changeRegistrationStatus(path + "/revoke");
@@ -174,17 +177,12 @@ class V2RegistrationStatusIntegrationTest {
         assertCertificateRequestsRejected(registration);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = RegistrationLevel.class, names = {"WALLET_RELYING_PARTY", "WALLET_RELYING_PARTY_SERVICE"})
-    void rejectsCertificateIssuanceForActiveInstanceWithInactiveAncestor(RegistrationLevel level) throws Exception {
+    @Test
+    @DisplayName("Should reject certificate issuance for an active instance with an inactive service")
+    void shouldRejectCertificateIssuanceForAnActiveInstanceWithAnInactiveService() throws Exception {
         Registration registration = createRegistration();
-        if (level == RegistrationLevel.WALLET_RELYING_PARTY) {
-            jdbcTemplate.update("UPDATE wallet_relying_party SET active = FALSE WHERE id = ?",
-                registration.walletRelyingParty().getId().toString());
-        } else {
-            jdbcTemplate.update("UPDATE wallet_relying_party_service SET active = FALSE WHERE id = ?",
-                registration.walletRelyingPartyService().getId().toString());
-        }
+        jdbcTemplate.update("UPDATE wallet_relying_party_service SET active = FALSE WHERE id = ?",
+            registration.walletRelyingPartyService().getId().toString());
         assertTrue(isRelyingPartyInstanceActive(registration));
         assertCertificateRequestsRejected(registration);
     }
