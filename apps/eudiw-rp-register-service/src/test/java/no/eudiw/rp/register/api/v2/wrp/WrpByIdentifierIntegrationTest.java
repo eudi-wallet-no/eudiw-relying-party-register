@@ -123,7 +123,7 @@ class WrpByIdentifierIntegrationTest {
             "2026-01-01",
             null,
             List.of(new MultiLangString("en", "Account opening")),
-            List.of(new Policy("PrivacyStatement", "https://example.test/privacy"))
+            List.of(new Policy("http://data.europa.eu/eudi/policy/privacy-statement", "https://example.test/privacy"))
         );
         intendedUse.setCredentials(List.of(new Credential(
             "mso_mdoc",
@@ -396,7 +396,7 @@ class WrpByIdentifierIntegrationTest {
         WalletRelyingPartyService inactiveService = inactiveServiceMatch.getServices().getFirst();
         inactiveService.setServiceIdentifier("inactive-service");
         inactiveService.setServiceTradeName("Shared Trade Name");
-        inactiveService.setActive(false);
+        inactiveService.suspend();
 
         WalletRelyingParty wrpOnlyMatch =
             partyWithSearchData("WRP-only Trade Name", "urn:example:wrp-only", "Legal Gamma");
@@ -470,7 +470,7 @@ class WrpByIdentifierIntegrationTest {
         second.getServices().getFirst().setServiceIdentifier("isolated-service");
         WalletRelyingParty inactive = partyNamed("Inactive isolated service");
         inactive.getServices().getFirst().setServiceIdentifier("isolated-service");
-        inactive.getServices().getFirst().setActive(false);
+        inactive.getServices().getFirst().suspend();
         walletRelyingPartyRepository.saveAllAndFlush(List.of(first, second, inactive));
 
         JWSObject firstPage = getCollectionPage(2, null, Map.of("serviceIdentifier", "isolated-service"));
@@ -533,7 +533,7 @@ class WrpByIdentifierIntegrationTest {
         WalletRelyingPartyService matchingService = party.getServices().getFirst();
         matchingService.setServiceIdentifier("service-one");
         matchingService.setServiceTradeName("Requested service");
-        matchingService.setActive(false);
+        matchingService.suspend();
         WalletRelyingPartyService otherService =
             new WalletRelyingPartyService("Other service", party, List.of());
         otherService.setServiceIdentifier("service-two");
@@ -726,7 +726,7 @@ class WrpByIdentifierIntegrationTest {
             List.of(new MultiLangString("en", "Inactive purpose")),
             List.of(new Policy("PrivacyStatement", "https://example.test/privacy-inactive"))
         )));
-        inactiveService.setActive(false);
+        inactiveService.suspend();
         walletRelyingPartyRepository.saveAllAndFlush(
             List.of(firstMatch, secondMatch, differentIdentifier, inactiveServiceMatch));
 
@@ -817,7 +817,7 @@ class WrpByIdentifierIntegrationTest {
             "claim-path-inactive",
             List.of(claimPath("birthdate"))
         )));
-        inactiveService.setActive(false);
+        inactiveService.suspend();
 
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             pidMatch, drivingLicenceMatch, substringOnly, caseOnly, wildcardCharacters, inactiveServiceMatch
@@ -926,7 +926,7 @@ class WrpByIdentifierIntegrationTest {
             null,
             List.of(credentialWithMeta(Map.of("vct_values", List.of(vctValue))))
         )));
-        inactiveService.setActive(false);
+        inactiveService.suspend();
 
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             firstVctMatch, secondVctMatch, doctypeMatch, substringOnly, caseOnly, wildcardCharacters,
@@ -997,7 +997,7 @@ class WrpByIdentifierIntegrationTest {
         WalletRelyingParty secondMatch = partyWithCredentialFormats("Format match B", "dc+sd-jwt");
         WalletRelyingParty inactiveServiceMatch =
             partyWithCredentialFormats("Format inactive service", "dc+sd-jwt");
-        inactiveServiceMatch.getServices().getFirst().setActive(false);
+        inactiveServiceMatch.getServices().getFirst().suspend();
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             firstMatch,
             secondMatch,
@@ -1130,7 +1130,7 @@ class WrpByIdentifierIntegrationTest {
             partyWithSearchData("Inactive service entitlement", "urn:example:entitlement-inactive-service", "Other");
         WalletRelyingPartyService inactiveService = inactiveServiceMatch.getServices().getFirst();
         inactiveService.setSubEntitlements(List.of(entitlement));
-        inactiveService.setActive(false);
+        inactiveService.suspend();
 
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             multipleEntitlementMatches,
@@ -1295,7 +1295,7 @@ class WrpByIdentifierIntegrationTest {
             partyWithSearchData("Inactive intermediary service", "urn:example:intermediary-inactive", "Other");
         WalletRelyingPartyService inactiveService = inactiveServiceMatch.getServices().getFirst();
         inactiveService.setIntermediaryConfiguration(false, List.of(intermediaryReference), List.of());
-        inactiveService.setActive(false);
+        inactiveService.suspend();
 
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             firstMatch, secondMatch, differentReference, caseMismatch, inactiveServiceMatch
@@ -1356,7 +1356,7 @@ class WrpByIdentifierIntegrationTest {
             partyWithSearchData("Inactive intermediary", "urn:example:intermediary-inactive", "Inactive");
         WalletRelyingPartyService inactiveService = inactiveIntermediary.getServices().getFirst();
         inactiveService.setIntermediaryConfiguration(true, List.of(), List.of());
-        inactiveService.setActive(false);
+        inactiveService.suspend();
         WalletRelyingPartyService activeNonIntermediaryService =
             new WalletRelyingPartyService("Active regular service", inactiveIntermediary, List.of());
         inactiveIntermediary.setServices(List.of(inactiveService, activeNonIntermediaryService));
@@ -1466,7 +1466,7 @@ class WrpByIdentifierIntegrationTest {
         inactiveService.setProvidesAttestations(List.of(
             new ProvidedAttestation("dc+sd-jwt", attestationType)
         ));
-        inactiveService.setActive(false);
+        inactiveService.suspend();
 
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             firstMatch, secondMatch, partialMatch, caseMismatch, inactiveServiceMatch
@@ -1689,6 +1689,9 @@ class WrpByIdentifierIntegrationTest {
         assertFalse(service.containsKey("serviceIdentifier"));
         assertFalse(service.containsKey("supportURI"));
         Map<?, ?> intendedUse = (Map<?, ?>) ((List<?>) service.get("intendedUses")).getFirst();
+        assertEquals(List.of(Map.of(
+            "type", "http://data.europa.eu/eudi/policy/privacy-statement",
+            "policyURI", "https://example.test/privacy")), intendedUse.get("privacyPolicy"));
         Map<?, ?> credential = (Map<?, ?>) ((List<?>) intendedUse.get("credentials")).getFirst();
         assertEquals(Map.of("doctype_value", "org.iso.18013-5.1.mDL"), credential.get("meta"));
         assertEquals(

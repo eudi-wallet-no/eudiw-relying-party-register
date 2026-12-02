@@ -20,8 +20,8 @@ public interface WalletRelyingPartyServiceRepository
     @Query("""
         SELECT service FROM WalletRelyingPartyService service
         WHERE service.id = :id
-          AND service.active = TRUE
-          AND service.walletRelyingParty.active = TRUE
+          AND service.status = 'active'
+          AND service.walletRelyingParty.revokedAt IS NULL
         """)
     Optional<WalletRelyingPartyService> findActiveById(@Param("id") UUID id);
 }

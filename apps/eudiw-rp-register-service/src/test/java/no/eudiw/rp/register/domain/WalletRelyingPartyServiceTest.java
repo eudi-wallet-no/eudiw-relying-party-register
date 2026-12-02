@@ -82,21 +82,6 @@ class WalletRelyingPartyServiceTest {
     }
 
     @Test
-    @DisplayName("Keeps TS5 status synchronized with the legacy active setter")
-    void legacyActiveSetterKeepsTs5StatusInSync() {
-        var service = new WalletRelyingPartyService("Service", null, List.of());
-
-        service.setActive(false);
-        assertEquals(WalletRelyingPartyService.STATUS_SUSPENDED, service.getStatus());
-        assertFalse(service.isActive());
-
-        service.setActive(true);
-        assertEquals(WalletRelyingPartyService.STATUS_ACTIVE, service.getStatus());
-        assertTrue(service.isActive());
-        assertNull(service.getSuspendedAt());
-    }
-
-    @Test
     void legacyConstructorDefaultsToNonIntermediaryWithEmptyLists() {
         var service = new WalletRelyingPartyService("Service", null, List.of());
 

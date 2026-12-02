@@ -29,6 +29,30 @@ public class ResourceGenerator extends TestDataGenerator {
         );
     }
 
+    public static RelyingPartyResource sampleRelyingPartyResource() {
+        long timestamp = Instant.parse("2026-01-01T00:00:00Z").toEpochMilli();
+
+        return new RelyingPartyResource(
+            new UUID(0, 1),
+            "991825827",
+            "Test service",
+            "Test organization",
+            false,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            timestamp,
+            timestamp,
+            true,
+            null,
+            null,
+            List.of(),
+            new UUID(0, 2),
+            new UUID(0, 3)
+        );
+    }
+
     public static RelyingPartyResource generateRelyingPartyResource() {
         String orgno = generateValidOrgno();
         String tradeName = generateName();

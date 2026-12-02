@@ -201,7 +201,7 @@ public class CertificateAuthorityApiControllerTest {
     @DisplayName("Should sign a certificate with the certificate profile given in the path")
     @Test
     void shouldSignCertificateWithCertificateProfileFromPath() throws Exception {
-        MvcResult result = mockMvc.perform(post("/v1/internal/issue/{intermediate}/{profile}", "eudi_issuer2", "statuslist2")
+        MvcResult result = mockMvc.perform(post("/v1/internal/issue/{intermediate}/{profile}", "eudi_issuer2", "statuslist")
                         .header("X-API-KEY", "junit-api-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CERTIFICATE_REQUEST))

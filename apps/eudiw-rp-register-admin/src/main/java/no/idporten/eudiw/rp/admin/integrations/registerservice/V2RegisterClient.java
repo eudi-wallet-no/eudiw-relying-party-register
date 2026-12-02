@@ -46,6 +46,13 @@ public class V2RegisterClient {
             .toBodilessEntity();
     }
 
+    public void revokeIntendedUse(UUID serviceId, UUID intendedUseId) {
+        nonRetryingRestClient.patch()
+            .uri(INTENDED_USES_PATH + "/{id}/revoke", serviceId, intendedUseId)
+            .retrieve()
+            .toBodilessEntity();
+    }
+
     public UUID createInstance(CreateInstanceRequest request) {
         InstanceCreation response = restClient.post()
             .uri("/instances")
@@ -140,6 +147,13 @@ public class V2RegisterClient {
     public void updateInstanceStatus(UUID instanceId, boolean active) {
         restClient.patch()
             .uri("/instances/{id}/{action}", instanceId, active ? "activate" : "deactivate")
+            .retrieve()
+            .toBodilessEntity();
+    }
+
+    public void revokeRelyingParty(UUID relyingPartyId) {
+        restClient.patch()
+            .uri("/relying-parties/{id}/revoke", relyingPartyId)
             .retrieve()
             .toBodilessEntity();
     }

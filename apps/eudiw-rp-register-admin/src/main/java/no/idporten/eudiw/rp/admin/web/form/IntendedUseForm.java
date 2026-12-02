@@ -18,8 +18,11 @@ public class IntendedUseForm {
 
     private static final String DEFAULT_PURPOSE_LANGUAGE = "nb";
     private static final Pattern LANGUAGE_TAG = Pattern.compile("[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*");
+    private static final List<PrivacyPolicyType> PRIVACY_POLICY_TYPES = List.of(
+        new PrivacyPolicyType("http://data.europa.eu/eudi/policy/privacy-statement", "Personvernerklæring"));
 
     private List<Purpose> purpose = new ArrayList<>();
+    private String privacyPolicyType = PRIVACY_POLICY_TYPES.getFirst().value();
     private String privacyPolicyUri;
     private List<Credential> credentials = new ArrayList<>();
 
@@ -72,9 +75,19 @@ public class IntendedUseForm {
         }
     }
 
+    public List<PrivacyPolicyType> getPrivacyPolicyTypes() {
+        return PRIVACY_POLICY_TYPES;
+    }
+
+    public boolean hasValidPrivacyPolicyType() {
+        return PRIVACY_POLICY_TYPES.stream().anyMatch(type -> type.value().equals(privacyPolicyType));
+    }
+
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
+
+    public record PrivacyPolicyType(String value, String label) { }
 
     @Getter
     @Setter
@@ -93,5 +106,13 @@ public class IntendedUseForm {
         private String name;
         private String vct;
         private String claimPaths;
+        private String format = "dc+sd-jwt";
+        private String doctype;
+
+        public Credential(String name, String vct, String claimPaths) {
+            this.name = name;
+            this.vct = vct;
+            this.claimPaths = claimPaths;
+        }
     }
 }

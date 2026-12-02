@@ -91,9 +91,6 @@ public class WalletRelyingParty extends BaseEntity {
     @Setter(AccessLevel.NONE)
     private LocalDate revokedAt;
 
-    @Column(name = "active", nullable = false)
-    private boolean active = true;
-
     @Setter(AccessLevel.NONE)
     @OneToMany(
         mappedBy = "walletRelyingParty",
@@ -163,6 +160,16 @@ public class WalletRelyingParty extends BaseEntity {
 
     public void setUpdated() {
         this.lastUpdatedMs = Instant.now().toEpochMilli();
+    }
+
+    public void revoke() {
+        if (revokedAt == null) {
+            revokedAt = currentDate();
+        }
+    }
+
+    public boolean isUsable() {
+        return revokedAt == null;
     }
 
     @PrePersist

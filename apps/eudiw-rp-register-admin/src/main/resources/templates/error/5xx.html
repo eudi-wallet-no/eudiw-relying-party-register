@@ -18,6 +18,8 @@
             kontakt med ekstern teneste feila.
         </p>
 
+        <p class="ds-paragraph" th:if="${writeOutcomeMessage != null}" th:text="${writeOutcomeMessage}"></p>
+
         <p class="ds-paragraph">
             <a th:href="@{/}" class="ds-button">
                 Heim

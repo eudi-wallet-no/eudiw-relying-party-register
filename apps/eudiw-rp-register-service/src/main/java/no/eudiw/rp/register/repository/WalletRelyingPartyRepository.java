@@ -49,7 +49,7 @@ public interface WalletRelyingPartyRepository
     Optional<WalletRelyingParty> findByIdForUpdate(UUID id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT party FROM WalletRelyingParty party WHERE party.id = :id AND party.active = TRUE")
+    @Query("SELECT party FROM WalletRelyingParty party WHERE party.id = :id AND party.revokedAt IS NULL")
     Optional<WalletRelyingParty> findActiveByIdForUpdate(UUID id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -64,11 +64,11 @@ public interface WalletRelyingPartyRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT party FROM WalletRelyingParty party
-        WHERE party.active = TRUE
+        WHERE party.revokedAt IS NULL
           AND party.id = (
             SELECT service.walletRelyingParty.id
             FROM WalletRelyingPartyService service
-            WHERE service.id = :serviceId AND service.active = TRUE
+            WHERE service.id = :serviceId AND service.status = 'active'
           )
         """)
     Optional<WalletRelyingParty> findByActiveServiceIdForUpdate(UUID serviceId);
@@ -86,14 +86,14 @@ public interface WalletRelyingPartyRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT party FROM WalletRelyingParty party
-        WHERE party.active = TRUE
+        WHERE party.revokedAt IS NULL
           AND party.id = (
             SELECT instance.walletRelyingPartyService.walletRelyingParty.id
             FROM RelyingPartyInstance instance
             JOIN instance.walletRelyingPartyService service
             WHERE instance.id = :instanceId
               AND instance.active = TRUE
-              AND service.active = TRUE
+              AND service.status = 'active'
           )
         """)
     Optional<WalletRelyingParty> findByActiveInstanceIdForUpdate(UUID instanceId);

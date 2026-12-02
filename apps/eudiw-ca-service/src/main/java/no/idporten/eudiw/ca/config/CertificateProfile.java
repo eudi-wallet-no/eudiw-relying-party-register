@@ -1,5 +1,7 @@
 package no.idporten.eudiw.ca.config;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -21,6 +23,10 @@ public class CertificateProfile {
 
     @NotEmpty
     private List<KeyUsageFlag> keyUsage = DEFAULT_KEY_USAGE;
+
+    @Min(0)
+    @Max(365)
+    private int lifetimeDays = 0;
 
     @NotNull
     private List<String> extendedKeyUsage = new ArrayList<>();

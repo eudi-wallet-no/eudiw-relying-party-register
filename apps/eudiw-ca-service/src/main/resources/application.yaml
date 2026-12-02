@@ -98,9 +98,9 @@ eudiw-ca:
         password: ${INTERMEDIATE_ACCESS_2_KEYSTORE_PASSWORD}
         key-alias: ${INTERMEDIATE_ACCESS_2_KEYSTORE_KEY_ALIAS}
         key-password: ${INTERMEDIATE_ACCESS_2_KEYSTORE_KEY_PASSWORD}
-      default-certificate-profile: access2
+      default-certificate-profile: access
       certificate-profiles:
-        access2:
+        access:
           certificate-policies:
             - "0.4.0.194118.1.2"
           certificate-policies-critical: false
@@ -149,10 +149,25 @@ eudiw-ca:
             - DIGITAL_SIGNATURE
           qc-statements:
             qc-type: "0.4.0.194126.1.1" # id-etsi-qct-pid
-        statuslist2:
+        statuslist:
           extended-key-usage:
             - "1.3.6.1.5.7.3"
-      # legg til default profil og map av profiler.
+        pid_issuer:
+          key-usage:
+            - DIGITAL_SIGNATURE
+          certificate-policies:
+            - "0.4.0.2042.1.1"
+          certificate-policies-critical: false
+          #extended-key-usage-critical: false
+          qc-statements:
+            qc-type: "0.4.0.194126.1.1" # id-etsi-qct-pid
+        wallet:
+          lifetime-days: 45
+          certificate-policies:
+            - "0.4.0.2042.1.1"
+          certificate-policies-critical: false
+          qc-statements:
+            qc-type: "0.4.0.194126.1.2" # id-etsi-qct-wal
 
 ---
 spring:

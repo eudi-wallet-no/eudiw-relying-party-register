@@ -5,6 +5,7 @@ import no.idporten.eudiw.rp.admin.exception.AdminServiceException;
 import no.idporten.eudiw.rp.admin.service.exception.AlreadyExistsException;
 import no.idporten.eudiw.rp.admin.service.exception.BadRequestException;
 import no.idporten.eudiw.rp.admin.service.exception.CertificateNotFoundException;
+import no.idporten.eudiw.rp.admin.service.exception.IntendedUseRevocationUnconfirmedException;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -83,6 +84,14 @@ public class AdminWebControllerAdvice {
     public ModelAndView handleBadRequestException(BadRequestException e) {
         log.info("Register service rejected the request: {}", e.getMessage());
         return new ModelAndView("error/bad_request");
+    }
+
+    @ExceptionHandler(IntendedUseRevocationUnconfirmedException.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ModelAndView handleIntendedUseRevocationUnconfirmedException(IntendedUseRevocationUnconfirmedException exception) {
+        log.error("IntendedUse revocation outcome is unknown", exception);
+        return new ModelAndView("error/5xx", "writeOutcomeMessage",
+            "Vi kan ikkje stadfeste om føremålet er revokert. Kontroller statusen på føremålet før du prøver igjen.");
     }
 
     @ExceptionHandler(AdminServiceException.class)
