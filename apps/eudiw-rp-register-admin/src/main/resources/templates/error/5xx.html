@@ -17,6 +17,8 @@
             Gå til startsida. Har du sendt inn ei endring, kontroller statusen før du prøver igjen.
         </p>
 
+        <p class="ds-paragraph" th:if="${writeOutcomeMessage != null}" th:text="${writeOutcomeMessage}"></p>
+
         <p class="ds-paragraph">
             <a th:href="@{/}" class="ds-button">
                 Gå til startsida

@@ -8,7 +8,7 @@ eudiw-ca:
   intermediates:
     access2:
       certificate-profiles:
-        access2:
+        access:
           subject-alt-names:
             - "https://eidas2sandkasse.dev"
 

@@ -39,6 +39,9 @@
                   th:text="${partyRevoked ? 'Revokert' : (relyingPartyResource.active ? 'Aktiv' : 'Inaktiv')}"></span>
         </div>
 
+        <p class="ds-alert" data-color="success" role="status"
+           th:if="${intendedUseSuccess != null}" th:text="${intendedUseSuccess}"></p>
+
         <nav id="tabs_container" aria-label="Detaljar om registreringa">
             <a href="#about" class="tab" data-size="lg">
                 Generelt

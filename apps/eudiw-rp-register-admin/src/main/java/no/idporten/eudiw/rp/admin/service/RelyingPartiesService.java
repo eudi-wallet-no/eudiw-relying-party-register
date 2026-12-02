@@ -54,6 +54,10 @@ public class RelyingPartiesService {
         registerClient.createIntendedUse(serviceId, request);
     }
 
+    public void revokeIntendedUse(UUID serviceId, UUID intendedUseId) {
+        registerClient.revokeIntendedUse(serviceId, intendedUseId);
+    }
+
     public void updateInstanceStatus(UUID instanceId, boolean active) {
         registerClient.updateInstanceStatus(instanceId, active);
     }

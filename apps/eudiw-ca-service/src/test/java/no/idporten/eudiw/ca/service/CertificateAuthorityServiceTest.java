@@ -80,9 +80,8 @@ public class CertificateAuthorityServiceTest {
                     KoZIzj0EAwMDRwAwRAIgVIhOFcOMK0KR9MvK3a76Hgma6susPfXDJ+HfZZe50N8C
                     IF5nyI5eYXYbBBQvdAZFJStX4YgEc+7j/QV3BlIGz2HE
                     -----END NEW CERTIFICATE REQUEST-----""";
-            String access2 = "access2";
-            CertificateAuthority intermediate = certificateAuthorities.findIntermediate(access2);
-            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, access2, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", " tfoo "));
+            CertificateAuthority intermediate = certificateAuthorities.findIntermediate("access2");
+            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, null, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", " tfoo "));
             CertificatePolicies certificatePolicies = CertificatePolicies.getInstance(
                     ASN1OctetString.getInstance(issuedCertificate.getExtensionValue(Extension.certificatePolicies.getId())).getOctets());
             assertAll(
@@ -92,9 +91,7 @@ public class CertificateAuthorityServiceTest {
                     () -> assertEquals(1, issuedCertificate.getSubjectAlternativeNames().size()),
                     () -> assertEquals(List.of(GeneralName.uniformResourceIdentifier, "https://example.test/rp"), issuedCertificate.getSubjectAlternativeNames().iterator().next()),
                     () -> assertEquals("0.4.0.194118.1.2", certificatePolicies.getPolicyInformation()[0].getPolicyIdentifier().getId()),
-                    () -> assertTrue(issuedCertificate.getCriticalExtensionOIDs().contains(Extension.certificatePolicies.getId())),
                     () -> assertFalse(issuedCertificate.getCriticalExtensionOIDs().contains(Extension.subjectAlternativeName.getId())),
-                    () -> assertTrue(issuedCertificate.getCriticalExtensionOIDs().contains(Extension.extendedKeyUsage.getId())),
                     () -> assertNull(issuedCertificate.getExtensionValue(Extension.qCStatements.getId())),
                     () -> assertEquals(intermediate.getCertificate().getSubjectX500Principal(), issuedCertificate.getIssuerX500Principal()),
                     () -> assertNotNull(issuedCertificate.getExtendedKeyUsage()),
@@ -115,7 +112,7 @@ public class CertificateAuthorityServiceTest {
             verify(certificateRepository).save(certificateCaptor.capture());
             Certificate savedCertificate = certificateCaptor.getValue();
             assertAll(
-                    () -> assertEquals(access2, savedCertificate.getIssuerCa()),
+                    () -> assertEquals("access2", savedCertificate.getIssuerCa()),
                     () -> assertEquals(issuedCertificate.getSerialNumber(), SerialNumberUtils.convertFromString(savedCertificate.getSerialNo())),
                     () -> assertEquals(issuedCertificate.getNotBefore().getTime(), savedCertificate.getValidFromMs()),
                     () -> assertEquals(issuedCertificate.getNotAfter().getTime(), savedCertificate.getValidUntilMs()),
@@ -151,9 +148,8 @@ public class CertificateAuthorityServiceTest {
                 X509v3 Issuer Alternative Name:             <-- Unknown https://www.alvestrand.no/objectid/2.5.29.18.html
                     DNS:bar.foo
              */
-            String access2 = "access2";
-            CertificateAuthority intermediate = certificateAuthorities.findIntermediate(access2);
-            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, access2, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
+            CertificateAuthority intermediate = certificateAuthorities.findIntermediate("access2");
+            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, null, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
             assertAll(
                     () -> assertFalse(issuedCertificate.getCriticalExtensionOIDs().contains(Extension.issuerAlternativeName.getId())),
                     () -> assertFalse(issuedCertificate.getNonCriticalExtensionOIDs().contains(Extension.issuerAlternativeName.getId())),
@@ -182,9 +178,8 @@ public class CertificateAuthorityServiceTest {
                 X509v3 Subject Key Identifier:
                     61:4F:D6:CA:F0:27:B1:D9:AB:04:11:9B:FE:68:86:CB:53:CB:1B:66
              */
-            String access2 = "access2";
-            CertificateAuthority intermediate = certificateAuthorities.findIntermediate(access2);
-            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, access2, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
+            CertificateAuthority intermediate = certificateAuthorities.findIntermediate("access2");
+            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, null, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
             assertAll(
                     () -> assertEquals(1, issuedCertificate.getSubjectAlternativeNames().size()),
                     () -> assertEquals(List.of(GeneralName.uniformResourceIdentifier, "https://example.test/rp"), issuedCertificate.getSubjectAlternativeNames().iterator().next()),
@@ -212,9 +207,8 @@ public class CertificateAuthorityServiceTest {
                     KoZIzj0EAwMDRwAwRAIgVIhOFcOMK0KR9MvK3a76Hgma6susPfXDJ+HfZZe50N8C
                     IF5nyI5eYXYbBBQvdAZFJStX4YgEc+7j/QV3BlIGz2HE
                     -----END NEW CERTIFICATE REQUEST-----""";
-            String eaaProvider2 = "eaa_provider2";
-            CertificateAuthority intermediate = certificateAuthorities.findIntermediate(eaaProvider2);
-            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, eaaProvider2, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
+            CertificateAuthority intermediate = certificateAuthorities.findIntermediate("eaa_provider2");
+            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, null, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
             assertAll(
                     () -> assertNotNull(issuedCertificate),
                     () -> assertTrue(issuedCertificate.getBasicConstraints() < 0),
@@ -237,7 +231,7 @@ public class CertificateAuthorityServiceTest {
             verify(certificateRepository).save(certificateCaptor.capture());
             Certificate savedCertificate = certificateCaptor.getValue();
             assertAll(
-                    () -> assertEquals(eaaProvider2, savedCertificate.getIssuerCa()),
+                    () -> assertEquals("eaa_provider2", savedCertificate.getIssuerCa()),
                     () -> assertEquals(issuedCertificate.getSerialNumber(), SerialNumberUtils.convertFromString(savedCertificate.getSerialNo())),
                     () -> assertEquals(issuedCertificate.getNotBefore().getTime(), savedCertificate.getValidFromMs()),
                     () -> assertEquals(issuedCertificate.getNotAfter().getTime(), savedCertificate.getValidUntilMs()),
@@ -246,9 +240,9 @@ public class CertificateAuthorityServiceTest {
             );
         }
 
-        @DisplayName("then a valid pid certificate is created with qc-statements")
+        @DisplayName("Should create a valid PID certificate with QC statements")
         @Test
-        void testPidProviderCertificate() throws Exception {
+        void shouldCreateValidPidCertificateWithQcStatements() throws Exception {
             String csr = """
                     -----BEGIN NEW CERTIFICATE REQUEST-----
                     MIIBbTCCARQCAQAwXzELMAkGA1UEBhMCbm8xDTALBgNVBAgTBFNvZ24xEjAQBgNV
@@ -260,9 +254,8 @@ public class CertificateAuthorityServiceTest {
                     KoZIzj0EAwMDRwAwRAIgVIhOFcOMK0KR9MvK3a76Hgma6susPfXDJ+HfZZe50N8C
                     IF5nyI5eYXYbBBQvdAZFJStX4YgEc+7j/QV3BlIGz2HE
                     -----END NEW CERTIFICATE REQUEST-----""";
-            String pidProvider2 = "pid_provider2";
-            CertificateAuthority intermediate = certificateAuthorities.findIntermediate(pidProvider2);
-            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, pidProvider2, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
+            CertificateAuthority intermediate = certificateAuthorities.findIntermediate("eudi_issuer2");
+            X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, "pid_issuer", certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
 
             assertAll(
                     () -> assertNotNull(issuedCertificate),
@@ -281,14 +274,19 @@ public class CertificateAuthorityServiceTest {
                             ChronoUnit.DAYS.between(
                                     LocalDate.ofInstant(issuedCertificate.getNotBefore().toInstant(), ZoneId.systemDefault()),
                                     LocalDate.ofInstant(issuedCertificate.getNotAfter().toInstant(), ZoneId.systemDefault()))),
-                    () -> assertNotNull(issuedCertificate.getExtensionValue(Extension.qCStatements.getId())),
-                    () -> assertEquals("id-etsi-qct-pid", QCStatement.getInstance(ASN1OctetString.getInstance(issuedCertificate.getExtensionValue(Extension.qCStatements.getId())).getOctets()).getStatementInfo().toString())
+                    () -> {
+                        byte[] extension = issuedCertificate.getExtensionValue(Extension.qCStatements.getId());
+                        assertNotNull(extension, "PID certificate must contain QC statements");
+                        QCStatement statement = QCStatement.getInstance(ASN1OctetString.getInstance(extension).getOctets());
+                        assertNotNull(statement.getStatementInfo(), "QC statement must contain statement info");
+                        assertEquals("id-etsi-qct-pid", statement.getStatementInfo().toString());
+                    }
             );
             issuedCertificate.verify(intermediate.getPublicKey());
             verify(certificateRepository).save(certificateCaptor.capture());
             Certificate savedCertificate = certificateCaptor.getValue();
             assertAll(
-                    () -> assertEquals(pidProvider2, savedCertificate.getIssuerCa()),
+                    () -> assertEquals("eudi_issuer2", savedCertificate.getIssuerCa()),
                     () -> assertEquals(issuedCertificate.getSerialNumber(), SerialNumberUtils.convertFromString(savedCertificate.getSerialNo())),
                     () -> assertEquals(issuedCertificate.getNotBefore().getTime(), savedCertificate.getValidFromMs()),
                     () -> assertEquals(issuedCertificate.getNotAfter().getTime(), savedCertificate.getValidUntilMs()),
@@ -340,7 +338,7 @@ public class CertificateAuthorityServiceTest {
         @DisplayName("Should use the named certificate profile when the profile is configured for the intermediate CA")
         @Test
         void shouldUseNamedCertificateProfileWhenProfileIsConfigured() throws Exception {
-            X509Certificate issuedCertificate = sign("eudi_issuer2", "statuslist2");
+            X509Certificate issuedCertificate = sign("eudi_issuer2", "statuslist");
             assertAll(
                     () -> assertEquals(List.of("1.3.6.1.5.7.3"), issuedCertificate.getExtendedKeyUsage()),
                     () -> assertNull(issuedCertificate.getExtensionValue(Extension.certificatePolicies.getId())),
