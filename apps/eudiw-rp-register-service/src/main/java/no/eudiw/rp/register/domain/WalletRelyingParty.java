@@ -91,10 +91,6 @@ public class WalletRelyingParty extends BaseEntity {
     @Setter(AccessLevel.NONE)
     private LocalDate revokedAt;
 
-    @Column(name = "active", nullable = false)
-    @Setter(AccessLevel.NONE)
-    private boolean active = true;
-
     @Setter(AccessLevel.NONE)
     @OneToMany(
         mappedBy = "walletRelyingParty",
@@ -173,7 +169,7 @@ public class WalletRelyingParty extends BaseEntity {
     }
 
     public boolean isUsable() {
-        return active && revokedAt == null;
+        return revokedAt == null;
     }
 
     @PrePersist
