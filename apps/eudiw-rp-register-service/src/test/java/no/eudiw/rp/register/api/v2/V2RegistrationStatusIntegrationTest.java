@@ -109,10 +109,6 @@ class V2RegistrationStatusIntegrationTest {
             .findById(registration.walletRelyingPartyService().getId()).orElseThrow();
         assertEquals(WalletRelyingPartyService.STATUS_SUSPENDED, suspendedService.getStatus());
         assertEquals(LocalDate.now(ZoneOffset.UTC), suspendedService.getSuspendedAt());
-        assertTrue(jdbcTemplate.queryForObject(
-            "SELECT active FROM wallet_relying_party_service WHERE id = ?", Boolean.class,
-            suspendedService.getId().toString()));
-
         changeRegistrationStatus("/v2/services/%s/activate".formatted(registration.walletRelyingPartyService().getId()));
 
         assertRegistrationStatus(registration, true, true, false, false, true, true);
@@ -186,8 +182,8 @@ class V2RegistrationStatusIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"active", "suspended", "revoked"})
-    @DisplayName("Should use service status when the legacy active column disagrees")
-    void shouldUseServiceStatusWhenTheLegacyActiveColumnDisagrees(String serviceStatus) throws Exception {
+    @DisplayName("Should use service status for registration operations")
+    void shouldUseServiceStatusForRegistrationOperations(String serviceStatus) throws Exception {
         Registration registration = createRegistration();
         UUID serviceId = registration.walletRelyingPartyService().getId();
         UUID instanceId = registration.relyingPartyInstance().getId();
@@ -199,9 +195,9 @@ class V2RegistrationStatusIntegrationTest {
         boolean active = serviceStatus.equals("active");
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         jdbcTemplate.update("""
-            UPDATE wallet_relying_party_service SET status = ?, active = ?, suspended_at = ?, revoked_at = ?
+            UPDATE wallet_relying_party_service SET status = ?, suspended_at = ?, revoked_at = ?
             WHERE id = ?
-            """, serviceStatus, !active, serviceStatus.equals("suspended") ? today : null,
+            """, serviceStatus, serviceStatus.equals("suspended") ? today : null,
             serviceStatus.equals("revoked") ? today : null, serviceId.toString());
 
         mockMvc.perform(get("/v2/services/{id}", serviceId).header(API_KEY_HEADER, API_KEY))

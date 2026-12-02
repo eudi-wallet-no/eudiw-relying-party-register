@@ -68,18 +68,12 @@ class WalletRelyingPartySchemaTest {
               AND TABLE_NAME = 'wallet_relying_party'
               AND INDEX_NAME = 'idx_wrp_active_created_id'
             """, Integer.class));
-        assertEquals("1", jdbc.queryForObject("""
-            SELECT COLUMN_DEFAULT FROM information_schema.COLUMNS
+        assertEquals(0, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM information_schema.COLUMNS
             WHERE TABLE_SCHEMA = DATABASE()
               AND TABLE_NAME = 'wallet_relying_party_service'
               AND COLUMN_NAME = 'active'
-            """, String.class));
-        assertEquals("NO", jdbc.queryForObject("""
-            SELECT IS_NULLABLE FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
-              AND TABLE_NAME = 'wallet_relying_party_service'
-              AND COLUMN_NAME = 'active'
-            """, String.class));
+            """, Integer.class));
         assertEquals("NO", jdbc.queryForObject("""
             SELECT IS_NULLABLE FROM information_schema.COLUMNS
             WHERE TABLE_SCHEMA = DATABASE()
@@ -196,7 +190,8 @@ class WalletRelyingPartySchemaTest {
             relatedRows.put(table, jdbc.queryForList("SELECT * FROM " + table));
         }
 
-        assertEquals(1, flyway.migrate().migrationsExecuted);
+        Flyway flywayTo44 = Flyway.configure().configuration(flyway.getConfiguration()).target("44").load();
+        assertEquals(1, flywayTo44.migrate().migrationsExecuted);
 
         assertEquals(partiesBefore, jdbc.queryForList("SELECT * FROM wallet_relying_party ORDER BY id"));
         for (String table : relatedTables) {
@@ -210,6 +205,67 @@ class WalletRelyingPartySchemaTest {
             SELECT COUNT(*) FROM information_schema.STATISTICS
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'wallet_relying_party'
               AND INDEX_NAME = 'idx_wrp_active_created_id'
+            """, Integer.class));
+        flywayTo44.validate();
+        assertEquals(0, flywayTo44.migrate().migrationsExecuted);
+    }
+
+    @Test
+    @DisplayName("Should remove the service active column while preserving service status and registrations")
+    void shouldRemoveTheServiceActiveColumnWhilePreservingServiceStatusAndRegistrations() {
+        flyway.clean();
+        Flyway.configure().configuration(flyway.getConfiguration()).target("44").load().migrate();
+        jdbc.update("""
+            INSERT INTO wallet_relying_party
+                (id, trade_name, orgno, is_psb, policy, identifier, postal_address, email, phone, info_uri, created_at)
+            VALUES ('party', 'Party', '123456780', TRUE, '[]', '[]', '[]', '[]', '[]', '[]', '2024-01-01')
+            """);
+        jdbc.update("""
+            INSERT INTO wallet_relying_party_service
+                (id, service_trade_name, wallet_relying_party_id, status, active, created_at, suspended_at, revoked_at)
+            VALUES ('active-service', 'Active', 'party', 'active', FALSE, '2024-01-01', NULL, NULL),
+                   ('suspended-service', 'Suspended', 'party', 'suspended', TRUE, '2024-01-01', '2024-02-01', NULL),
+                   ('revoked-service', 'Revoked', 'party', 'revoked', TRUE, '2024-01-01', NULL, '2024-03-01')
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_instance (id, wallet_relying_party_service_id, active)
+            VALUES ('instance', 'suspended-service', TRUE)
+            """);
+        jdbc.update("""
+            INSERT INTO wallet_relying_party_service_entitlement
+                (id, wallet_relying_party_service_id, entitlement, credential_issuer_url)
+            VALUES ('role', 'suspended-service', 'urn:test:issuer', 'https://issuer.example')
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_entitlement (id, relying_party_instance_id, service_entitlement_id)
+            VALUES ('selection', 'instance', 'role')
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_certificates
+                (id, type, relying_party_instance_id, entitlement_id, issuer, ca_id, certificate_pem,
+                 subject_dn, serial_no)
+            VALUES ('certificate', 'ISSUER', 'instance', 'selection', 'issuer', 'ca', 'pem', 'subject', 'serial')
+            """);
+
+        var servicesBefore = jdbc.queryForList("SELECT * FROM wallet_relying_party_service ORDER BY id");
+        servicesBefore.forEach(service -> service.remove("active"));
+        List<String> relatedTables = List.of(
+            "wallet_relying_party", "relying_party_instance", "wallet_relying_party_service_entitlement",
+            "relying_party_entitlement", "relying_party_certificates");
+        Map<String, List<Map<String, Object>>> relatedRows = new LinkedHashMap<>();
+        for (String table : relatedTables) {
+            relatedRows.put(table, jdbc.queryForList("SELECT * FROM " + table + " ORDER BY id"));
+        }
+
+        assertEquals(1, flyway.migrate().migrationsExecuted);
+
+        assertEquals(servicesBefore, jdbc.queryForList("SELECT * FROM wallet_relying_party_service ORDER BY id"));
+        for (String table : relatedTables) {
+            assertEquals(relatedRows.get(table), jdbc.queryForList("SELECT * FROM " + table + " ORDER BY id"), table);
+        }
+        assertEquals(0, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'wallet_relying_party_service' AND COLUMN_NAME = 'active'
             """, Integer.class));
         flyway.validate();
         assertEquals(0, flyway.migrate().migrationsExecuted);
