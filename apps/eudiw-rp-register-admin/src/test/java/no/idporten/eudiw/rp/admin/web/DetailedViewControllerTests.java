@@ -117,7 +117,8 @@ public class DetailedViewControllerTests {
                     List.of("certificate-chain"),
                     new RelyingPartyResource.SupervisoryAuthorityDetails(
                         "Datatilsynet", "NO", List.of(), List.of("postkasse@datatilsynet.no"), List.of()),
-                    "https://registry.example.test/wrp"))
+                    "https://registry.example.test/wrp",
+                    null))
                 .withRelyingPartyService(new RelyingPartyResource.RelyingPartyServiceDetails(
                     "service-1",
                     List.of(new RelyingPartyResource.MultiLangStringDetails("en", "Service description")),
@@ -170,10 +171,10 @@ public class DetailedViewControllerTests {
                 () -> assertTrue(response.contains("/service/intended-use/create/" + relyingPartyResource.id()
                     + "?returnUrl=/search?name%3DMinID%26page%3D2")),
                 () -> assertTrue(response.contains("pid-verification")),
-                () -> assertTrue(response.contains("<summary>Personal ID</summary>")),
+                () -> assertTrue(response.matches("(?s).*<summary>\\s*<span class=\"intended-use-summary-label\">\\s*<span>Personal ID</span>\\s*</span>\\s*</summary>.*")),
                 () -> assertTrue(response.contains("<caption>Personal ID</caption>")),
                 () -> assertTrue(response.contains("<td>pid-verification</td>")),
-                () -> assertTrue(response.contains("<summary>revoked-use</summary>")),
+                () -> assertTrue(response.matches("(?s).*<summary>\\s*<span class=\"intended-use-summary-label\">.*?<span>revoked-use</span>\\s*</span>\\s*</summary>.*")),
                 () -> assertTrue(response.contains("<caption>revoked-use</caption>")),
                 () -> assertTrue(response.contains("Verify identity")),
                 () -> assertTrue(response.contains("<td>1 aktive</td>")),

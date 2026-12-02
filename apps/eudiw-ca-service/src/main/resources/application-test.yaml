@@ -42,7 +42,7 @@ eudiw-ca:
         key-password: ${INTERMEDIATE_ACCESS_KEYSTORE_KEY_PASSWORD}
     access2:
       certificate-profiles:
-        access2:
+        access:
           subject-alt-names:
             - "https://test.eidas2sandkasse.net"
     pid_provider:

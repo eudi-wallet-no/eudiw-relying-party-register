@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.0</version>
     </parent>
     <groupId>no.idporten.eudiw</groupId>
     <artifactId>ca-service</artifactId>
@@ -20,7 +20,7 @@
         <idporten-access-log.version>4.0.9</idporten-access-log.version>
         <idporten-validators.version>1.6.5</idporten-validators.version>
         <opentelemetry-api.version>1.68.0</opentelemetry-api.version>
-        <springdoc.version>3.2.0</springdoc.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <bcpkix-jdk18on.version>1.87</bcpkix-jdk18on.version>
         <bcprov-jdk18on.version>1.87</bcprov-jdk18on.version>
         <mariadb-java-client.version>4.0.0</mariadb-java-client.version>

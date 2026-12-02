@@ -60,9 +60,7 @@ public class Trustlist602JwtDSSTest {
         String json = new String(Base64.getUrlDecoder().decode(jwtParts[1]));
         assertNotNull(json);
 
-        if (!TSL_WALLET.equals(trustlist)) { // Trustlist is not valid without services, remove if-check when first wallet service is added
-            validateDssJson(json);
-        }
+        validateDssJson(json);
 
     }
 
