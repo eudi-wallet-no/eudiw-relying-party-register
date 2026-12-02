@@ -35,7 +35,11 @@ public class CertificateAuthorities implements InitializingBean {
     }
 
     public CertificateAuthority findIntermediate(String name) {
-        return Optional.ofNullable(intermediates.get(name)).orElseThrow(() -> new CertificateAuthorityException("invalid_request", "Unknown intermediate CA", HttpStatus.NOT_FOUND));
+        return findConfiguredIntermediate(name).orElseThrow(() -> new CertificateAuthorityException("invalid_request", "Unknown intermediate CA", HttpStatus.NOT_FOUND));
+    }
+
+    public Optional<CertificateAuthority> findConfiguredIntermediate(String name) {
+        return Optional.ofNullable(intermediates.get(name));
     }
 
     @Override

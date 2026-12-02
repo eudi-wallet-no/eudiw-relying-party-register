@@ -3,13 +3,17 @@ package no.idporten.eudiw.ca.service;
 
 import no.idporten.eudiw.ca.config.CertificateAuthorities;
 import no.idporten.eudiw.ca.config.CertificateAuthority;
+import no.idporten.eudiw.ca.config.CertificateProfile;
 import no.idporten.eudiw.ca.data.Certificate;
 import no.idporten.eudiw.ca.data.CertificateRepository;
 import no.idporten.eudiw.ca.data.SerialNumberUtils;
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1OctetString;
+import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.x509.CertificatePolicies;
 import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.asn1.x509.GeneralName;
+import org.bouncycastle.asn1.x509.qualified.ETSIQCObjectIdentifiers;
 import org.bouncycastle.asn1.x509.qualified.QCStatement;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
@@ -19,7 +23,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -30,11 +34,16 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import javax.security.auth.x500.X500Principal;
 import java.security.Security;
+import java.security.cert.CertPathValidator;
+import java.security.cert.CertificateFactory;
+import java.security.cert.PKIXParameters;
+import java.security.cert.TrustAnchor;
 import java.security.cert.X509Certificate;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.verify;
@@ -240,9 +249,9 @@ public class CertificateAuthorityServiceTest {
             );
         }
 
-        @DisplayName("Should create a valid PID certificate with QC statements")
+        @DisplayName("Should issue a PID certificate with a non-critical QC type and signing key usage")
         @Test
-        void shouldCreateValidPidCertificateWithQcStatements() throws Exception {
+        void shouldIssuePidCertificateWithNonCriticalQcTypeAndSigningKeyUsage() throws Exception {
             String csr = """
                     -----BEGIN NEW CERTIFICATE REQUEST-----
                     MIIBbTCCARQCAQAwXzELMAkGA1UEBhMCbm8xDTALBgNVBAgTBFNvZ24xEjAQBgNV
@@ -257,10 +266,17 @@ public class CertificateAuthorityServiceTest {
             CertificateAuthority intermediate = certificateAuthorities.findIntermediate("eudi_issuer2");
             X509Certificate issuedCertificate = certificateAuthorityService.signLeafCertificate(intermediate, "pid_issuer", certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
 
+            ASN1Sequence statements = ASN1Sequence.getInstance(
+                    ASN1OctetString.getInstance(issuedCertificate.getExtensionValue(Extension.qCStatements.getId())).getOctets());
+            QCStatement statement = QCStatement.getInstance(statements.getObjectAt(0));
+            ASN1Sequence qcTypes = ASN1Sequence.getInstance(statement.getStatementInfo());
+            CertificatePolicies policies = CertificatePolicies.getInstance(
+                    ASN1OctetString.getInstance(issuedCertificate.getExtensionValue(Extension.certificatePolicies.getId())).getOctets());
             assertAll(
                     () -> assertNotNull(issuedCertificate),
                     () -> assertTrue(issuedCertificate.getBasicConstraints() < 0),
-                    () -> assertArrayEquals(new boolean[]{true, false, true, false, false, false, false, false, false}, issuedCertificate.getKeyUsage()),
+                    () -> assertArrayEquals(new boolean[]{true, false, false, false, false, false, false, false, false}, issuedCertificate.getKeyUsage()),
+                    () -> assertTrue(issuedCertificate.getCriticalExtensionOIDs().contains(Extension.keyUsage.getId())),
                     () -> assertNull(issuedCertificate.getSubjectAlternativeNames()),
                     () -> assertEquals(intermediate.getCertificate().getSubjectX500Principal(), issuedCertificate.getIssuerX500Principal()),
                     () -> assertEquals("SHA256WITHECDSA", issuedCertificate.getSigAlgName()),
@@ -274,15 +290,18 @@ public class CertificateAuthorityServiceTest {
                             ChronoUnit.DAYS.between(
                                     LocalDate.ofInstant(issuedCertificate.getNotBefore().toInstant(), ZoneId.systemDefault()),
                                     LocalDate.ofInstant(issuedCertificate.getNotAfter().toInstant(), ZoneId.systemDefault()))),
-                    () -> {
-                        byte[] extension = issuedCertificate.getExtensionValue(Extension.qCStatements.getId());
-                        assertNotNull(extension, "PID certificate must contain QC statements");
-                        QCStatement statement = QCStatement.getInstance(ASN1OctetString.getInstance(extension).getOctets());
-                        assertNotNull(statement.getStatementInfo(), "QC statement must contain statement info");
-                        assertEquals("id-etsi-qct-pid", statement.getStatementInfo().toString());
-                    }
+                    () -> assertFalse(issuedCertificate.getCriticalExtensionOIDs().contains(Extension.qCStatements.getId())),
+                    () -> assertEquals(1, statements.size()),
+                    () -> assertEquals(ETSIQCObjectIdentifiers.id_etsi_qcs_QcType, statement.getStatementId()),
+                    () -> assertEquals(1, qcTypes.size()),
+                    () -> assertEquals(new ASN1ObjectIdentifier("0.4.0.194126.1.1"), ASN1ObjectIdentifier.getInstance(qcTypes.getObjectAt(0))),
+                    () -> assertEquals("0.4.0.2042.1.1", policies.getPolicyInformation()[0].getPolicyIdentifier().getId())
             );
             issuedCertificate.verify(intermediate.getPublicKey());
+            PKIXParameters parameters = new PKIXParameters(Set.of(new TrustAnchor(intermediate.getCertificate(), null)));
+            parameters.setRevocationEnabled(false);
+            CertPathValidator.getInstance("PKIX").validate(
+                    CertificateFactory.getInstance("X.509").generateCertPath(List.of(issuedCertificate)), parameters);
             verify(certificateRepository).save(certificateCaptor.capture());
             Certificate savedCertificate = certificateCaptor.getValue();
             assertAll(
@@ -347,12 +366,39 @@ public class CertificateAuthorityServiceTest {
             );
         }
 
-        @DisplayName("Should add no profile extensions when the profile is not configured for the intermediate CA")
-        @ParameterizedTest
-        @CsvSource(value = {"access2,unknown", "eudi_issuer2,NULL", "eaa_provider2,NULL"}, nullValues = "NULL")
-        void shouldAddNoProfileExtensionsWhenProfileIsNotConfigured(String intermediateId, String profile) throws Exception {
-            X509Certificate issuedCertificate = sign(intermediateId, profile);
+        @DisplayName("Should issue a wallet certificate with its QC type and configured lifetime")
+        @Test
+        void shouldIssueWalletCertificateWithItsQcTypeAndConfiguredLifetime() throws Exception {
+            X509Certificate certificate = sign("eudi_issuer2", "wallet");
+            ASN1Sequence statements = ASN1Sequence.getInstance(
+                    ASN1OctetString.getInstance(certificate.getExtensionValue(Extension.qCStatements.getId())).getOctets());
+            QCStatement statement = QCStatement.getInstance(statements.getObjectAt(0));
+            ASN1Sequence qcTypes = ASN1Sequence.getInstance(statement.getStatementInfo());
             assertAll(
+                    () -> assertEquals(ETSIQCObjectIdentifiers.id_etsi_qcs_QcType, statement.getStatementId()),
+                    () -> assertEquals(new ASN1ObjectIdentifier("0.4.0.194126.1.2"), ASN1ObjectIdentifier.getInstance(qcTypes.getObjectAt(0))),
+                    () -> assertFalse(certificate.getCriticalExtensionOIDs().contains(Extension.qCStatements.getId())),
+                    () -> assertEquals(45, ChronoUnit.DAYS.between(
+                            LocalDate.ofInstant(certificate.getNotBefore().toInstant(), ZoneId.systemDefault()),
+                            LocalDate.ofInstant(certificate.getNotAfter().toInstant(), ZoneId.systemDefault())))
+            );
+        }
+
+        @DisplayName("Should reject empty key usage when configuring a profile")
+        @Test
+        void shouldRejectEmptyKeyUsageWhenConfiguringProfile() {
+            CertificateProfile profile = new CertificateProfile();
+            assertThrows(IllegalArgumentException.class, () -> profile.setKeyUsage(List.of()));
+            assertThrows(IllegalArgumentException.class, () -> profile.setKeyUsage(null));
+        }
+
+        @DisplayName("Should add no profile extensions when no profile or default is configured")
+        @ParameterizedTest
+        @ValueSource(strings = {"eudi_issuer2", "eaa_provider2"})
+        void shouldAddNoProfileExtensionsWhenNoProfileOrDefaultIsConfigured(String intermediateId) throws Exception {
+            X509Certificate issuedCertificate = sign(intermediateId, null);
+            assertAll(
+                    () -> assertArrayEquals(new boolean[]{true, false, true, false, false, false, false, false, false}, issuedCertificate.getKeyUsage()),
                     () -> assertNull(issuedCertificate.getExtendedKeyUsage()),
                     () -> assertNull(issuedCertificate.getExtensionValue(Extension.certificatePolicies.getId())),
                     () -> assertNull(issuedCertificate.getExtensionValue(Extension.qCStatements.getId())),

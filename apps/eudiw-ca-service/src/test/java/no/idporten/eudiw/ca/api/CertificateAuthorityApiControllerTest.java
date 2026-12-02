@@ -23,9 +23,13 @@ import java.security.Security;
 import java.security.cert.X509Certificate;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 
@@ -34,6 +38,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @SpringBootTest
 public class CertificateAuthorityApiControllerTest {
+
+    private static final String CERTIFICATE_REQUEST = """
+            {
+              "orgno": "991825827",
+              "legal_name": "Digdir",
+              "trade_name": "Junit",
+              "csr": "-----BEGIN NEW CERTIFICATE REQUEST-----\\nMIIBbTCCARQCAQAwXzELMAkGA1UEBhMCbm8xDTALBgNVBAgTBFNvZ24xEjAQBgNV\\nBAcTCUxlaWthbmdlcjEPMA0GA1UEChMGRGlnZGlyMQ4wDAYDVQQLEwVFVURJVzEM\\nMAoGA1UEAxMDcnAyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELKyeEr6OlEgW\\nE0cRI3aCgzRnPu9IjoYCsPuV53/QwBe0pymYVafMPssBqiLEyuylH/AQ3Teltq66\\nL96/KVs1bqBTMFEGCSqGSIb3DQEJDjFEMEIwHQYDVR0OBBYEFFLDKogDLA5GDhgY\\noiRDkMpjeQDNMCEGA1UdEQQaMBiCFmp1bml0LnJwMS5pZHBvcnRlbi5kZXYwCgYI\\nKoZIzj0EAwMDRwAwRAIgVIhOFcOMK0KR9MvK3a76Hgma6susPfXDJ+HfZZe50N8C\\nIF5nyI5eYXYbBBQvdAZFJStX4YgEc+7j/QV3BlIGz2HE\\n-----END NEW CERTIFICATE REQUEST-----"
+            }""";
 
     @BeforeEach
     void setUp() {
@@ -191,17 +203,10 @@ public class CertificateAuthorityApiControllerTest {
     @DisplayName("Should sign a certificate with the certificate profile given in the path")
     @Test
     void shouldSignCertificateWithCertificateProfileFromPath() throws Exception {
-        String certificateRequest = """
-                {
-                  "orgno": "991825827",
-                  "legal_name": "Digdir",
-                  "trade_name": "Junit",
-                  "csr": "-----BEGIN NEW CERTIFICATE REQUEST-----\\nMIIBbTCCARQCAQAwXzELMAkGA1UEBhMCbm8xDTALBgNVBAgTBFNvZ24xEjAQBgNV\\nBAcTCUxlaWthbmdlcjEPMA0GA1UEChMGRGlnZGlyMQ4wDAYDVQQLEwVFVURJVzEM\\nMAoGA1UEAxMDcnAyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELKyeEr6OlEgW\\nE0cRI3aCgzRnPu9IjoYCsPuV53/QwBe0pymYVafMPssBqiLEyuylH/AQ3Teltq66\\nL96/KVs1bqBTMFEGCSqGSIb3DQEJDjFEMEIwHQYDVR0OBBYEFFLDKogDLA5GDhgY\\noiRDkMpjeQDNMCEGA1UdEQQaMBiCFmp1bml0LnJwMS5pZHBvcnRlbi5kZXYwCgYI\\nKoZIzj0EAwMDRwAwRAIgVIhOFcOMK0KR9MvK3a76Hgma6susPfXDJ+HfZZe50N8C\\nIF5nyI5eYXYbBBQvdAZFJStX4YgEc+7j/QV3BlIGz2HE\\n-----END NEW CERTIFICATE REQUEST-----"
-                }""";
         MvcResult result = mockMvc.perform(post("/v1/internal/issue/{intermediate}/{profile}", "eudi_issuer2", "statuslist")
                         .header("X-API-KEY", "junit-api-key")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(certificateRequest))
+                        .content(CERTIFICATE_REQUEST))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/x-pem-file;charset=UTF-8"))
                 .andReturn();
@@ -210,6 +215,64 @@ public class CertificateAuthorityApiControllerTest {
         X509Certificate certificate = CertificateEncodingUtils.toX509Certificate(certificateHolder);
         certificate.verify(certificateAuthorities.findIntermediate("eudi_issuer2").getPublicKey());
         assertEquals(List.of("1.3.6.1.5.7.3"), certificate.getExtendedKeyUsage());
+    }
+
+    @DisplayName("Should list configured profiles when the requested profile does not exist")
+    @Test
+    void shouldListConfiguredProfilesWhenRequestedProfileDoesNotExist() throws Exception {
+        mockMvc.perform(post("/v1/internal/issue/{intermediate}/{profile}", "eudi_issuer2", "pid_provider2")
+                        .header("X-API-KEY", "junit-api-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CERTIFICATE_REQUEST))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.error").value("invalid_request"))
+                .andExpect(jsonPath("$.error_description").value(startsWith(
+                        "Unknown certificate profile. Available profiles: [pid_issuer, statuslist, wallet]")));
+        assertEquals(0, certificateRepository.count());
+    }
+
+    @DisplayName("Should list configured profiles when a required profile is missing")
+    @Test
+    void shouldListConfiguredProfilesWhenRequiredProfileIsMissing() throws Exception {
+        mockMvc.perform(post("/v1/internal/issue/{intermediate}", "eudi_issuer2")
+                        .header("X-API-KEY", "junit-api-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CERTIFICATE_REQUEST))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_request"))
+                .andExpect(jsonPath("$.error_description").value(startsWith(
+                        "Profile must be specified for intermediate CA: eudi_issuer2. Available profiles: [pid_issuer, statuslist, wallet]")));
+        assertEquals(0, certificateRepository.count());
+    }
+
+    @DisplayName("Should report an empty profile list when the intermediate has no profiles")
+    @Test
+    void shouldReportEmptyProfileListWhenIntermediateHasNoProfiles() throws Exception {
+        mockMvc.perform(post("/v1/internal/issue/{intermediate}/{profile}", "eaa_provider2", "unknown")
+                        .header("X-API-KEY", "junit-api-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CERTIFICATE_REQUEST))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_request"))
+                .andExpect(jsonPath("$.error_description").value(startsWith("Unknown certificate profile. Available profiles: []")));
+        assertEquals(0, certificateRepository.count());
+    }
+
+    @DisplayName("Should omit profiles from unrelated issuance errors")
+    @Test
+    void shouldOmitProfilesFromUnrelatedIssuanceErrors() throws Exception {
+        mockMvc.perform(post("/v1/internal/issue/eudi_issuer2/unknown")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CERTIFICATE_REQUEST))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error_description").value(not(containsString("Available profiles"))));
+        mockMvc.perform(post("/v1/internal/issue/eudi_issuer2/unknown")
+                        .header("X-API-KEY", "junit-api-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error_description").value(not(containsString("Available profiles"))));
     }
 
     @DisplayName("then access certificates are added to the CRL when revoked")

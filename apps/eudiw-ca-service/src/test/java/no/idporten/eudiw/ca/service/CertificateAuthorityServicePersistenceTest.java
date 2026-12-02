@@ -64,9 +64,9 @@ public class CertificateAuthorityServicePersistenceTest {
                 -----END NEW CERTIFICATE REQUEST-----""";
         String access2 = "access2";
         CertificateAuthority intermediate = certificateAuthorities.findIntermediate(access2);
-        X509Certificate issuedCertificate1 = certificateAuthorityService.signLeafCertificate(intermediate, access2, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
-        X509Certificate issuedCertificate2 = certificateAuthorityService.signLeafCertificate(intermediate, access2, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "bar", "tbar"));
-        X509Certificate issuedCertificate3 = certificateAuthorityService.signLeafCertificate(intermediate, access2, certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "baz", "tbaz"));
+        X509Certificate issuedCertificate1 = certificateAuthorityService.signLeafCertificate(intermediate, "access", certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "foo", "tfoo"));
+        X509Certificate issuedCertificate2 = certificateAuthorityService.signLeafCertificate(intermediate, "access", certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "bar", "tbar"));
+        X509Certificate issuedCertificate3 = certificateAuthorityService.signLeafCertificate(intermediate, "access", certificateAuthorityService.decodeCsr(csr), new SubjectAttributes("991825827", "baz", "tbaz"));
 
         // empty crl
         X509CRL emptyCRL = certificateAuthorityService.createCRL(intermediate);

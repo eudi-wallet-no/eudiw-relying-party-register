@@ -148,19 +148,20 @@ eudiw-ca:
           extended-key-usage:
             - "1.3.6.1.5.7.3"
         pid_issuer:
+          key-usage:
+            - DIGITAL_SIGNATURE
           certificate-policies:
             - "0.4.0.2042.1.1"
           certificate-policies-critical: false
-          #extended-key-usage-critical: false
           qc-statements:
-            qc-type: id-etsi-qct-pid
+            qc-type: "0.4.0.194126.1.1" # id-etsi-qct-pid
         wallet:
           lifetime-days: 45
           certificate-policies:
             - "0.4.0.2042.1.1"
           certificate-policies-critical: false
           qc-statements:
-            qc-type: id-etsi-qct-wal
+            qc-type: "0.4.0.194126.1.2" # id-etsi-qct-wal
 
 ---
 spring:
