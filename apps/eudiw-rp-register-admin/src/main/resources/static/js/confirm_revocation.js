@@ -19,6 +19,25 @@ document.querySelectorAll(".revocation-dialog-open").forEach(button => {
     const cancel = dialog.querySelector(".revocation-dialog-cancel");
 
     if (typeof dialog.showModal !== "function") {
+        const form = dialog.querySelector("form");
+        dialog.hidden = true;
+        button.addEventListener("click", () => {
+            const confirmationText = [
+                dialog.querySelector("#revocation-dialog-title").textContent.trim(),
+                dialog.querySelector("#revocation-dialog-description").textContent.trim(),
+                ...Array.from(dialog.querySelectorAll(".revocation-dialog-effects li"),
+                    effect => effect.textContent.trim())
+            ].join("\n\n");
+
+            if (window.confirm(confirmationText)) {
+                if (typeof form.requestSubmit === "function") {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            }
+        });
+        button.hidden = false;
         return;
     }
 
