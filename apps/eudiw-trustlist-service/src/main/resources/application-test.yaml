@@ -286,15 +286,44 @@ trustlist-service:
 
     tsl-wallet:
       scheme-information:
-        list-issue-date-time: 2026-12-02T00:00:00.00Z
+        list-issue-date-time: 2026-12-03T00:00:00.00Z
       trusted-entities:
+        digdir:
+          trusted-entity-information:
+            te-name: DIGITALISERINGSDIREKTORATET
+            te-trade-name: "NTRNO-NOFOR.991825827"
+            te-address:
+              phone-number: "tel:+4722451000"
+            information-uri:
+              a: https://docs.digdir.no/docs/lommebok/lommebok_om.html
+              c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO
+          trusted-entity-services:
+            - service-information:
+                service-type-identifier:
+                  a: http://uri.etsi.org/19602/SvcType/WalletSolution/Issuance
+                service-name:
+                  lang-no: MinID Pluss Wallet Provider
+                  lang-en: MinID Pluss Wallet Provider
+                service-digital-identity:
+                  certs:
+                    - MIIDSjCCAu+gAwIBAgIJAJ4AyoNd60t/MAoGCCqGSM49BAMCMIGDMR4wHAYDVQRhExVOVFJOTy1OT0ZPUi45OTE4MjU4MjcxCzAJBgNVBAYTAk5PMSQwIgYDVQQKExtESUdJVEFMSVNFUklOR1NESVJFS1RPUkFURVQxLjAsBgNVBAMTJWVpZGFzMnNhbmRrYXNzZSBFVURJIGlzc3VlciBDQSAyIHRlc3QwHhcNMjYxMjAzMDkyNTAzWhcNMjcxMjAzMDkyNTAzWjBpMQswCQYDVQQGEwJOTzEkMCIGA1UECgwbRGlnaXRhbGlzZXJpbmdzZGlyZWt0b3JhdGV0MRQwEgYDVQQDDAtNaW5JRCBQbHVzczEeMBwGA1UEYQwVTlRSTk8tTk9GT1IuOTkxODI1ODI3MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdPuMpDr0MK7JyGeCV9zVOPbeUG8T2grUl+Pzi+5dGVymfxBPJpO91+TRS/QoatQCwSgSTkfixkKH2SgWe5nTt6OCAWMwggFfMB8GA1UdIwQYMBaAFEGE+vPTYA2XXEpatmSEEY+n40WaMB0GA1UdDgQWBBQcKFb3RhBdEpAu/7I7KLtBVr/P6jAMBgNVHRMBAf8EAjAAMFwGA1UdHwRVMFMwUaBPoE2GS2h0dHBzOi8vY2EudGVzdC5laWRhczJzYW5ka2Fzc2UubmV0L3YxL2NlcnRzL2ludGVybWVkaWF0ZXMvZXVkaV9pc3N1ZXIyLmNybDBnBggrBgEFBQcBAQRbMFkwVwYIKwYBBQUHMAKGS2h0dHBzOi8vY2EudGVzdC5laWRhczJzYW5ka2Fzc2UubmV0L3YxL2NlcnRzL2ludGVybWVkaWF0ZXMvZXVkaV9pc3N1ZXIyLmNlcjAOBgNVHQ8BAf8EBAMCBsAwEwYDVR0gBAwwCjAIBgYEAI96AQEwIwYIKwYBBQUHAQMEFzAVMBMGBgQAjkYBBjAJBgcEAIvsTgECMAoGCCqGSM49BAMCA0kAMEYCIQC8gEtNTTgRNltATY3EUF2QiUQZL8F3IfU/4yFJwMU3DwIhAPJsoOsh86tfCH9dNhdy+FTR7nqWlgZz4sErA9YKz7Te
+            - service-information:
+                service-type-identifier:
+                  a: http://uri.etsi.org/19602/SvcType/WalletSolution/Revocation
+                service-name:
+                  lang-no: MinID Pluss Wallet Provider (revokering)
+                  lang-en: MinID Pluss Wallet Provider (revocation)
+                service-digital-identity:
+                  certs:
+                    - MIIDSjCCAu+gAwIBAgIJAJ4AyoNd60t/MAoGCCqGSM49BAMCMIGDMR4wHAYDVQRhExVOVFJOTy1OT0ZPUi45OTE4MjU4MjcxCzAJBgNVBAYTAk5PMSQwIgYDVQQKExtESUdJVEFMSVNFUklOR1NESVJFS1RPUkFURVQxLjAsBgNVBAMTJWVpZGFzMnNhbmRrYXNzZSBFVURJIGlzc3VlciBDQSAyIHRlc3QwHhcNMjYxMjAzMDkyNTAzWhcNMjcxMjAzMDkyNTAzWjBpMQswCQYDVQQGEwJOTzEkMCIGA1UECgwbRGlnaXRhbGlzZXJpbmdzZGlyZWt0b3JhdGV0MRQwEgYDVQQDDAtNaW5JRCBQbHVzczEeMBwGA1UEYQwVTlRSTk8tTk9GT1IuOTkxODI1ODI3MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdPuMpDr0MK7JyGeCV9zVOPbeUG8T2grUl+Pzi+5dGVymfxBPJpO91+TRS/QoatQCwSgSTkfixkKH2SgWe5nTt6OCAWMwggFfMB8GA1UdIwQYMBaAFEGE+vPTYA2XXEpatmSEEY+n40WaMB0GA1UdDgQWBBQcKFb3RhBdEpAu/7I7KLtBVr/P6jAMBgNVHRMBAf8EAjAAMFwGA1UdHwRVMFMwUaBPoE2GS2h0dHBzOi8vY2EudGVzdC5laWRhczJzYW5ka2Fzc2UubmV0L3YxL2NlcnRzL2ludGVybWVkaWF0ZXMvZXVkaV9pc3N1ZXIyLmNybDBnBggrBgEFBQcBAQRbMFkwVwYIKwYBBQUHMAKGS2h0dHBzOi8vY2EudGVzdC5laWRhczJzYW5ka2Fzc2UubmV0L3YxL2NlcnRzL2ludGVybWVkaWF0ZXMvZXVkaV9pc3N1ZXIyLmNlcjAOBgNVHQ8BAf8EBAMCBsAwEwYDVR0gBAwwCjAIBgYEAI96AQEwIwYIKwYBBQUHAQMEFzAVMBMGBgQAjkYBBjAJBgcEAIvsTgECMAoGCCqGSM49BAMCA0kAMEYCIQC8gEtNTTgRNltATY3EUF2QiUQZL8F3IfU/4yFJwMU3DwIhAPJsoOsh86tfCH9dNhdy+FTR7nqWlgZz4sErA9YKz7Te
+
         eudi-wallet-ri:
           trusted-entity-information:
             te-name: EUDI Wallet Reference Implementation
             te-trade-name: "LEIEU-123456789"
             information-uri:
-              a: https://github.com/eudi-wallet-no
-              c: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
+              a: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
+              c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/EU
           trusted-entity-services:
             - service-information:
                 service-type-identifier:

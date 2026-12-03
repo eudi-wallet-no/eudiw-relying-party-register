@@ -60,15 +60,15 @@ trustlist-service:
 
     tsl-wallet:
       scheme-information:
-        list-issue-date-time: 2026-12-02T00:00:00.00Z
+        list-issue-date-time: 2026-12-03T00:00:00.00Z
       trusted-entities:
         eudi-wallet-ri:
           trusted-entity-information:
             te-name: EUDI Wallet Reference Implementation
             te-trade-name: "LEIEU-123456789"
             information-uri:
-              a: https://github.com/eudi-wallet-no
-              c: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
+              a: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
+              c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/EU
           trusted-entity-services:
             - service-information:
                 service-type-identifier:
