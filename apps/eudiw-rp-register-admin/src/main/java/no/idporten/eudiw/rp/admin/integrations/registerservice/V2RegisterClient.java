@@ -9,7 +9,6 @@ import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
 import no.idporten.eudiw.rp.admin.service.exception.RevocationUnconfirmedException;
-import no.idporten.eudiw.rp.admin.exception.AdminServiceException;
 import org.springframework.web.client.RestClientException;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
@@ -17,6 +16,7 @@ import no.idporten.eudiw.rp.admin.web.resource.PagedResponse;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -235,8 +235,15 @@ public class V2RegisterClient {
             restClient.patch()
                 .uri(path, id)
                 .retrieve()
+                .onStatus(HttpStatusCode::is5xxServerError, (request, response) -> {
+                    try {
+                        new V2RegisterClientErrorHandler().handleError(request.getURI(), request.getMethod(), response);
+                    } catch (RuntimeException exception) {
+                        throw new RevocationUnconfirmedException(exception);
+                    }
+                })
                 .toBodilessEntity();
-        } catch (AdminServiceException | RestClientException exception) {
+        } catch (RestClientException exception) {
             throw new RevocationUnconfirmedException(exception);
         }
     }
