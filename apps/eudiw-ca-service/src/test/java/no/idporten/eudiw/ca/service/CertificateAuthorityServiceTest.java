@@ -46,8 +46,10 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ActiveProfiles("test")
 @SpringBootTest
@@ -69,6 +71,22 @@ public class CertificateAuthorityServiceTest {
     @BeforeAll
     static void setUp() {
         Security.addProvider(new BouncyCastleProvider());
+    }
+
+    @Test
+    @DisplayName("Should preserve revocation details when a certificate is revoked again")
+    void shouldPreserveRevocationDetailsWhenACertificateIsRevokedAgain() {
+        CertificateAuthority intermediate = certificateAuthorities.findIntermediate("access2");
+        Certificate certificate = new Certificate();
+        certificate.setRevokedAtMs(1234L);
+        certificate.setRevocationReason(1);
+        when(certificateRepository.findByIssuerCaAndSerialNo("access2", "123")).thenReturn(certificate);
+
+        assertDoesNotThrow(() -> certificateAuthorityService.revokeCertificate(intermediate, "123", 0));
+
+        assertEquals(1234L, certificate.getRevokedAtMs());
+        assertEquals(1, certificate.getRevocationReason());
+        verify(certificateRepository, never()).saveAndFlush(certificate);
     }
 
     @DisplayName("When signing access certificates")

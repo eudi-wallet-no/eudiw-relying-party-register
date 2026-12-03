@@ -36,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -64,6 +65,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -631,6 +638,95 @@ class V2ApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("Should reject updates to revoked registration data")
+    void shouldRejectUpdatesToRevokedRegistrationData() throws Exception {
+        Registration registration = createRegistration();
+        request(patch(registration.relyingPartyPath() + "/revoke")).andExpect(status().isNoContent());
+        JsonNode partyBefore = read(get(registration.relyingPartyPath()));
+        JsonNode serviceBefore = read(get(registration.relyingPartyServicePath()));
+        JsonNode instanceBefore = read(get(registration.relyingPartyInstancePath()));
+
+        request(put(registration.relyingPartyPath()), RELYING_PARTY).andExpect(status().isBadRequest());
+        request(patch(registration.informationPath()), "{\"tradeName\":\"Changed\",\"country\":\"NO\"}")
+            .andExpect(status().isBadRequest());
+        request(put(registration.relyingPartyServicePath()), RELYING_PARTY_SERVICE).andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyServicePath()),
+            "{\"serviceTradeName\":\"Changed\",\"srvDescription\":[{\"lang\":\"en\",\"content\":\"Service\"}],\"supportURI\":\"https://example.test\"}")
+            .andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyServicePath() + "/entitlements"), "{\"entitlements\":[]}")
+            .andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyServicePath() + "/credential-issuer-urls"), "[]")
+            .andExpect(status().isBadRequest());
+        request(put(registration.relyingPartyInstancePath()), RELYING_PARTY_INSTANCE).andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyInstancePath() + "/eaas"), "{\"relyingPartyEaas\":[]}")
+            .andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}")
+            .andExpect(status().isBadRequest());
+
+        assertEquals(partyBefore, read(get(registration.relyingPartyPath())));
+        assertEquals(serviceBefore, read(get(registration.relyingPartyServicePath())));
+        assertEquals(instanceBefore, read(get(registration.relyingPartyInstancePath())));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"party", "service"})
+    @DisplayName("Should reject edits to descendants of a revoked party or service")
+    void shouldRejectEditsToDescendantsOfARevokedPartyOrService(String owner) throws Exception {
+        Registration registration = createRegistration();
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            if (owner.equals("party")) {
+                relyingPartyRepository.findById(UUID.fromString(registration.relyingPartyId())).orElseThrow().revoke();
+            } else {
+                relyingPartyServiceRepository.findById(UUID.fromString(registration.relyingPartyServiceId()))
+                    .orElseThrow().revoke();
+            }
+        });
+        JsonNode serviceBefore = read(get(registration.relyingPartyServicePath()));
+        JsonNode instanceBefore = read(get(registration.relyingPartyInstancePath()));
+
+        if (owner.equals("party")) {
+            request(patch(registration.relyingPartyServicePath() + "/deactivate")).andExpect(status().isBadRequest());
+        }
+        request(put(registration.relyingPartyServicePath()), RELYING_PARTY_SERVICE).andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyServicePath()),
+            "{\"serviceTradeName\":\"Changed\",\"srvDescription\":[{\"lang\":\"en\",\"content\":\"Service\"}],\"supportURI\":\"https://example.test\"}")
+            .andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyServicePath() + "/entitlements"), "{\"entitlements\":[]}")
+            .andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyServicePath() + "/credential-issuer-urls"), "[]")
+            .andExpect(status().isBadRequest());
+        request(put(registration.relyingPartyInstancePath()), RELYING_PARTY_INSTANCE).andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyInstancePath() + "/eaas"), "{\"relyingPartyEaas\":[]}")
+            .andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}")
+            .andExpect(status().isBadRequest());
+
+        assertEquals(serviceBefore, read(get(registration.relyingPartyServicePath())));
+        assertEquals(instanceBefore, read(get(registration.relyingPartyInstancePath())));
+    }
+
+    @Test
+    @DisplayName("Should reject updates to a revoked instance while allowing updates to an active sibling")
+    void shouldRejectUpdatesToARevokedInstanceWhileAllowingUpdatesToAnActiveSibling() throws Exception {
+        Registration registration = createRegistration();
+        JsonNode sibling = read(post(registration.relyingPartyServicePath() + "/instances"), RELYING_PARTY_INSTANCE);
+        String siblingPath = "/v2/instances/" + sibling.get("id").asString();
+        request(patch(registration.relyingPartyInstancePath() + "/revoke")).andExpect(status().isNoContent());
+        JsonNode before = read(get(registration.relyingPartyInstancePath()));
+
+        request(put(registration.relyingPartyInstancePath()), RELYING_PARTY_INSTANCE).andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyInstancePath() + "/eaas"), "{\"relyingPartyEaas\":[]}")
+            .andExpect(status().isBadRequest());
+        request(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}")
+            .andExpect(status().isBadRequest());
+        read(patch(siblingPath + "/eaas"),
+            "{\"relyingPartyEaas\":[{\"namespace\":\"example\",\"intent\":\"read\"}]}");
+
+        assertEquals(before, read(get(registration.relyingPartyInstancePath())));
+        assertEquals("read", read(get(siblingPath)).at("/relyingPartyEaas/0/intent").asString());
+    }
+
+    @Test
     void replacementsPersistOwnFieldsWithoutChangingIdentityHierarchyOrStatus() throws Exception {
         Registration registration = createRegistration();
         JsonNode intendedUse = read(post(registration.intendedUsesPath()), INTENDED_USE);
@@ -656,25 +752,24 @@ class V2ApiIntegrationTest {
         assertEquals(registration.relyingPartyServiceId(), relyingPartyInstance.get("serviceId").asString());
 
         request(patch(registration.relyingPartyPath() + "/revoke")).andExpect(status().isNoContent());
-        read(put(registration.relyingPartyPath()), RELYING_PARTY.replace(
-            "\"email\":[\"contact@example.test\"]", "\"email\":null"));
-        read(put(registration.relyingPartyServicePath()), RELYING_PARTY_SERVICE.replace(
-            "\"serviceIdentifier\":\"service-1\",", ""));
-        read(put(registration.relyingPartyInstancePath()), RELYING_PARTY_INSTANCE);
-        assertTrue(read(get(registration.relyingPartyPath())).get("email").isEmpty());
-        assertTrue(read(get(registration.relyingPartyServicePath())).get("serviceIdentifier").isNull());
-        assertTrue(read(get(registration.relyingPartyInstancePath())).get("relyingPartyEaas").isEmpty());
+        request(put(registration.relyingPartyPath()), RELYING_PARTY.replace(
+            "\"email\":[\"contact@example.test\"]", "\"email\":null")).andExpect(status().isBadRequest());
+        request(put(registration.relyingPartyServicePath()), RELYING_PARTY_SERVICE.replace(
+            "\"serviceIdentifier\":\"service-1\",", "")).andExpect(status().isBadRequest());
+        request(put(registration.relyingPartyInstancePath()), RELYING_PARTY_INSTANCE).andExpect(status().isBadRequest());
+        assertEquals("contact@example.test", read(get(registration.relyingPartyPath())).at("/email/0").asString());
+        assertEquals("service-2", read(get(registration.relyingPartyServicePath())).get("serviceIdentifier").asString());
+        assertEquals("read", read(get(registration.relyingPartyInstancePath())).at("/relyingPartyEaas/0/intent").asString());
         assertFalse(read(get(registration.relyingPartyPath())).get("revokedAt").isNull());
-        assertTrue(read(get(registration.relyingPartyServicePath())).get("active").asBoolean());
-        assertTrue(read(get(registration.relyingPartyInstancePath())).get("active").asBoolean());
+        assertFalse(read(get(registration.relyingPartyServicePath())).get("active").asBoolean());
+        assertFalse(read(get(registration.relyingPartyInstancePath())).get("active").asBoolean());
         assertEquals(intendedUse.get("credentials"),
             read(get(registration.intendedUsesPath())).get(0).get("credentials"));
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
+    @Test
     @DisplayName("Should save party details without changing its services or registrations")
-    void shouldSavePartyDetailsWithoutChangingServicesOrRegistrations(boolean active) throws Exception {
+    void shouldSavePartyDetailsWithoutChangingServicesOrRegistrations() throws Exception {
         Registration registration = createRegistration();
         read(put(registration.relyingPartyPath()), RELYING_PARTY.replace(
             "\"email\":[\"contact@example.test\"]",
@@ -688,9 +783,7 @@ class V2ApiIntegrationTest {
         instance.setAccessCertificates(List.of(
             new AccessCertificate("test-ca", CertificatesGenerator.generateX509Certificate(), instance)));
         relyingPartyInstanceRepository.saveAndFlush(instance);
-        if (!active) {
-            request(patch(registration.relyingPartyPath() + "/revoke")).andExpect(status().isNoContent());
-        }
+        clearInvocations(certificateServiceClient);
         ObjectNode beforeRelyingParty = (ObjectNode) read(get(registration.relyingPartyPath()));
         ObjectNode beforeDetails = (ObjectNode) read(get("/v2/registrations/" + registration.relyingPartyInstanceId()));
         JsonNode beforeService = read(get(registration.relyingPartyServicePath()));
@@ -1035,31 +1128,20 @@ class V2ApiIntegrationTest {
         assertEquals(before, read(get(registration.relyingPartyInstancePath())));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"relying-parties", "services", "instances"})
-    @DisplayName("Should edit instance roles and EAA entries under inactive owners without reactivation")
-    void shouldEditInstanceRolesAndEaasUnderInactiveOwnersWithoutReactivation(String resource) throws Exception {
+    @Test
+    @DisplayName("Should edit instance roles and EAA entries under a suspended service")
+    void shouldEditInstanceRolesAndEaasUnderASuspendedService() throws Exception {
         Registration registration = createRegistration();
-        String ownerPath = switch (resource) {
-            case "relying-parties" -> registration.relyingPartyPath();
-            case "services" -> registration.relyingPartyServicePath();
-            default -> registration.relyingPartyInstancePath();
-        };
-        request(patch(ownerPath + (resource.equals("relying-parties") ? "/revoke" : "/deactivate")))
+        request(patch(registration.relyingPartyServicePath() + "/deactivate"))
             .andExpect(status().isNoContent());
         read(patch(registration.relyingPartyInstancePath() + "/eaas"),
             "{\"relyingPartyEaas\":[{\"namespace\":\"example\",\"intent\":\"read\"}]}");
         read(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}");
 
         JsonNode instance = read(get(registration.relyingPartyInstancePath()));
-        assertEquals(resource.equals("relying-parties"), instance.get("active").asBoolean());
+        assertTrue(instance.get("active").asBoolean());
         assertEquals("example", instance.at("/relyingPartyEaas/0/namespace").asString());
-        JsonNode owner = read(get(ownerPath));
-        if (resource.equals("relying-parties")) {
-            assertFalse(owner.get("revokedAt").isNull());
-        } else {
-            assertFalse(owner.get("active").asBoolean());
-        }
+        assertFalse(read(get(registration.relyingPartyServicePath())).get("active").asBoolean());
     }
 
     @ParameterizedTest
@@ -1308,12 +1390,12 @@ class V2ApiIntegrationTest {
             List.of(new ServiceReferenceResource(
                 List.of(new IdentifierResource("EUID", "NO-456")),
                 "service-2", "https://other-registry.example/wrp")),
-            true);
+            true, "active");
         ObjectNode relyingPartyRequest = objectMapper.valueToTree(expectedRelyingParty);
         relyingPartyRequest.remove(List.of("providerType", "supervisoryAuthority", "registryURI", "revokedAt"));
         relyingPartyRequest.put("isPSB", false);
         ObjectNode relyingPartyServiceRequest = objectMapper.valueToTree(expectedRelyingPartyService);
-        relyingPartyServiceRequest.remove("active");
+        relyingPartyServiceRequest.remove(List.of("active", "status"));
         relyingPartyServiceRequest.put("serviceTradeName", "Test service");
         request(put(registration.relyingPartyPath()), relyingPartyRequest.toString()).andExpect(status().isOk());
         request(put(registration.relyingPartyServicePath()), relyingPartyServiceRequest.toString())
@@ -1351,7 +1433,7 @@ class V2ApiIntegrationTest {
             () -> assertEquals(
                 new RegistrationDetailsResponse.RelyingPartyServiceDetails(
                     "service-1", null, "https://example.test/support", null, null,
-                    List.of(), List.of(), false, List.of(), List.of(), true),
+                    List.of(), List.of(), false, List.of(), List.of(), true, "active"),
                 objectMapper.treeToValue(
                     details.get("relyingPartyService"), RegistrationDetailsResponse.RelyingPartyServiceDetails.class)));
     }
@@ -1391,6 +1473,8 @@ class V2ApiIntegrationTest {
         request(get(otherCertificatePath)).andExpect(status().isNotFound());
         request(patch(otherCertificatePath + "/revoke")).andExpect(status().isNotFound());
 
+        when(certificateServiceClient.revokeCertificate(anyString(), anyInt(), anyString()))
+            .thenReturn(HttpStatus.NO_CONTENT);
         request(patch(registration.relyingPartyPath() + "/revoke"))
             .andExpect(status().isNoContent());
 
@@ -1402,7 +1486,7 @@ class V2ApiIntegrationTest {
         assertEquals(issuerCertificateId.toString(), searchResult.at("/issuerCertificateIds/0").asString());
         assertAll(
             () -> assertEquals(orgno, registrationDetails.get("orgno").asString()),
-            () -> assertTrue(registrationDetails.get("active").asBoolean()),
+            () -> assertFalse(registrationDetails.get("active").asBoolean()),
             () -> assertFalse(registrationDetails.at("/relyingParty/revokedAt").isNull()),
             () -> assertEquals("Issuer", registrationDetails.at("/relyingPartyEntitlements/0/displayName").asString()),
             () -> assertEquals(
@@ -1410,7 +1494,7 @@ class V2ApiIntegrationTest {
                 registrationDetails.at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString()),
             () -> assertEquals(accessCertificateId.toString(), registrationDetails.at("/accessCertificates/0/id").asString()),
             () -> assertEquals(issuerCertificateId.toString(), registrationDetails.at("/issuerCertificates/0/id").asString()));
-        verifyNoInteractions(certificateServiceClient);
+        verify(certificateServiceClient, times(2)).revokeCertificate(anyString(), anyInt(), anyString());
     }
 
     @Test
@@ -1561,12 +1645,10 @@ class V2ApiIntegrationTest {
                 + "\",\"credentialIssuerUrl\":\"https://stale.example.test\"}],\"relyingPartyEaas\":[]}")
             .andExpect(status().isBadRequest());
         assertEquals(2, read(get(registration.relyingPartyServicePath())).get("instanceIds").size());
-        request(patch(registration.relyingPartyInstancePath() + "/deactivate")).andExpect(status().isNoContent());
+        request(patch(registration.relyingPartyInstancePath() + "/revoke")).andExpect(status().isNoContent());
         assertTrue(read(get("/v2/credential-issuers")).toString().contains(issuerUrl));
-        request(patch(secondPath + "/deactivate")).andExpect(status().isNoContent());
+        request(patch(secondPath + "/revoke")).andExpect(status().isNoContent());
         assertFalse(read(get("/v2/credential-issuers")).toString().contains(issuerUrl));
-        request(patch(registration.relyingPartyInstancePath() + "/activate")).andExpect(status().isNoContent());
-        request(patch(secondPath + "/activate")).andExpect(status().isNoContent());
         setServiceIssuerUrl(registration, entitlement, "https://changed.example.test/Issuer");
         assertEquals("https://changed.example.test/Issuer", read(get(secondPath))
             .at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
@@ -1581,14 +1663,13 @@ class V2ApiIntegrationTest {
         assertEquals(entitlement, otherServiceUrls.get(0).get("entitlement").asString());
         assertTrue(otherServiceUrls.get(0).get("credentialIssuerUrl").isNull());
 
-        read(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}");
-        read(patch(secondPath + "/entitlements"), "{\"relyingPartyEntitlements\":[]}");
+        request(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}")
+            .andExpect(status().isBadRequest());
+        request(patch(secondPath + "/entitlements"), "{\"relyingPartyEntitlements\":[]}")
+            .andExpect(status().isBadRequest());
         assertFalse(read(get("/v2/credential-issuers")).toString().contains("changed.example.test"));
         assertTrue(read(get(registration.relyingPartyServicePath() + "/credential-issuer-urls"))
             .toString().contains("changed.example.test"));
-        read(patch(secondPath + "/entitlements"), roles);
-        assertEquals("https://changed.example.test/Issuer", read(get(secondPath))
-            .at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
         setServiceIssuerUrl(registration, entitlement, null);
         assertTrue(read(get(secondPath)).at("/relyingPartyEntitlements/0/credentialIssuerUrl").isNull());
         assertEquals(1, read(get(registration.relyingPartyServicePath() + "/credential-issuer-urls")).size());
@@ -1622,8 +1703,9 @@ class V2ApiIntegrationTest {
             assertEquals(before, read(get(path)));
         }
         request(patch(registration.relyingPartyPath() + "/revoke")).andExpect(status().isNoContent());
-        setServiceIssuerUrl(registration, "urn:test:retained", null);
-        assertTrue(read(get(path)).get(0).get("credentialIssuerUrl").isNull());
+        request(patch(path), "[{\"entitlement\":\"urn:test:retained\",\"credentialIssuerUrl\":null}]")
+            .andExpect(status().isBadRequest());
+        assertEquals(before, read(get(path)));
     }
 
     @Test
@@ -1667,7 +1749,7 @@ class V2ApiIntegrationTest {
         setServiceIssuerUrl(registration, role, "https://issuer.example.test");
 
         read(patch(registration.relyingPartyInstancePath() + "/entitlements"), roles);
-        request(patch(registration.relyingPartyInstancePath() + "/deactivate")).andExpect(status().isNoContent());
+        request(patch(registration.relyingPartyInstancePath() + "/revoke")).andExpect(status().isNoContent());
         definition.set("entitlements", objectMapper.valueToTree(List.of()));
         request(put(registration.relyingPartyServicePath()), definition.toString()).andExpect(status().isBadRequest());
         request(patch(registration.relyingPartyServicePath() + "/entitlements"), "{\"entitlements\":[]}")
@@ -1675,9 +1757,9 @@ class V2ApiIntegrationTest {
         assertEquals("https://issuer.example.test", read(get(urls)).at("/0/credentialIssuerUrl").asString());
         assertEquals(role, read(get(registration.relyingPartyServicePath())).at("/entitlements/0").asString());
         assertEquals(role, read(get(registration.relyingPartyInstancePath())).at("/relyingPartyEntitlements/0/entitlement").asString());
-        read(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}");
-        read(put(registration.relyingPartyServicePath()), definition.toString());
-        assertTrue(read(get(registration.relyingPartyServicePath())).get("entitlements").isEmpty());
+        request(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}")
+            .andExpect(status().isBadRequest());
+        assertEquals(role, read(get(registration.relyingPartyServicePath())).at("/entitlements/0").asString());
     }
 
     @Test

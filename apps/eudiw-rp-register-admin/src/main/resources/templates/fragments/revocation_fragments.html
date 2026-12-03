@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="nn">
+<body>
+<div th:fragment="confirmation(level, name, action, returnUrl)">
+    <button type="button" class="ds-button revocation-dialog-open" data-variant="secondary"
+            data-color="danger" hidden th:text="|Revoker ${level}|"></button>
+    <noscript>Du må slå på JavaScript for å revokere.</noscript>
+    <dialog class="ds-dialog revocation-dialog" aria-labelledby="revocation-dialog-title"
+            aria-describedby="revocation-dialog-description">
+        <div class="ds-dialog__block">
+            <h2 id="revocation-dialog-title" class="ds-heading" data-size="sm"
+                th:text="|Revoker ${level}: ${name}|"></h2>
+            <p id="revocation-dialog-description" class="ds-paragraph">
+                Revokasjonen er permanent og kan ikkje gjerast om.
+            </p>
+            <ul class="revocation-dialog-effects" th:if="${level == 'brukarstad'}">
+                <li>Alle tenestene til brukarstaden blir revokerte.</li>
+                <li>Alle instansane til tenestene blir revokerte.</li>
+                <li>Alle access- og issuer-sertifikata til instansane blir revokerte.</li>
+            </ul>
+            <ul class="revocation-dialog-effects" th:if="${level == 'teneste'}">
+                <li>Alle instansane til tenesta blir revokerte.</li>
+                <li>Alle access- og issuer-sertifikata til instansane blir revokerte.</li>
+            </ul>
+            <ul class="revocation-dialog-effects" th:if="${level == 'instans'}">
+                <li>Access- og issuer-sertifikata til instansen blir revokerte.</li>
+            </ul>
+        </div>
+        <div class="ds-dialog__block">
+            <form th:action="${action}" method="post">
+                <input type="hidden" name="returnUrl" th:value="${returnUrl}">
+                <button type="button" class="ds-button revocation-dialog-cancel"
+                        data-variant="tertiary" autofocus>Avbryt</button>
+                <button type="submit" class="ds-button" data-color="danger"
+                        th:text="|Revoker ${level}|"></button>
+            </form>
+        </div>
+    </dialog>
+</div>
+</body>
+</html>

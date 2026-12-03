@@ -8,6 +8,7 @@ import no.idporten.eudiw.rp.admin.service.exception.CertificateNotFoundException
 import no.idporten.eudiw.rp.admin.service.exception.IntendedUseRevocationUnconfirmedException;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
+import no.idporten.eudiw.rp.admin.service.exception.RevocationUnconfirmedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -99,6 +100,14 @@ public class AdminWebControllerAdvice {
     public ModelAndView handleAdminServiceException(AdminServiceException e) {
         log.error("Unhandled service-level exception", e);
         return new ModelAndView("error/5xx");
+    }
+
+    @ExceptionHandler(RevocationUnconfirmedException.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ModelAndView handleRevocationUnconfirmedException(RevocationUnconfirmedException exception) {
+        log.error("Cascade revocation outcome is unknown", exception);
+        return new ModelAndView("error/5xx", "writeOutcomeMessage",
+            "Vi kan ikkje stadfeste revokasjonen. Nokre sertifikat kan vere revokerte sjølv om registeret ikkje viser det. Gå tilbake og prøv revokasjonen på nytt.");
     }
 
     @ExceptionHandler(ResourceAccessException.class)

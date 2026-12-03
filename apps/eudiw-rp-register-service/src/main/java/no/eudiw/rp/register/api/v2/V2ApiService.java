@@ -133,13 +133,16 @@ public class V2ApiService {
     ) {
         WalletRelyingParty relyingParty = walletRelyingPartyRepository.findByIdForUpdate(relyingPartyId)
             .orElseThrow(() -> new NotFoundException("RelyingParty not found"));
+        requireNotRevoked(relyingParty);
 
         String previousName = relyingParty.getName();
         boolean previousPSB = relyingParty.isPSB();
         request.update(relyingParty);
         if (!Objects.equals(previousName, relyingParty.getName()) || previousPSB != relyingParty.isPSB()) {
             relyingParty.getServices().stream()
+                .filter(service -> !WalletRelyingPartyService.STATUS_REVOKED.equals(service.getStatus()))
                 .flatMap(service -> service.getRelyingPartyInstances().stream())
+                .filter(RelyingPartyInstance::isActive)
                 .forEach(RelyingPartyInstance::setUpdated);
         }
 
@@ -155,6 +158,7 @@ public class V2ApiService {
     ) {
         WalletRelyingParty relyingParty = walletRelyingPartyRepository.findByIdForUpdate(relyingPartyId)
             .orElseThrow(() -> new NotFoundException("RelyingParty not found"));
+        requireNotRevoked(relyingParty);
 
         String tradeName = request.tradeName();
         relyingParty.setTradeName(tradeName == null || tradeName.isBlank() ? null : tradeName.strip());
@@ -215,9 +219,7 @@ public class V2ApiService {
     public List<RelyingPartyEntitlementResource> patchCredentialIssuerUrls(
         UUID serviceId, List<RelyingPartyEntitlementResource> request
     ) {
-        walletRelyingPartyRepository.findByServiceIdForUpdate(serviceId)
-            .orElseThrow(() -> new NotFoundException("Service not found"));
-        WalletRelyingPartyService service = findRelyingPartyService(serviceId);
+        WalletRelyingPartyService service = findEditableRelyingPartyServiceForUpdate(serviceId);
 
         long distinctRoles = request.stream().map(RelyingPartyEntitlementResource::entitlement).distinct().count();
 
@@ -236,9 +238,7 @@ public class V2ApiService {
     public RelyingPartyServiceResponse patchServiceEntitlements(
         UUID serviceId, RelyingPartyServiceEntitlementsRequest request
     ) {
-        walletRelyingPartyRepository.findByServiceIdForUpdate(serviceId)
-            .orElseThrow(() -> new NotFoundException("Service not found"));
-        WalletRelyingPartyService service = findRelyingPartyService(serviceId);
+        WalletRelyingPartyService service = findEditableRelyingPartyServiceForUpdate(serviceId);
         Set<String> requestedEntitlements = new HashSet<>(request.entitlements());
 
         if (requestedEntitlements.size() != request.entitlements().size()) {
@@ -294,10 +294,8 @@ public class V2ApiService {
         UUID relyingPartyServiceId,
         RelyingPartyServiceRequest request
     ) {
-        walletRelyingPartyRepository.findByServiceIdForUpdate(relyingPartyServiceId)
-            .orElseThrow(() -> new NotFoundException("Service not found"));
-
-        WalletRelyingPartyService relyingPartyService = findRelyingPartyService(relyingPartyServiceId);
+        WalletRelyingPartyService relyingPartyService =
+            findEditableRelyingPartyServiceForUpdate(relyingPartyServiceId);
 
         if (request.entitlements() != null) {
             this.relyingPartyService.validateServiceEntitlements(relyingPartyService, request.entitlements());
@@ -314,10 +312,8 @@ public class V2ApiService {
         UUID relyingPartyServiceId,
         RelyingPartyServiceInformationRequest request
     ) {
-        walletRelyingPartyRepository.findByServiceIdForUpdate(relyingPartyServiceId)
-            .orElseThrow(() -> new NotFoundException("Service not found"));
-
-        WalletRelyingPartyService relyingPartyService = findRelyingPartyService(relyingPartyServiceId);
+        WalletRelyingPartyService relyingPartyService =
+            findEditableRelyingPartyServiceForUpdate(relyingPartyServiceId);
         request.update(relyingPartyService);
 
         return RelyingPartyServiceResponse.from(
@@ -593,7 +589,13 @@ public class V2ApiService {
         walletRelyingPartyRepository.findByInstanceIdForUpdate(relyingPartyInstanceId)
             .orElseThrow(() -> new NotFoundException("RelyingPartyInstance not found"));
 
-        return findRelyingPartyInstance(relyingPartyInstanceId);
+        RelyingPartyInstance instance = findRelyingPartyInstance(relyingPartyInstanceId);
+        requireNotRevoked(instance.getWalletRelyingPartyService());
+        if (!instance.isActive()) {
+            throw new BadRequestException("A revoked instance cannot be changed");
+        }
+
+        return instance;
     }
 
     private void validateCredentialIssuerUrls(
@@ -627,6 +629,28 @@ public class V2ApiService {
     private WalletRelyingPartyService findRelyingPartyService(UUID relyingPartyServiceId) {
         return walletRelyingPartyServiceRepository.findById(relyingPartyServiceId)
             .orElseThrow(() -> new NotFoundException("Service not found"));
+    }
+
+    private WalletRelyingPartyService findEditableRelyingPartyServiceForUpdate(UUID relyingPartyServiceId) {
+        walletRelyingPartyRepository.findByServiceIdForUpdate(relyingPartyServiceId)
+            .orElseThrow(() -> new NotFoundException("Service not found"));
+        WalletRelyingPartyService service = findRelyingPartyService(relyingPartyServiceId);
+        requireNotRevoked(service);
+
+        return service;
+    }
+
+    private void requireNotRevoked(WalletRelyingPartyService service) {
+        requireNotRevoked(service.getWalletRelyingParty());
+        if (WalletRelyingPartyService.STATUS_REVOKED.equals(service.getStatus())) {
+            throw new BadRequestException("A revoked service cannot be changed");
+        }
+    }
+
+    private void requireNotRevoked(WalletRelyingParty relyingParty) {
+        if (!relyingParty.isUsable()) {
+            throw new BadRequestException("A revoked relying party cannot be changed");
+        }
     }
 
     private WalletRelyingPartyService findActiveRelyingPartyServiceForUpdate(UUID relyingPartyServiceId) {

@@ -21,9 +21,10 @@
             <div class="registration-title">
                 <h1 class="ds-heading break-word" data-size="xl">Instans</h1>
                 <span class="ds-tag"
-                      th:with="partyRevoked=${relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null}"
-                      th:attr="data-color=${partyRevoked or !relyingPartyResource.active ? 'danger' : 'success'}"
-                      th:text="${partyRevoked ? 'Revokert' : (relyingPartyResource.active ? 'Aktiv' : 'Inaktiv')}"></span>
+                      th:with="partyRevoked=${relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null},
+                               serviceInactive=${relyingPartyResource.relyingPartyService != null and !relyingPartyResource.relyingPartyService.active}"
+                      th:attr="data-color=${partyRevoked or !relyingPartyResource.active or serviceInactive ? 'danger' : 'success'}"
+                      th:text="${partyRevoked or !relyingPartyResource.active ? 'Revokert' : (serviceInactive ? 'Tenesta er ikkje aktiv' : 'Aktiv')}"></span>
             </div>
         </div>
 

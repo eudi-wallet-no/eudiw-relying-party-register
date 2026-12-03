@@ -14,8 +14,13 @@
     <div class="overview-cards">
         <section class="ds-card registration-card" aria-labelledby="party-heading">
             <div class="ds-card__block">
-                <th:block th:replace="~{fragments/administration_fragments :: section_bar('party-heading', 'Om brukarstaden', 'Rediger brukarstaden',
-                    @{/relying-party/edit/{id}(id=${relyingPartyId},returnUrl=${searchUrlAttr})})}"></th:block>
+                <th:block th:if="${relyingParty.revokedAt == null}">
+                    <th:block th:replace="~{fragments/administration_fragments :: section_bar('party-heading', 'Om brukarstaden', 'Rediger brukarstaden',
+                        @{/relying-party/edit/{id}(id=${relyingPartyId},returnUrl=${searchUrlAttr})})}"></th:block>
+                </th:block>
+                <th:block th:unless="${relyingParty.revokedAt == null}">
+                    <th:block th:replace="~{fragments/administration_fragments :: section_bar('party-heading', 'Om brukarstaden', null, null)}"></th:block>
+                </th:block>
             </div>
             <div class="ds-card__block">
                 <span th:if="${relyingParty.revokedAt != null}" class="ds-tag fit-width" data-color="danger">Revokert</span>
@@ -38,16 +43,13 @@
             </div>
             <div class="ds-card__block">
                 <p class="ds-paragraph">
-                    Deaktivering revokerer brukarstaden permanent. Då kan ingen av instansane få nye sertifikat.
-                    Eksisterande sertifikat må tilbakekallast separat. Deaktiveringa kan ikkje gjerast om.
+                    Revokasjon av brukarstaden revokerer også tilhøyrande tenester, instansar og sertifikat.
                 </p>
                 <p th:if="${relyingParty.revokedAt != null}" class="ds-paragraph"
                    th:text="|Brukarstaden er revokert ${relyingParty.revokedAt}.|"></p>
-                <form th:if="${relyingParty.revokedAt == null}" th:action="@{|/relying-party/revoke/${relyingPartyId}|}"
-                      method="post" class="confirm-party-revocation">
-                    <input type="hidden" name="returnUrl" th:value="${searchUrlAttr}">
-                    <button type="submit" class="ds-button" data-variant="secondary" data-color="danger">Deaktiver brukarstaden</button>
-                </form>
+                <th:block th:if="${relyingParty.revokedAt == null}">
+                    <div th:replace="~{fragments/revocation_fragments :: confirmation('brukarstad', ${partyName}, @{|/relying-party/revoke/${relyingPartyId}|}, ${searchUrlAttr})}"></div>
+                </th:block>
             </div>
         </section>
     </div>

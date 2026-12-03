@@ -34,7 +34,8 @@ public record RelyingPartyServiceResponse(
     long createdMs,
     long lastUpdatedMs,
     @JsonProperty("instanceIds") List<UUID> relyingPartyInstanceIds,
-    List<UUID> intendedUseIds
+    List<UUID> intendedUseIds,
+    String status
 ) {
     public static RelyingPartyServiceResponse from(WalletRelyingPartyService relyingPartyService) {
         return new RelyingPartyServiceResponse(
@@ -60,7 +61,8 @@ public record RelyingPartyServiceResponse(
             relyingPartyService.getCreatedMs(),
             relyingPartyService.getLastUpdatedMs(),
             relyingPartyService.getRelyingPartyInstances().stream().map(RelyingPartyInstance::getId).toList(),
-            relyingPartyService.getIntendedUses().stream().map(IntendedUse::getId).toList()
+            relyingPartyService.getIntendedUses().stream().map(IntendedUse::getId).toList(),
+            relyingPartyService.getStatus()
         );
     }
 

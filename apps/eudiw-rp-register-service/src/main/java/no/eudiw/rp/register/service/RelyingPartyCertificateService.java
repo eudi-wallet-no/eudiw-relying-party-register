@@ -148,6 +148,9 @@ public class RelyingPartyCertificateService {
 
     @Transactional
     public void revokeAccessCertificate(UUID certificateId, UUID relyingPartyId) {
+        walletRelyingPartyRepository.findByInstanceIdForUpdate(relyingPartyId)
+            .orElseThrow(() -> new NotFoundException("Certificate holder does not exist"));
+
         AccessCertificate certificate = accessCertificateRepository
                 .findByIdAndRelyingPartyId(certificateId, relyingPartyId)
                 .orElseThrow(() -> new NotFoundException(
@@ -171,9 +174,9 @@ public class RelyingPartyCertificateService {
 
     @Transactional
     public void revokeIssuerCertificate(UUID certificateId, UUID relyingPartyId) {
-        if (!relyingPartyRepository.existsById(relyingPartyId)) {
-            throw new NotFoundException("Certificate holder with id " + relyingPartyId + " does not exist");
-        }
+        walletRelyingPartyRepository.findByInstanceIdForUpdate(relyingPartyId)
+            .orElseThrow(() -> new NotFoundException("Certificate holder does not exist"));
+
         IssuerCertificate certificate = issuerCertificateRepository
                 .findByIdAndRelyingPartyInstanceId(certificateId, relyingPartyId)
                 .orElseThrow(() -> new NotFoundException(

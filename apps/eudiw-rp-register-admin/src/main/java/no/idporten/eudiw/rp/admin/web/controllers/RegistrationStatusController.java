@@ -1,16 +1,11 @@
 package no.idporten.eudiw.rp.admin.web.controllers;
 
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
-import no.idporten.eudiw.rp.admin.web.form.RegistrationStatusForm;
 import no.idporten.eudiw.rp.admin.web.security.UserAuthorityService;
 import no.idporten.logging.audit.Audit;
-import no.idporten.logging.audit.AuditIgnore;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
-import org.springframework.validation.BindingResult;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -27,21 +22,17 @@ public class RegistrationStatusController {
     private final RelyingPartiesService relyingPartiesService;
     private final UserAuthorityService userAuthorityService;
 
-    @Audit(auditId = "REGISTRATION-STATUS-UPDATED", includeResult = false, includeParameters = false)
-    @PostMapping("/admin/status/{id}")
-    public ModelAndView updateStatus(
+    @Audit(auditId = "REGISTRATION-REVOKED", includeResult = false, includeParameters = false)
+    @PostMapping("/admin/status/{id}/revoke")
+    public ModelAndView revoke(
         @PathVariable UUID id,
-        @ModelAttribute @Valid RegistrationStatusForm form,
-        @AuditIgnore BindingResult bindingResult,
         @RequestParam(defaultValue = "/search") String returnUrl
     ) {
         userAuthorityService.assertUserHasAdminAuthority();
         var registration = relyingPartiesService.get(id);
         userAuthorityService.assertUserHasAccessTo(registration.orgno());
 
-        if (!bindingResult.hasErrors() && form.getActive() != registration.active()) {
-            relyingPartiesService.updateInstanceStatus(registration.id(), form.getActive());
-        }
+        relyingPartiesService.revokeInstance(registration.id());
         String detailsUrl = UriComponentsBuilder.fromPath("/details/{id}")
             .queryParam("returnUrl", "{returnUrl}")
             .encode()

@@ -14,12 +14,16 @@ document.querySelectorAll(".confirm-intended-use-revocation").forEach(form => {
     });
 });
 
-document.querySelectorAll(".confirm-party-revocation").forEach(form => {
-    form.addEventListener("submit", event => {
-        if (!window.confirm(
-            "Vil du deaktivere brukarstaden? Deaktiveringa revokerer brukarstaden permanent og kan ikkje gjerast om."
-        )) {
-            event.preventDefault();
-        }
-    });
+document.querySelectorAll(".revocation-dialog-open").forEach(button => {
+    const dialog = button.parentElement.querySelector(".revocation-dialog");
+    const cancel = dialog.querySelector(".revocation-dialog-cancel");
+
+    if (typeof dialog.showModal !== "function") {
+        return;
+    }
+
+    button.addEventListener("click", () => dialog.showModal());
+    cancel.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => button.focus());
+    button.hidden = false;
 });

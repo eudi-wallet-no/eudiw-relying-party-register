@@ -91,40 +91,35 @@ class V2RegistrationStatusIntegrationTest {
         issuerCertificateRepository.deleteAll();
         relyingPartyInstanceRepository.deleteAll();
         walletRelyingPartyRepository.deleteAll();
+        when(certificateServiceClient.revokeCertificate(anyString(), anyInt(), anyString()))
+            .thenReturn(HttpStatus.NO_CONTENT);
     }
 
     @Test
-    @DisplayName("Should activate and deactivate registration levels independently")
-    void shouldActivateAndDeactivateRegistrationLevelsIndependently() throws Exception {
+    @DisplayName("Should preserve instance and certificate status when a service is suspended and activated")
+    void shouldPreserveInstanceAndCertificateStatusWhenAServiceIsSuspendedAndActivated() throws Exception {
         Registration registration = createRegistration();
-
-        changeRegistrationStatus("/v2/instances/%s/deactivate".formatted(registration.relyingPartyInstance().getId()));
-
-        assertRegistrationStatus(registration, true, true, false, true, true, true);
 
         changeRegistrationStatus("/v2/services/%s/deactivate".formatted(registration.walletRelyingPartyService().getId()));
 
-        assertRegistrationStatus(registration, true, false, false, false, true, true);
+        assertRegistrationStatus(registration, true, false, true, true, true, true);
         var suspendedService = walletRelyingPartyServiceRepository
             .findById(registration.walletRelyingPartyService().getId()).orElseThrow();
         assertEquals(WalletRelyingPartyService.STATUS_SUSPENDED, suspendedService.getStatus());
         assertEquals(LocalDate.now(ZoneOffset.UTC), suspendedService.getSuspendedAt());
         changeRegistrationStatus("/v2/services/%s/activate".formatted(registration.walletRelyingPartyService().getId()));
 
-        assertRegistrationStatus(registration, true, true, false, false, true, true);
+        assertRegistrationStatus(registration, true, true, true, true, true, true);
         var reactivatedService = walletRelyingPartyServiceRepository.findById(suspendedService.getId()).orElseThrow();
         assertEquals(WalletRelyingPartyService.STATUS_ACTIVE, reactivatedService.getStatus());
         assertNull(reactivatedService.getSuspendedAt());
 
-        changeRegistrationStatus("/v2/instances/%s/activate".formatted(registration.relyingPartyInstance().getId()));
-
-        assertRegistrationStatus(registration, true, true, true, false, true, true);
-
+        verifyNoInteractions(certificateServiceClient);
     }
 
     @Test
-    @DisplayName("Should revoke a party without changing its services or instances")
-    void shouldRevokeAPartyWithoutChangingItsServicesOrInstances() throws Exception {
+    @DisplayName("Should revoke a party and its services, instances and certificates")
+    void shouldRevokeAPartyAndItsServicesInstancesAndCertificates() throws Exception {
         Registration registration = createRegistration();
         UUID partyId = registration.walletRelyingParty().getId();
         String path = "/v2/relying-parties/%s".formatted(partyId);
@@ -132,9 +127,14 @@ class V2RegistrationStatusIntegrationTest {
         changeRegistrationStatus(path + "/revoke");
         var party = walletRelyingPartyRepository.findById(partyId).orElseThrow();
         assertEquals(LocalDate.now(ZoneOffset.UTC), party.getRevokedAt());
-        assertRegistrationStatus(registration, false, true, true, true, true, true);
+        assertRegistrationStatus(registration, false, false, false, false, false, false);
+        assertEquals(0, accessCertificateRepository.findById(registration.accessCertificate().getId())
+            .orElseThrow().getRevocationStatus());
+        assertEquals(0, issuerCertificateRepository.findById(registration.issuerCertificate().getId())
+            .orElseThrow().getRevocationStatus());
 
         changeRegistrationStatus(path + "/revoke");
+        verify(certificateServiceClient, times(2)).revokeCertificate(anyString(), anyInt(), anyString());
         assertEquals(party.getRevokedAt(), walletRelyingPartyRepository.findById(partyId).orElseThrow().getRevokedAt());
         mockMvc.perform(get(path).header(API_KEY_HEADER, API_KEY))
             .andExpect(status().isOk())
@@ -159,7 +159,7 @@ class V2RegistrationStatusIntegrationTest {
 
         mockMvc.perform(patch("/v2/instances/%s/activate".formatted(registration.relyingPartyInstance().getId()))
                 .header(API_KEY_HEADER, API_KEY))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         assertFalse(isWalletRelyingPartyActive(registration));
         assertFalse(isWalletRelyingPartyServiceActive(registration));
@@ -173,10 +173,11 @@ class V2RegistrationStatusIntegrationTest {
         String path = switch (level) {
             case WALLET_RELYING_PARTY -> "/v2/relying-parties/%s/revoke".formatted(registration.walletRelyingParty().getId());
             case WALLET_RELYING_PARTY_SERVICE -> "/v2/services/%s/deactivate".formatted(registration.walletRelyingPartyService().getId());
-            case RELYING_PARTY_INSTANCE -> "/v2/instances/%s/deactivate".formatted(registration.relyingPartyInstance().getId());
+            case RELYING_PARTY_INSTANCE -> "/v2/instances/%s/revoke".formatted(registration.relyingPartyInstance().getId());
         };
         changeRegistrationStatus(path);
 
+        clearInvocations(certificateServiceClient);
         assertCertificateRequestsRejected(registration);
     }
 
@@ -227,23 +228,75 @@ class V2RegistrationStatusIntegrationTest {
 
     @ParameterizedTest
     @EnumSource(RegistrationLevel.class)
-    void deactivationPreservesBothUnrevokedAndAlreadyRevokedCertificates(RegistrationLevel level) throws Exception {
+    @DisplayName("Should revoke remaining certificates and preserve previously revoked certificates")
+    void shouldRevokeRemainingCertificatesAndPreservePreviouslyRevokedCertificates(RegistrationLevel level) throws Exception {
         Registration registration = createRegistration();
         registration.issuerCertificate().revoke(1);
         issuerCertificateRepository.saveAndFlush(registration.issuerCertificate());
         String path = switch (level) {
             case WALLET_RELYING_PARTY -> "/v2/relying-parties/%s/revoke".formatted(registration.walletRelyingParty().getId());
-            case WALLET_RELYING_PARTY_SERVICE -> "/v2/services/%s/deactivate".formatted(registration.walletRelyingPartyService().getId());
-            case RELYING_PARTY_INSTANCE -> "/v2/instances/%s/deactivate".formatted(registration.relyingPartyInstance().getId());
+            case WALLET_RELYING_PARTY_SERVICE -> "/v2/services/%s/revoke".formatted(registration.walletRelyingPartyService().getId());
+            case RELYING_PARTY_INSTANCE -> "/v2/instances/%s/revoke".formatted(registration.relyingPartyInstance().getId());
         };
 
         changeRegistrationStatus(path);
 
-        assertEquals(-1, relyingPartyCertificateService.getCertificate(
+        assertEquals(0, relyingPartyCertificateService.getCertificate(
             registration.accessCertificate().getId(), registration.relyingPartyInstance().getId()).getRevocationStatus());
         assertEquals(1, relyingPartyCertificateService.getIssuerCertificate(
             registration.issuerCertificate().getId(), registration.relyingPartyInstance().getId()).getRevocationStatus());
-        verifyNoInteractions(certificateServiceClient);
+        verify(certificateServiceClient).revokeCertificate(anyString(), anyInt(), anyString());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RegistrationLevel.class)
+    @DisplayName("Should revoke only the selected hierarchy")
+    void shouldRevokeOnlyTheSelectedHierarchy(RegistrationLevel level) throws Exception {
+        Registration registration = createRegistration();
+        String path = switch (level) {
+            case WALLET_RELYING_PARTY -> "/v2/relying-parties/%s/revoke".formatted(registration.walletRelyingParty().getId());
+            case WALLET_RELYING_PARTY_SERVICE -> "/v2/services/%s/revoke".formatted(registration.walletRelyingPartyService().getId());
+            case RELYING_PARTY_INSTANCE -> "/v2/instances/%s/revoke".formatted(registration.relyingPartyInstance().getId());
+        };
+
+        changeRegistrationStatus(path);
+
+        assertRegistrationStatus(registration,
+            level != RegistrationLevel.WALLET_RELYING_PARTY,
+            level == RegistrationLevel.RELYING_PARTY_INSTANCE,
+            false,
+            level == RegistrationLevel.RELYING_PARTY_INSTANCE,
+            level != RegistrationLevel.WALLET_RELYING_PARTY,
+            level != RegistrationLevel.WALLET_RELYING_PARTY);
+    }
+
+    @Test
+    @DisplayName("Should allow retry after a certificate authority failure")
+    void shouldAllowRetryAfterACertificateAuthorityFailure() throws Exception {
+        Registration registration = createRegistration();
+        String path = "/v2/instances/%s/revoke".formatted(registration.relyingPartyInstance().getId());
+        when(certificateServiceClient.revokeCertificate(anyString(), anyInt(), anyString()))
+            .thenReturn(HttpStatus.NO_CONTENT, HttpStatus.INTERNAL_SERVER_ERROR, HttpStatus.NO_CONTENT, HttpStatus.NO_CONTENT);
+
+        mockMvc.perform(patch(path).header(API_KEY_HEADER, API_KEY))
+            .andExpect(status().isInternalServerError())
+            .andExpect(jsonPath("$.error_description")
+                .value("Revocation failed. Some certificates may already be revoked. Retry the same revocation."));
+
+        assertTrue(isRelyingPartyInstanceActive(registration));
+        assertEquals(-1, accessCertificateRepository.findById(registration.accessCertificate().getId())
+            .orElseThrow().getRevocationStatus());
+        assertEquals(-1, issuerCertificateRepository.findById(registration.issuerCertificate().getId())
+            .orElseThrow().getRevocationStatus());
+
+        changeRegistrationStatus(path);
+
+        assertFalse(isRelyingPartyInstanceActive(registration));
+        assertEquals(0, accessCertificateRepository.findById(registration.accessCertificate().getId())
+            .orElseThrow().getRevocationStatus());
+        assertEquals(0, issuerCertificateRepository.findById(registration.issuerCertificate().getId())
+            .orElseThrow().getRevocationStatus());
+        verify(certificateServiceClient, times(4)).revokeCertificate(anyString(), anyInt(), anyString());
     }
 
     @ParameterizedTest
@@ -270,10 +323,8 @@ class V2RegistrationStatusIntegrationTest {
     @DisplayName("Should read and revoke both certificate types through V2 when the entire hierarchy is inactive")
     void shouldReadAndRevokeCertificatesThroughV2ForInactiveRegistration() throws Exception {
         Registration registration = createRegistration();
-        changeRegistrationStatus("/v2/relying-parties/%s/revoke".formatted(registration.walletRelyingParty().getId()));
-        assertRegistrationStatus(registration, false, true, true, true, true, true);
-        when(certificateServiceClient.revokeCertificate(anyString(), anyInt(), anyString()))
-            .thenReturn(HttpStatus.NO_CONTENT);
+        changeRegistrationStatus("/v2/services/%s/deactivate".formatted(registration.walletRelyingPartyService().getId()));
+        assertRegistrationStatus(registration, true, false, true, true, true, true);
 
         for (String certificateType : List.of("access", "issuer")) {
             UUID certificateId = certificateType.equals("access")
@@ -341,9 +392,11 @@ class V2RegistrationStatusIntegrationTest {
         verifyNoInteractions(certificateServiceClient);
     }
 
-    @Test
-    void requiresApiKeyForV2StatusOperations() throws Exception {
-        mockMvc.perform(patch("/v2/relying-parties/%s/revoke".formatted(java.util.UUID.randomUUID())))
+    @ParameterizedTest
+    @ValueSource(strings = {"/v2/relying-parties/%s/revoke", "/v2/services/%s/revoke", "/v2/instances/%s/revoke"})
+    @DisplayName("Should require an API key to revoke a registration")
+    void shouldRequireAnApiKeyToRevokeARegistration(String path) throws Exception {
+        mockMvc.perform(patch(path.formatted(UUID.randomUUID())))
             .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(certificateServiceClient);

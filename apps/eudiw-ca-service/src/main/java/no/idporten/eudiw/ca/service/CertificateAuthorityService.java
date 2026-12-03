@@ -37,6 +37,7 @@ import org.bouncycastle.pkcs.jcajce.JcaPKCS10CertificationRequestBuilder;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayInputStream;
@@ -310,17 +311,19 @@ public class CertificateAuthorityService {
     }
 
 
+    @Transactional
     public void revokeCertificate(CertificateAuthority certificateAuthority, X509Certificate certificate, CRLReason reason) {
         revokeCertificate(certificateAuthority, SerialNumberUtils.convertToString(certificate.getSerialNumber()), reason.getValue().intValue());
     }
 
+    @Transactional
     public void revokeCertificate(CertificateAuthority certificateAuthority, String serialNumber, int reason) {
         Certificate issuedCertificate = certificateRepository.findByIssuerCaAndSerialNo(certificateAuthority.getId(), serialNumber);
         if (issuedCertificate == null) {
             throw new CertificateAuthorityException("invalid_request", "Cannot revoke unknown certificate", HttpStatus.BAD_REQUEST);
         }
         if (issuedCertificate.isRevoked()) {
-            throw new CertificateAuthorityException("invalid_request", "Cannot revoke revoked certificate", HttpStatus.BAD_REQUEST);
+            return;
         }
         issuedCertificate.revoke(reason);
         certificateRepository.saveAndFlush(issuedCertificate);

@@ -8,6 +8,9 @@ import no.idporten.eudiw.rp.admin.web.resource.certificates.RelyingPartyCertific
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
+import no.idporten.eudiw.rp.admin.service.exception.RevocationUnconfirmedException;
+import no.idporten.eudiw.rp.admin.exception.AdminServiceException;
+import org.springframework.web.client.RestClientException;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.resource.PagedResponse;
@@ -215,18 +218,27 @@ public class V2RegisterClient {
         return instances;
     }
 
-    public void updateInstanceStatus(UUID instanceId, boolean active) {
-        restClient.patch()
-            .uri("/instances/{id}/{action}", instanceId, active ? "activate" : "deactivate")
-            .retrieve()
-            .toBodilessEntity();
+    public void revokeInstance(UUID instanceId) {
+        revoke("/instances/{id}/revoke", instanceId);
+    }
+
+    public void revokeService(UUID serviceId) {
+        revoke("/services/{id}/revoke", serviceId);
     }
 
     public void revokeRelyingParty(UUID relyingPartyId) {
-        restClient.patch()
-            .uri("/relying-parties/{id}/revoke", relyingPartyId)
-            .retrieve()
-            .toBodilessEntity();
+        revoke("/relying-parties/{id}/revoke", relyingPartyId);
+    }
+
+    private void revoke(String path, UUID id) {
+        try {
+            restClient.patch()
+                .uri(path, id)
+                .retrieve()
+                .toBodilessEntity();
+        } catch (AdminServiceException | RestClientException exception) {
+            throw new RevocationUnconfirmedException(exception);
+        }
     }
 
     public void updateInstanceRoles(UUID instanceId, InstanceRolesRequest request) {
@@ -402,7 +414,8 @@ public class V2RegisterClient {
                                  List<RelyingPartyResource.ProvidedAttestationDetails> providesAttestations,
                                  @JsonProperty("isIntermediary") Boolean isIntermediary,
                                  List<RelyingPartyResource.ServiceReferenceDetails> usesIntermediaries,
-                                 List<RelyingPartyResource.ServiceReferenceDetails> servedWRPServices) {
+                                 List<RelyingPartyResource.ServiceReferenceDetails> servedWRPServices,
+                                 String status) {
 
         public ServiceSummary {
             entitlements = entitlements == null ? List.of() : entitlements;

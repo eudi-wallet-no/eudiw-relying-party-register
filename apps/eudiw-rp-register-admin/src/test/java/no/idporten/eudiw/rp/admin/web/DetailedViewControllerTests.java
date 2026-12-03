@@ -181,8 +181,7 @@ public class DetailedViewControllerTests {
                 () -> assertFalse(overview.contains(servicePath + "/purposes/" + activePurpose.id() + "/revoke")),
                 () -> assertFalse(overview.contains(servicePath + "/purposes/" + revokedPurpose.id() + "/revoke")),
                 () -> assertFalse(overview.contains("aria-label=\"Revoker føremålet Personal ID\"")),
-                () -> assertFalse(overview.contains("confirm-intended-use-revocation")),
-                () -> assertFalse(overview.contains("/js/confirm_revocation")));
+                () -> assertFalse(overview.contains("confirm-intended-use-revocation")));
         }
 
         @ParameterizedTest
@@ -203,7 +202,7 @@ public class DetailedViewControllerTests {
             when(mockRelyingPartiesService.getService(serviceId)).thenReturn(
                 new V2RegisterClient.ServiceSummary(serviceId, partyId, "Service name", null, null, List.of(),
                     partyRevoked, List.of(), null, null, List.of(), List.of(), List.of(), false,
-                    List.of(), List.of()));
+                    List.of(), List.of(), partyRevoked ? "active" : "suspended"));
 
             var overview = html(servicePath(registration));
 
@@ -291,7 +290,7 @@ public class DetailedViewControllerTests {
                     List.of(new RelyingPartyResource.ServiceReferenceDetails(
                         List.of(new RelyingPartyResource.IdentifierDetails("EUID", "NO-456")),
                         "service-2", "https://registry.example.test/wrp")),
-                    true))
+                    true, "active"))
                 .withIntendedUses(List.of(
                     new RelyingPartyResource.IntendedUseDetails(
                         UUID.randomUUID(),
@@ -317,7 +316,7 @@ public class DetailedViewControllerTests {
                 List.of(new RelyingPartyResource.ProvidedAttestationDetails("jwt", "attestation")),
                 true, List.of(), List.of(new RelyingPartyResource.ServiceReferenceDetails(
                     List.of(new RelyingPartyResource.IdentifierDetails("EUID", "NO-456")),
-                    "service-2", "https://registry.example.test/wrp")));
+                    "service-2", "https://registry.example.test/wrp")), "active");
             var relyingParty = relyingPartyResource.relyingParty();
             when(mockRelyingPartiesService.getRelyingPartyInformation(relyingPartyResource.relyingPartyId()))
                 .thenReturn(new V2RegisterClient.RelyingParty(

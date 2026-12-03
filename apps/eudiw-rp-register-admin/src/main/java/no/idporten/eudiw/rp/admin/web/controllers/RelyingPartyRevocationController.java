@@ -29,4 +29,19 @@ public class RelyingPartyRevocationController {
 
         return new ModelAndView("redirect:" + AdministrationNavigation.partyUrl(relyingParty.id(), returnUrl));
     }
+
+    @Audit(auditId = "SERVICE-REVOKED", includeResult = false, includeParameters = false)
+    @PostMapping("/relying-parties/{relyingPartyId}/services/{serviceId}/revoke")
+    public ModelAndView revokeService(
+        @PathVariable UUID relyingPartyId,
+        @PathVariable UUID serviceId,
+        @RequestParam(defaultValue = "/search") String returnUrl
+    ) {
+        var context = AdministrationAccess.authorizedServiceContext(
+            relyingPartiesService, userAuthorityService, relyingPartyId, serviceId);
+
+        relyingPartiesService.revokeService(context.service().id());
+
+        return new ModelAndView("redirect:" + AdministrationNavigation.serviceUrl(relyingPartyId, serviceId, returnUrl));
+    }
 }
