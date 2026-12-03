@@ -1,22 +1,24 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="nn">
 <body>
-<section th:fragment="registration_status(status, revokedMessage, suspendedMessage, explanation, level, name, action, returnUrl, revocationSuccess)"
+<div th:fragment="registration_status_messages(status, revokedMessage, suspendedMessage, explanation, revocationSuccess)"
+     class="registration-status-messages">
+    <p class="ds-alert" data-color="success" role="status"
+       th:if="${revocationSuccess != null}" th:text="${revocationSuccess}"></p>
+    <p class="ds-alert" role="status"
+       th:with="revoked=${status == 'revoked'}, suspended=${status == 'suspended'}"
+       th:attr="data-color=${revoked ? 'danger' : (suspended ? 'warning' : 'info')}"
+       th:text="${revoked ? revokedMessage : (suspended ? suspendedMessage : explanation)}"></p>
+    <p th:if="${status == 'suspended'}" class="ds-paragraph" th:text="${explanation}"></p>
+</div>
+
+<section th:fragment="registration_action(level, name, action, returnUrl)"
          class="ds-card registration-card" aria-labelledby="registration-status-heading">
     <div class="ds-card__block">
         <h2 id="registration-status-heading" class="ds-heading" data-size="sm">Registreringsstatus</h2>
     </div>
     <div class="ds-card__block">
-        <p class="ds-alert" data-color="success" role="status"
-           th:if="${revocationSuccess != null}" th:text="${revocationSuccess}"></p>
-        <p class="ds-alert" role="status"
-           th:with="revoked=${status == 'revoked'}, suspended=${status == 'suspended'}"
-           th:attr="data-color=${revoked ? 'danger' : (suspended ? 'warning' : 'info')}"
-           th:text="${revoked ? revokedMessage : (suspended ? suspendedMessage : explanation)}"></p>
-        <p th:if="${status == 'suspended'}" class="ds-paragraph" th:text="${explanation}"></p>
-        <th:block th:unless="${status == 'revoked'}">
-            <div th:replace="~{fragments/revocation_fragments :: confirmation(${level}, ${name}, ${action}, ${returnUrl})}"></div>
-        </th:block>
+        <div th:replace="~{fragments/revocation_fragments :: confirmation(${level}, ${name}, ${action}, ${returnUrl})}"></div>
     </div>
 </section>
 

@@ -92,6 +92,8 @@ html {
 .overview-section > * { margin: 0; }
 .administration-overview .ds-card { --dsc-card-border-color: var(--ds-color-neutral-border-strong); }
 .overview-intro { display: grid; gap: var(--overview-content-gap); }
+.registration-status-messages { display: grid; gap: var(--ds-size-4); }
+.registration-status-messages > * { margin: 0; }
 .overview-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--overview-section-gap); }
 .overview-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-size-6); }
 .overview-cards > .registration-card { margin: 0; }

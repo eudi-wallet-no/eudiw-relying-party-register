@@ -458,13 +458,16 @@ class RegistrationWorkflowTests {
         enqueueRelyingParty("Original alias");
         enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
-        mockMvc.perform(get(partyOverviewPath()).with(login(administrator)))
+        String activePartyHtml = mockMvc.perform(get(partyOverviewPath()).with(login(administrator)))
             .andExpectAll(status().isOk(),
                 content().string(containsString("Revoker brukarstad")),
                 content().string(containsString("Registreringsstatus")),
-                content().string(not(containsString("<div class=\"ds-alert\" data-color=\"info\">"))),
                 content().string(containsString("Alle tenestene til brukarstaden blir revokerte.")),
-                content().string(containsString("confirm_revocation-")));
+                content().string(containsString("confirm_revocation-")))
+            .andReturn().getResponse().getContentAsString();
+        assertRegistrationStatusIsBelowTitle(activePartyHtml);
+        assertTrue(activePartyHtml.contains(
+            "Revokasjon av brukarstaden revokerer også alle tenestene og instansane"));
 
         enqueueRelyingParty("Original alias");
         expectedRequests.add("PATCH /v2/relying-parties/" + relyingPartyId + "/revoke");
@@ -485,23 +488,24 @@ class RegistrationWorkflowTests {
         enqueueRelyingParty("Original alias");
         enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
-        mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
+        String revokedPartyHtml = mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
                 .flashAttrs(revocation.getFlashMap()).with(login(administrator)))
             .andExpectAll(status().isOk(),
                 content().string(containsString(
                     "Brukarstaden er revokert saman med alle tilhøyrande tenester og instansar.")),
-                content().string(containsString("Registreringsstatus")),
                 content().string(matchesPattern(
                     "(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*")),
-                content().string(containsString("Du kan ikkje lenger gjere endringar.")),
                 content().string(not(containsString("Revoker brukarstad"))),
-                content().string(not(containsString("Rediger brukarstaden"))));
+                content().string(not(containsString("Rediger brukarstaden"))))
+            .andReturn().getResponse().getContentAsString();
+        assertRegistrationStatusIsBelowTitle(revokedPartyHtml);
+        assertTrue(revokedPartyHtml.contains("Brukarstaden er revokert."));
         enqueueRelyingParty("Original alias");
         enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
         mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl())).with(login(administrator)))
             .andExpectAll(status().isOk(),
-                content().string(containsString("Brukarstaden er revokert 2026-11-27.")),
+                content().string(containsString("Brukarstaden er revokert.")),
                 content().string(not(containsString("Revoker brukarstad"))));
         if (administrator) {
             enqueueLookup();
@@ -567,16 +571,17 @@ class RegistrationWorkflowTests {
         enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/credential-issuer-urls", List.of());
         enqueueServiceInstances(relyingPartyResource.id());
         enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/intended-uses", List.of());
-        mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
+        String revokedServiceHtml = mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
                 .flashAttrs(revocation.getFlashMap()).with(login(administrator)))
             .andExpectAll(status().isOk(),
-                content().string(containsString("Registreringsstatus")),
                 content().string(containsString(">Revokert</span>")),
-                content().string(containsString("Du kan ikkje lenger gjere endringar.")),
                 content().string(matchesPattern(
                     "(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*")),
                 content().string(containsString("Tenesta er revokert saman med alle tilhøyrande instansar.")),
-                content().string(not(containsString(">Revoker teneste</button>"))));
+                content().string(not(containsString(">Revoker teneste</button>"))))
+            .andReturn().getResponse().getContentAsString();
+        assertRegistrationStatusIsBelowTitle(revokedServiceHtml);
+        assertTrue(revokedServiceHtml.contains("Tenesta er revokert."));
     }
 
     @Test
@@ -644,12 +649,16 @@ class RegistrationWorkflowTests {
     @DisplayName("Should revoke an instance and show the new status")
     void shouldRevokeAnInstanceAndShowTheNewStatus() throws Exception {
         enqueueLookup();
-        mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
+        String activeInstanceHtml = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
             .andExpectAll(status().isOk(), content().string(allOf(
                 containsString(">Aktiv</span>"),
                 containsString("Registreringsstatus</h2>"),
                 containsString("Access- og issuer-sertifikata til instansen blir revokerte."),
-                containsString(">Revoker instans</button>"))));
+                containsString(">Revoker instans</button>"))))
+            .andReturn().getResponse().getContentAsString();
+        assertRegistrationStatusIsBelowTitle(activeInstanceHtml);
+        assertTrue(activeInstanceHtml.contains(
+            "Revokasjon av instansen revokerer også access- og issuer-sertifikata."));
 
         enqueueLookup();
         expectedRequests.add("PATCH /v2/instances/" + relyingPartyResource.id() + "/revoke");
@@ -663,17 +672,18 @@ class RegistrationWorkflowTests {
 
         relyingPartyResource = relyingPartyResource.withActive(false);
         enqueueLookup();
-        mockMvc.perform(get("/details/" + relyingPartyResource.id())
+        String revokedInstanceHtml = mockMvc.perform(get("/details/" + relyingPartyResource.id())
                 .flashAttrs(revocation.getFlashMap()).with(login(true)))
             .andExpectAll(status().isOk(), content().string(allOf(
                 containsString(">Revokert</span>"),
                 containsString("Instansen er revokert."),
                 containsString("role=\"status\""),
                 matchesPattern("(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*"),
-                containsString("Du kan ikkje lenger gjere endringar."),
                 not(containsString("Denne instansen har eigne roller og sertifikat.")),
                 not(containsString("Revokasjon av instansen revokerer også")),
-                not(containsString(">Revoker instans</button>")))));
+                not(containsString(">Revoker instans</button>")))))
+            .andReturn().getResponse().getContentAsString();
+        assertRegistrationStatusIsBelowTitle(revokedInstanceHtml);
     }
 
     @Test
@@ -710,14 +720,16 @@ class RegistrationWorkflowTests {
                 false, List.of(), List.of(), false, "suspended"));
         enqueueLookup();
 
-        mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
+        String html = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
             .andExpectAll(status().isOk(), content().string(allOf(
                 containsString(">Suspendert</span>"),
                 containsString("Registreringsstatus"),
-                containsString("Instansen er suspendert fordi tenesta er suspendert."),
+                containsString("Instansen er suspendert."),
                 containsString(">Revoker instans</button>"),
                 not(containsString("Legg til nytt access-sertifikat")),
-                not(containsString("Legg til nytt issuer-sertifikat")))));
+                not(containsString("Legg til nytt issuer-sertifikat")))))
+            .andReturn().getResponse().getContentAsString();
+        assertRegistrationStatusIsBelowTitle(html);
     }
 
     @Test
@@ -750,6 +762,19 @@ class RegistrationWorkflowTests {
             .andExpectAll(status().isInternalServerError(), view().name("error/5xx"),
                 flash().attributeCount(0),
                 content().string(containsString("Nokre sertifikat kan vere revokerte")));
+    }
+
+    private void assertRegistrationStatusIsBelowTitle(String html) {
+        int titleEnd = html.indexOf("</h1>");
+        int statusMessage = html.indexOf("class=\"registration-status-messages\"");
+        int pageContent = html.indexOf("class=\"overview-cards\"");
+
+        if (pageContent < 0) {
+            pageContent = html.indexOf("class=\"overview-section\"");
+        }
+
+        assertTrue(titleEnd >= 0 && statusMessage > titleEnd && pageContent > statusMessage,
+            "Registration status must appear below the page title and before the page content");
     }
 
     private URI navigationLink(String html, String path, String parameter) {
@@ -1130,12 +1155,12 @@ class RegistrationWorkflowTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"revoked", "suspended"})
+    @ValueSource(strings = {"active", "suspended", "revoked"})
     @DisplayName("Should offer service editing only when the service is not revoked")
     void shouldOfferServiceEditingOnlyWhenTheServiceIsNotRevoked(String serviceStatus) throws Exception {
         relyingPartyResource = relyingPartyResource.withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
-                false, List.of(), List.of(), false, serviceStatus));
+                false, List.of(), List.of(), serviceStatus.equals("active"), serviceStatus));
         enqueueRelyingParty("Original alias");
         enqueueService();
         enqueueCredentialIssuerUrlRoleCatalog();
@@ -1146,21 +1171,32 @@ class RegistrationWorkflowTests {
         String html = mockMvc.perform(get(serviceDetailsPath()).with(login(false)))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertEquals(serviceStatus.equals("suspended"), html.contains("Rediger tenesta"));
-        assertEquals(serviceStatus.equals("suspended"), html.contains("Rediger roller og utstedar-URL-ar"));
-        String expectedLabel = serviceStatus.equals("revoked") ? "Revokert" : "Suspendert";
-        String expectedColor = serviceStatus.equals("revoked") ? "danger" : "warning";
+        assertRegistrationStatusIsBelowTitle(html);
+        assertEquals(!serviceStatus.equals("revoked"), html.contains("Rediger tenesta"));
+        assertEquals(!serviceStatus.equals("revoked"), html.contains("Rediger roller og utstedar-URL-ar"));
+        String expectedLabel = switch (serviceStatus) {
+            case "revoked" -> "Revokert";
+            case "suspended" -> "Suspendert";
+            default -> "Aktiv";
+        };
+        String expectedColor = switch (serviceStatus) {
+            case "revoked" -> "danger";
+            case "suspended" -> "warning";
+            default -> "success";
+        };
         assertTrue(Pattern.compile("<span\\s+class=\"ds-tag\"\\s+data-color=\"" + expectedColor + "\">"
                 + expectedLabel + "</span>")
             .matcher(html).find());
-        assertTrue(html.contains("Registreringsstatus"));
-        assertEquals(serviceStatus.equals("suspended"), html.contains(">Revoker teneste</button>"));
+        assertEquals(!serviceStatus.equals("revoked"), html.contains("Registreringsstatus"));
+        assertEquals(!serviceStatus.equals("revoked"), html.contains(">Revoker teneste</button>"));
         if (serviceStatus.equals("revoked")) {
             assertTrue(html.contains("Tenesta er revokert."));
-        } else {
+        } else if (serviceStatus.equals("suspended")) {
             assertTrue(html.contains("Tenesta er suspendert."));
+        } else {
+            assertTrue(html.contains("Revokasjon av tenesta revokerer også instansane"));
         }
-        assertFalse(html.contains("Legg til føremål"));
+        assertEquals(serviceStatus.equals("active"), html.contains("Legg til føremål"));
     }
 
     @ParameterizedTest

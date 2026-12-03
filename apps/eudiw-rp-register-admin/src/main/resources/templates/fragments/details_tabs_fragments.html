@@ -260,21 +260,13 @@
     </section>
 
     <th:block sec:authorize="hasRole('ADMIN')">
-        <div th:replace="~{fragments/revocation_fragments :: registration_status(
-            ${((relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null)
-                or !relyingPartyResource.active
-                or (relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.status == 'revoked'))
-                ? 'revoked'
-                : ((relyingPartyResource.relyingPartyService != null
-                    and (relyingPartyResource.relyingPartyService.status == 'suspended'
-                        or !relyingPartyResource.relyingPartyService.active))
-                    ? 'suspended' : 'active')},
-            'Instansen er revokert. Du kan ikkje lenger gjere endringar.',
-            'Instansen er suspendert fordi tenesta er suspendert.',
-            'Denne instansen har eigne roller og sertifikat. Revokasjon av instansen revokerer også access- og issuer-sertifikata til instansen.',
-            'instans', ${relyingPartyResource.id},
-            @{|/admin/status/${relyingPartyResource.id}/revoke|},
-            ${searchUrlAttr}, ${revocationSuccess})}"></div>
+        <th:block th:if="${(relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null)
+            and relyingPartyResource.active
+            and (relyingPartyResource.relyingPartyService == null or relyingPartyResource.relyingPartyService.status != 'revoked')}">
+            <div th:replace="~{fragments/revocation_fragments :: registration_action(
+                'instans', ${relyingPartyResource.id},
+                @{|/admin/status/${relyingPartyResource.id}/revoke|}, ${searchUrlAttr})}"></div>
+        </th:block>
     </th:block>
 </div>
 

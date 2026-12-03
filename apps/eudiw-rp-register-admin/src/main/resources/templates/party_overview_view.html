@@ -10,6 +10,12 @@
     <div class="overview-intro">
         <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
         <h1 class="ds-heading break-word" data-size="xl" th:text="${partyName}">Brukarstad</h1>
+        <div th:replace="~{fragments/revocation_fragments :: registration_status_messages(
+            ${relyingParty.revokedAt != null ? 'revoked' : 'active'},
+            'Brukarstaden er revokert.',
+            'Brukarstaden er suspendert.',
+            'Revokasjon av brukarstaden revokerer også alle tenestene og instansane, med tilhøyrande sertifikat.',
+            ${revocationSuccess})}"></div>
     </div>
     <div class="overview-cards">
         <section class="ds-card registration-card" aria-labelledby="party-heading">
@@ -38,13 +44,10 @@
                         ${services}, ${relyingPartyId}, ${searchUrlAttr}, ${relyingParty.revokedAt != null})}"></div>
             </div>
         </section>
-        <div th:replace="~{fragments/revocation_fragments :: registration_status(
-            ${relyingParty.revokedAt != null ? 'revoked' : 'active'},
-            |Brukarstaden er revokert ${relyingParty.revokedAt}. Du kan ikkje lenger gjere endringar.|,
-            '',
-            'Revokasjon av brukarstaden revokerer også tilhøyrande tenester, instansar og sertifikat.',
-            'brukarstad', ${partyName}, @{|/relying-party/revoke/${relyingPartyId}|},
-            ${searchUrlAttr}, ${revocationSuccess})}"></div>
+        <th:block th:if="${relyingParty.revokedAt == null}">
+            <div th:replace="~{fragments/revocation_fragments :: registration_action(
+                'brukarstad', ${partyName}, @{|/relying-party/revoke/${relyingPartyId}|}, ${searchUrlAttr})}"></div>
+        </th:block>
     </div>
 </main>
 <footer th:replace="~{fragments/general :: page_footer_fragment}"></footer>

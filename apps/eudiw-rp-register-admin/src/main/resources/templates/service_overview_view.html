@@ -15,6 +15,14 @@
                 ${service.status == 'revoked' or relyingParty.revokedAt != null},
                 ${service.status == 'suspended' or !service.active})}"></span>
         </div>
+        <div th:replace="~{fragments/revocation_fragments :: registration_status_messages(
+            ${(service.status == 'revoked' or relyingParty.revokedAt != null)
+                ? 'revoked'
+                : ((service.status == 'suspended' or !service.active) ? 'suspended' : 'active')},
+            'Tenesta er revokert.',
+            'Tenesta er suspendert.',
+            'Revokasjon av tenesta revokerer også instansane og sertifikata deira.',
+            ${revocationSuccess})}"></div>
     </div>
     <p class="ds-alert" data-color="success" role="status"
        th:if="${intendedUseSuccess != null}" th:text="${intendedUseSuccess}"></p>
@@ -116,16 +124,12 @@
                         ${service.status}, ${service.active}, ${relyingParty.revokedAt != null})}"></div>
             </div>
         </section>
-        <div th:replace="~{fragments/revocation_fragments :: registration_status(
-            ${(service.status == 'revoked' or relyingParty.revokedAt != null)
-                ? 'revoked'
-                : ((service.status == 'suspended' or !service.active) ? 'suspended' : 'active')},
-            'Tenesta er revokert. Du kan ikkje lenger gjere endringar.',
-            'Tenesta er suspendert.',
-            'Revokasjon av tenesta revokerer også tilhøyrande instansar og sertifikat.',
-            'teneste', ${service.serviceTradeName ?: service.id},
-            @{/relying-parties/{partyId}/services/{serviceId}/revoke(partyId=${relyingPartyId},serviceId=${service.id})},
-            ${searchUrlAttr}, ${revocationSuccess})}"></div>
+        <th:block th:if="${service.status != 'revoked' and relyingParty.revokedAt == null}">
+            <div th:replace="~{fragments/revocation_fragments :: registration_action(
+                'teneste', ${service.serviceTradeName ?: service.id},
+                @{/relying-parties/{partyId}/services/{serviceId}/revoke(partyId=${relyingPartyId},serviceId=${service.id})},
+                ${searchUrlAttr})}"></div>
+        </th:block>
     </div>
 </main>
 <footer th:replace="~{fragments/general :: page_footer_fragment}"></footer>
