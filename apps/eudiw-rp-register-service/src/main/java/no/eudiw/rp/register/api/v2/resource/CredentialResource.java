@@ -32,12 +32,15 @@ public record CredentialResource(
 
         Object vctValues = meta.get("vct_values");
 
-        if (vctValues instanceof List<?> values) {
-            return !values.isEmpty() && values.stream()
-                .allMatch(value -> value instanceof String text && !text.isBlank());
+        return hasVerifiedCredentialTypes(vctValues);
+    }
+
+    private static boolean hasVerifiedCredentialTypes(Object vctValues) {
+        if (!(vctValues instanceof List<?> values) || values.isEmpty()) {
+            return false;
         }
 
-        return meta.get("doctype") instanceof String doctype && !doctype.isBlank();
+        return values.stream().allMatch(value -> value instanceof String text && !text.isBlank());
     }
 
     @AssertTrue(message = "invalid_credential_claims")

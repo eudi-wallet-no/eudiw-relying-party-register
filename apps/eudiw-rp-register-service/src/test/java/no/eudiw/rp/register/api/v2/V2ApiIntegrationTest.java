@@ -589,6 +589,22 @@ class V2ApiIntegrationTest {
         assertTrue(read(get(registration.intendedUsesPath())).isEmpty());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{}", "{\"doctype\":\"org.iso.18013.5.1.mDL\"}", "{\"vct_values\":[]}",
+        "{\"vct_values\":[\" \"]}", "{\"vct_values\":[123]}"
+    })
+    @DisplayName("Should reject mdoc metadata in a dc+sd-jwt credential and not store an intended use")
+    void shouldRejectMdocMetadataInADcSdJwtCredentialAndNotStoreAnIntendedUse(String meta)
+        throws Exception {
+        Registration registration = createRegistration();
+        String requestBody = INTENDED_USE.replace("{\"vct_values\":[\"urn:example:pid\"]}", meta);
+
+        request(post(registration.intendedUsesPath()), requestBody).andExpect(status().isBadRequest());
+
+        assertTrue(read(get(registration.intendedUsesPath())).isEmpty());
+    }
+
     @Test
     @DisplayName("Should create and read an intended use without a credential display name")
     void shouldCreateAndReadAnIntendedUseWithoutACredentialDisplayName() throws Exception {
