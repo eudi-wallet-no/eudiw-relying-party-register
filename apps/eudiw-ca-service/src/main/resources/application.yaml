@@ -156,7 +156,6 @@ eudiw-ca:
           qc-statements:
             qc-type: "0.4.0.194126.1.1" # id-etsi-qct-pid
         wallet:
-          lifetime-days: 45
           key-usage:
             - DIGITAL_SIGNATURE
             - NON_REPUDIATION
