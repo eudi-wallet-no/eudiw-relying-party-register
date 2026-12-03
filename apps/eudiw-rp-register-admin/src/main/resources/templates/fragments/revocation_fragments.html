@@ -1,17 +1,12 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="nn">
 <body>
-<div th:fragment="registration_status_messages(status, revokedMessage, suspendedMessage, explanation, revocationSuccess)"
-     class="registration-status-messages">
-    <p class="ds-alert" data-color="success" role="status"
-       th:if="${revocationSuccess != null}" th:text="${revocationSuccess}"></p>
-    <p class="ds-alert" role="status"
-       th:if="${revocationSuccess == null or status != 'revoked'}"
-       th:with="revoked=${status == 'revoked'}, suspended=${status == 'suspended'}"
-       th:attr="data-color=${revoked ? 'danger' : (suspended ? 'warning' : 'info')}"
-       th:text="${revoked ? revokedMessage : (suspended ? suspendedMessage : explanation)}"></p>
-    <p th:if="${status == 'suspended'}" class="ds-paragraph" th:text="${explanation}"></p>
-</div>
+<p th:fragment="revoked_status_message(revoked, message, hasSuccessFlash)"
+   class="ds-alert" data-color="danger" role="status"
+   th:if="${revoked and !hasSuccessFlash}" th:text="${message}"></p>
+
+<p th:fragment="success_flash_message(message)" class="ds-alert" data-color="success" role="status"
+   th:if="${message != null}" th:text="${message}"></p>
 
 <section th:fragment="registration_action(level, name, action, returnUrl)"
          class="ds-card registration-card" aria-labelledby="registration-status-heading">

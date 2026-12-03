@@ -28,19 +28,13 @@
                 </th:block>
             </div>
             <th:block sec:authorize="hasRole('ADMIN')">
-                <div th:replace="~{fragments/revocation_fragments :: registration_status_messages(
-                    ${((relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null)
+                <div th:replace="~{fragments/revocation_fragments :: revoked_status_message(
+                    ${(relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null)
                         or !relyingPartyResource.active
-                        or (relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.status == 'revoked'))
-                        ? 'revoked'
-                        : ((relyingPartyResource.relyingPartyService != null
-                            and (relyingPartyResource.relyingPartyService.status == 'suspended'
-                                or !relyingPartyResource.relyingPartyService.active))
-                            ? 'suspended' : 'active')},
+                        or (relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.status == 'revoked')},
                     'Instansen er revokert.',
-                    'Instansen er suspendert.',
-                    'Revokasjon av instansen revokerer også access- og issuer-sertifikata.',
-                    ${revocationSuccess})}"></div>
+                    ${revocationSuccess != null})}"></div>
+                <div th:replace="~{fragments/revocation_fragments :: success_flash_message(${revocationSuccess})}"></div>
             </th:block>
         </div>
 

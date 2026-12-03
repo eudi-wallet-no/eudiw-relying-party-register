@@ -14,12 +14,11 @@
             <span th:replace="~{fragments/administration_fragments :: registration_status_tag(
                 ${relyingParty.revokedAt != null}, false)}"></span>
         </div>
-        <div th:replace="~{fragments/revocation_fragments :: registration_status_messages(
-            ${relyingParty.revokedAt != null ? 'revoked' : 'active'},
+        <div th:replace="~{fragments/revocation_fragments :: revoked_status_message(
+            ${relyingParty.revokedAt != null},
             'Brukarstaden er revokert.',
-            'Brukarstaden er suspendert.',
-            'Revokasjon av brukarstaden revokerer også alle tenestene og instansane, med tilhøyrande sertifikat.',
-            ${revocationSuccess})}"></div>
+            ${revocationSuccess != null})}"></div>
+        <div th:replace="~{fragments/revocation_fragments :: success_flash_message(${revocationSuccess})}"></div>
     </div>
     <div class="overview-cards">
         <section class="ds-card registration-card" aria-labelledby="party-heading">
@@ -33,7 +32,6 @@
                 </th:block>
             </div>
             <div class="ds-card__block">
-                <span th:if="${relyingParty.revokedAt != null}" class="ds-tag fit-width" data-color="danger">Revokert</span>
                 <div th:replace="~{fragments/details_tabs_fragments :: relying_party_information_table(${relyingParty}, false)}"></div>
             </div>
         </section>
