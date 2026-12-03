@@ -366,9 +366,9 @@ public class CertificateAuthorityServiceTest {
             );
         }
 
-        @DisplayName("Should issue a wallet certificate with its QC type and configured lifetime")
+        @DisplayName("Should issue a wallet certificate with its QC type and default lifetime")
         @Test
-        void shouldIssueWalletCertificateWithItsQcTypeAndConfiguredLifetime() throws Exception {
+        void shouldIssueWalletCertificateWithItsQcTypeAndDefaultLifetime() throws Exception {
             X509Certificate certificate = sign("eudi_issuer2", "wallet");
             ASN1Sequence statements = ASN1Sequence.getInstance(
                     ASN1OctetString.getInstance(certificate.getExtensionValue(Extension.qCStatements.getId())).getOctets());
@@ -378,9 +378,19 @@ public class CertificateAuthorityServiceTest {
                     () -> assertEquals(ETSIQCObjectIdentifiers.id_etsi_qcs_QcType, statement.getStatementId()),
                     () -> assertEquals(new ASN1ObjectIdentifier("0.4.0.194126.1.2"), ASN1ObjectIdentifier.getInstance(qcTypes.getObjectAt(0))),
                     () -> assertFalse(certificate.getCriticalExtensionOIDs().contains(Extension.qCStatements.getId())),
-                    () -> assertEquals(45, ChronoUnit.DAYS.between(
+                    () -> assertEquals(365, ChronoUnit.DAYS.between(
                             LocalDate.ofInstant(certificate.getNotBefore().toInstant(), ZoneId.systemDefault()),
                             LocalDate.ofInstant(certificate.getNotAfter().toInstant(), ZoneId.systemDefault())))
+            );
+        }
+
+        @DisplayName("Should issue a wallet certificate with critical signing and content commitment key usage")
+        @Test
+        void shouldIssueWalletCertificateWithCriticalSigningAndContentCommitmentKeyUsage() throws Exception {
+            X509Certificate certificate = sign("eudi_issuer2", "wallet");
+            assertAll(
+                    () -> assertArrayEquals(new boolean[]{true, true, false, false, false, false, false, false, false}, certificate.getKeyUsage()),
+                    () -> assertTrue(certificate.getCriticalExtensionOIDs().contains(Extension.keyUsage.getId()))
             );
         }
 
