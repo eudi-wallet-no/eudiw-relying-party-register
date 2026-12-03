@@ -466,6 +466,7 @@ class RegistrationWorkflowTests {
                 content().string(containsString("confirm_revocation-")))
             .andReturn().getResponse().getContentAsString();
         assertRegistrationStatusIsBelowTitle(activePartyHtml);
+        assertRegistrationStatusBadgeIsInTitle(activePartyHtml, "success", "Aktiv");
         assertTrue(activePartyHtml.contains(
             "Revokasjon av brukarstaden revokerer også alle tenestene og instansane"));
 
@@ -493,20 +494,21 @@ class RegistrationWorkflowTests {
             .andExpectAll(status().isOk(),
                 content().string(containsString(
                     "Brukarstaden er revokert saman med alle tilhøyrande tenester og instansar.")),
-                content().string(matchesPattern(
-                    "(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*")),
+                content().string(not(containsString("Brukarstaden er revokert."))),
                 content().string(not(containsString("Revoker brukarstad"))),
                 content().string(not(containsString("Rediger brukarstaden"))))
             .andReturn().getResponse().getContentAsString();
         assertRegistrationStatusIsBelowTitle(revokedPartyHtml);
-        assertTrue(revokedPartyHtml.contains("Brukarstaden er revokert."));
+        assertRegistrationStatusBadgeIsInTitle(revokedPartyHtml, "danger", "Revokert");
         enqueueRelyingParty("Original alias");
         enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
-        mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl())).with(login(administrator)))
-            .andExpectAll(status().isOk(),
-                content().string(containsString("Brukarstaden er revokert.")),
-                content().string(not(containsString("Revoker brukarstad"))));
+        String reloadedPartyHtml = mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
+                .with(login(administrator)))
+            .andExpectAll(status().isOk(), content().string(containsString("Brukarstaden er revokert.")),
+                content().string(not(containsString("Revoker brukarstad"))))
+            .andReturn().getResponse().getContentAsString();
+        assertRegistrationStatusBadgeIsInTitle(reloadedPartyHtml, "danger", "Revokert");
         if (administrator) {
             enqueueLookup();
             mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true))).andExpectAll(
@@ -575,13 +577,22 @@ class RegistrationWorkflowTests {
                 .flashAttrs(revocation.getFlashMap()).with(login(administrator)))
             .andExpectAll(status().isOk(),
                 content().string(containsString(">Revokert</span>")),
-                content().string(matchesPattern(
-                    "(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*")),
                 content().string(containsString("Tenesta er revokert saman med alle tilhøyrande instansar.")),
+                content().string(not(containsString("Tenesta er revokert."))),
                 content().string(not(containsString(">Revoker teneste</button>"))))
             .andReturn().getResponse().getContentAsString();
         assertRegistrationStatusIsBelowTitle(revokedServiceHtml);
-        assertTrue(revokedServiceHtml.contains("Tenesta er revokert."));
+
+        enqueueRelyingParty("Original alias");
+        enqueueService();
+        enqueueCredentialIssuerUrlRoleCatalog();
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/credential-issuer-urls", List.of());
+        enqueueServiceInstances(relyingPartyResource.id());
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/intended-uses", List.of());
+        mockMvc.perform(get(serviceDetailsPath()).with(login(administrator)))
+            .andExpectAll(status().isOk(),
+                content().string(containsString("Tenesta er revokert.")),
+                content().string(containsString(">Revokert</span>")));
     }
 
     @Test
@@ -678,12 +689,21 @@ class RegistrationWorkflowTests {
                 containsString(">Revokert</span>"),
                 containsString("Instansen er revokert."),
                 containsString("role=\"status\""),
-                matchesPattern("(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*"),
+                not(matchesPattern(
+                    "(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*")),
                 not(containsString("Denne instansen har eigne roller og sertifikat.")),
                 not(containsString("Revokasjon av instansen revokerer også")),
                 not(containsString(">Revoker instans</button>")))))
             .andReturn().getResponse().getContentAsString();
         assertRegistrationStatusIsBelowTitle(revokedInstanceHtml);
+
+        enqueueLookup();
+        mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
+            .andExpectAll(status().isOk(),
+                content().string(containsString("Instansen er revokert.")),
+                content().string(containsString(">Revokert</span>")),
+                content().string(matchesPattern(
+                    "(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*")));
     }
 
     @Test
@@ -775,6 +795,12 @@ class RegistrationWorkflowTests {
 
         assertTrue(titleEnd >= 0 && statusMessage > titleEnd && pageContent > statusMessage,
             "Registration status must appear below the page title and before the page content");
+    }
+
+    private void assertRegistrationStatusBadgeIsInTitle(String html, String color, String label) {
+        assertTrue(Pattern.compile("<div class=\"registration-title\">(?:(?!</div>).)*?<span\\s+class=\"ds-tag\"\\s+data-color=\""
+                + color + "\">" + label + "</span>", Pattern.DOTALL)
+            .matcher(html).find(), "Expected the title badge to show " + label + " in " + color);
     }
 
     private URI navigationLink(String html, String path, String parameter) {

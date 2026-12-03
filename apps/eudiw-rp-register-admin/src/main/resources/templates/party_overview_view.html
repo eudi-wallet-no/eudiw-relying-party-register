@@ -9,7 +9,11 @@
 <main id="hovudinnhald" class="administration-overview" tabindex="-1">
     <div class="overview-intro">
         <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
-        <h1 class="ds-heading break-word" data-size="xl" th:text="${partyName}">Brukarstad</h1>
+        <div class="registration-title">
+            <h1 class="ds-heading break-word" data-size="xl" th:text="${partyName}">Brukarstad</h1>
+            <span th:replace="~{fragments/administration_fragments :: registration_status_tag(
+                ${relyingParty.revokedAt != null}, false)}"></span>
+        </div>
         <div th:replace="~{fragments/revocation_fragments :: registration_status_messages(
             ${relyingParty.revokedAt != null ? 'revoked' : 'active'},
             'Brukarstaden er revokert.',

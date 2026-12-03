@@ -6,6 +6,7 @@
     <p class="ds-alert" data-color="success" role="status"
        th:if="${revocationSuccess != null}" th:text="${revocationSuccess}"></p>
     <p class="ds-alert" role="status"
+       th:if="${revocationSuccess == null or status != 'revoked'}"
        th:with="revoked=${status == 'revoked'}, suspended=${status == 'suspended'}"
        th:attr="data-color=${revoked ? 'danger' : (suspended ? 'warning' : 'info')}"
        th:text="${revoked ? revokedMessage : (suspended ? suspendedMessage : explanation)}"></p>
