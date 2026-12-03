@@ -72,6 +72,10 @@ public class RelyingPartyService {
 
     public void revokeRelyingParty(UUID partyId) {
         WalletRelyingParty walletRelyingParty = findWalletRelyingParty(partyId);
+        if (!walletRelyingParty.isUsable()) {
+            return;
+        }
+
         walletRelyingParty.getServices().forEach(this::revokeServiceAndInstances);
         walletRelyingParty.revoke();
         walletRelyingPartyRepository.saveAndFlush(walletRelyingParty);
@@ -82,6 +86,10 @@ public class RelyingPartyService {
             .orElseThrow(() -> new NotFoundException("Service not found"));
         WalletRelyingPartyService relyingPartyService = walletRelyingPartyServiceRepository.findById(serviceId)
             .orElseThrow(() -> new NotFoundException("Service not found"));
+        if (WalletRelyingPartyService.STATUS_REVOKED.equals(relyingPartyService.getStatus())) {
+            return;
+        }
+
         revokeServiceAndInstances(relyingPartyService);
         walletRelyingPartyServiceRepository.saveAndFlush(relyingPartyService);
     }
@@ -91,6 +99,10 @@ public class RelyingPartyService {
             .orElseThrow(() -> new NotFoundException("Relying party not found"));
         RelyingPartyInstance instance = relyingPartyInstanceRepository.findById(instanceId)
             .orElseThrow(() -> new NotFoundException("Relying party not found"));
+        if (!instance.isActive()) {
+            return;
+        }
+
         revokeInstanceAndCertificates(instance);
         relyingPartyInstanceRepository.saveAndFlush(instance);
     }
