@@ -461,6 +461,7 @@ class RegistrationWorkflowTests {
         mockMvc.perform(get(partyOverviewPath()).with(login(administrator)))
             .andExpectAll(status().isOk(),
                 content().string(containsString("Revoker brukarstad")),
+                content().string(containsString("Registreringsstatus")),
                 content().string(not(containsString("<div class=\"ds-alert\" data-color=\"info\">"))),
                 content().string(containsString("Alle tenestene til brukarstaden blir revokerte.")),
                 content().string(containsString("confirm_revocation-")));
@@ -468,9 +469,13 @@ class RegistrationWorkflowTests {
         enqueueRelyingParty("Original alias");
         expectedRequests.add("PATCH /v2/relying-parties/" + relyingPartyId + "/revoke");
         server.enqueue(new MockResponse().setResponseCode(204));
-        mockMvc.perform(post("/relying-party/revoke/" + relyingPartyId)
+        var revocation = mockMvc.perform(post("/relying-party/revoke/" + relyingPartyId)
                 .with(login(administrator)).with(csrf()))
-            .andExpectAll(status().is3xxRedirection(), redirectedUrlPattern(partyOverviewPath() + "?returnUrl=*"));
+            .andExpectAll(status().is3xxRedirection(),
+                redirectedUrlPattern(partyOverviewPath() + "?returnUrl=*"),
+                flash().attribute("revocationSuccess",
+                    "Brukarstaden er revokert saman med alle tilhøyrande tenester og instansar."))
+            .andReturn();
 
         var party = relyingPartyResource.relyingParty();
         relyingPartyResource = relyingPartyResource.withRelyingParty(new RelyingPartyResource.RelyingPartyDetails(
@@ -480,11 +485,24 @@ class RegistrationWorkflowTests {
         enqueueRelyingParty("Original alias");
         enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
-        mockMvc.perform(get(partyOverviewPath()).with(login(administrator)))
+        mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
+                .flashAttrs(revocation.getFlashMap()).with(login(administrator)))
             .andExpectAll(status().isOk(),
-                content().string(containsString("Brukarstaden er revokert 2026-11-27.")),
+                content().string(containsString(
+                    "Brukarstaden er revokert saman med alle tilhøyrande tenester og instansar.")),
+                content().string(containsString("Registreringsstatus")),
+                content().string(matchesPattern(
+                    "(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*")),
+                content().string(containsString("Du kan ikkje lenger gjere endringar.")),
                 content().string(not(containsString("Revoker brukarstad"))),
                 content().string(not(containsString("Rediger brukarstaden"))));
+        enqueueRelyingParty("Original alias");
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+            new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
+        mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl())).with(login(administrator)))
+            .andExpectAll(status().isOk(),
+                content().string(containsString("Brukarstaden er revokert 2026-11-27.")),
+                content().string(not(containsString("Revoker brukarstad"))));
         if (administrator) {
             enqueueLookup();
             mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true))).andExpectAll(
@@ -501,6 +519,29 @@ class RegistrationWorkflowTests {
     }
 
     @ParameterizedTest
+    @CsvSource({
+        "active, success, Aktiv",
+        "suspended, warning, Suspendert",
+        "revoked, danger, Revokert"
+    })
+    @DisplayName("Should show each service status in the party overview")
+    void shouldShowEachServiceStatusInThePartyOverview(String serviceStatus, String color, String label) throws Exception {
+        enqueueRelyingParty("Original alias");
+        var service = new V2RegisterClient.ServiceSummary(
+            relyingPartyServiceId, relyingPartyId, "Service name", null, null, List.of(),
+            serviceStatus.equals("active"), List.of(relyingPartyResource.id()), null, null,
+            List.of(), List.of(), List.of(), false, List.of(), List.of(), serviceStatus);
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+            new PagedResponse<>(List.of(service), new PagedResponse.PageMetadata(100, 0, 1, 1)));
+
+        String html = mockMvc.perform(get(partyOverviewPath()).with(login(true)))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertTrue(Pattern.compile("<span\\s+class=\"ds-tag\"\\s+data-color=\"" + color + "\">" + label + "</span>")
+            .matcher(html).find());
+    }
+
+    @ParameterizedTest
     @ValueSource(booleans = {true, false})
     @DisplayName("Should let an authorized user revoke a service")
     void shouldLetAnAuthorizedUserRevokeAService(boolean administrator) throws Exception {
@@ -509,8 +550,33 @@ class RegistrationWorkflowTests {
         expectedRequests.add("PATCH /v2/services/" + relyingPartyServiceId + "/revoke");
         server.enqueue(new MockResponse().setResponseCode(204));
 
-        mockMvc.perform(post(serviceDetailsPath() + "/revoke").with(login(administrator)).with(csrf()))
-            .andExpectAll(status().is3xxRedirection(), redirectedUrlPattern(serviceDetailsPath() + "?returnUrl=*"));
+        var revocation = mockMvc.perform(post(serviceDetailsPath() + "/revoke")
+                .with(login(administrator)).with(csrf()))
+            .andExpectAll(status().is3xxRedirection(),
+                redirectedUrlPattern(serviceDetailsPath() + "?returnUrl=*"),
+                flash().attribute("revocationSuccess",
+                    "Tenesta er revokert saman med alle tilhøyrande instansar."))
+            .andReturn();
+
+        enqueueRelyingParty("Original alias");
+        relyingPartyResource = relyingPartyResource.withActive(false).withRelyingPartyService(
+            new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null,
+                List.of(), List.of(), false, List.of(), List.of(), false, "revoked"));
+        enqueueService();
+        enqueueCredentialIssuerUrlRoleCatalog();
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/credential-issuer-urls", List.of());
+        enqueueServiceInstances(relyingPartyResource.id());
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/intended-uses", List.of());
+        mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
+                .flashAttrs(revocation.getFlashMap()).with(login(administrator)))
+            .andExpectAll(status().isOk(),
+                content().string(containsString("Registreringsstatus")),
+                content().string(containsString(">Revokert</span>")),
+                content().string(containsString("Du kan ikkje lenger gjere endringar.")),
+                content().string(matchesPattern(
+                    "(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*")),
+                content().string(containsString("Tenesta er revokert saman med alle tilhøyrande instansar.")),
+                content().string(not(containsString(">Revoker teneste</button>"))));
     }
 
     @Test
@@ -588,14 +654,25 @@ class RegistrationWorkflowTests {
         enqueueLookup();
         expectedRequests.add("PATCH /v2/instances/" + relyingPartyResource.id() + "/revoke");
         server.enqueue(new MockResponse().setResponseCode(204));
-        mockMvc.perform(post("/admin/status/" + relyingPartyResource.id() + "/revoke").with(login(true)).with(csrf()))
-            .andExpectAll(status().is3xxRedirection(), redirectedUrl("/details/" + relyingPartyResource.id() + "?returnUrl=%2Fsearch"));
+        var revocation = mockMvc.perform(post("/admin/status/" + relyingPartyResource.id() + "/revoke")
+                .with(login(true)).with(csrf()))
+            .andExpectAll(status().is3xxRedirection(),
+                redirectedUrl("/details/" + relyingPartyResource.id() + "?returnUrl=%2Fsearch"),
+                flash().attribute("revocationSuccess", "Instansen er revokert."))
+            .andReturn();
 
         relyingPartyResource = relyingPartyResource.withActive(false);
         enqueueLookup();
-        mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
+        mockMvc.perform(get("/details/" + relyingPartyResource.id())
+                .flashAttrs(revocation.getFlashMap()).with(login(true)))
             .andExpectAll(status().isOk(), content().string(allOf(
                 containsString(">Revokert</span>"),
+                containsString("Instansen er revokert."),
+                containsString("role=\"status\""),
+                matchesPattern("(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*"),
+                containsString("Du kan ikkje lenger gjere endringar."),
+                not(containsString("Denne instansen har eigne roller og sertifikat.")),
+                not(containsString("Revokasjon av instansen revokerer også")),
                 not(containsString(">Revoker instans</button>")))));
     }
 
@@ -626,8 +703,8 @@ class RegistrationWorkflowTests {
     }
 
     @Test
-    @DisplayName("Should show when the instance service is inactive")
-    void shouldShowWhenTheInstanceServiceIsInactive() throws Exception {
+    @DisplayName("Should show when the instance service is suspended")
+    void shouldShowWhenTheInstanceServiceIsSuspended() throws Exception {
         relyingPartyResource = relyingPartyResource.withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
                 false, List.of(), List.of(), false, "suspended"));
@@ -635,7 +712,10 @@ class RegistrationWorkflowTests {
 
         mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
             .andExpectAll(status().isOk(), content().string(allOf(
-                containsString(">Tenesta er ikkje aktiv</span>"),
+                containsString(">Suspendert</span>"),
+                containsString("Registreringsstatus"),
+                containsString("Instansen er suspendert fordi tenesta er suspendert."),
+                containsString(">Revoker instans</button>"),
                 not(containsString("Legg til nytt access-sertifikat")),
                 not(containsString("Legg til nytt issuer-sertifikat")))));
     }
@@ -668,6 +748,7 @@ class RegistrationWorkflowTests {
 
         mockMvc.perform(post("/admin/status/" + relyingPartyResource.id() + "/revoke").with(login(true)).with(csrf()))
             .andExpectAll(status().isInternalServerError(), view().name("error/5xx"),
+                flash().attributeCount(0),
                 content().string(containsString("Nokre sertifikat kan vere revokerte")));
     }
 
@@ -1067,7 +1148,53 @@ class RegistrationWorkflowTests {
 
         assertEquals(serviceStatus.equals("suspended"), html.contains("Rediger tenesta"));
         assertEquals(serviceStatus.equals("suspended"), html.contains("Rediger roller og utstedar-URL-ar"));
+        String expectedLabel = serviceStatus.equals("revoked") ? "Revokert" : "Suspendert";
+        String expectedColor = serviceStatus.equals("revoked") ? "danger" : "warning";
+        assertTrue(Pattern.compile("<span\\s+class=\"ds-tag\"\\s+data-color=\"" + expectedColor + "\">"
+                + expectedLabel + "</span>")
+            .matcher(html).find());
+        assertTrue(html.contains("Registreringsstatus"));
+        assertEquals(serviceStatus.equals("suspended"), html.contains(">Revoker teneste</button>"));
+        if (serviceStatus.equals("revoked")) {
+            assertTrue(html.contains("Tenesta er revokert."));
+        } else {
+            assertTrue(html.contains("Tenesta er suspendert."));
+        }
         assertFalse(html.contains("Legg til føremål"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "true, active, true, success, Aktiv",
+        "true, suspended, false, warning, Suspendert",
+        "true, revoked, false, danger, Revokert",
+        "false, active, true, danger, Revokert",
+        "false, suspended, false, danger, Revokert"
+    })
+    @DisplayName("Should show the effective instance status in the service overview")
+    void shouldShowTheEffectiveInstanceStatusInTheServiceOverview(
+        boolean instanceActive, String serviceStatus, boolean serviceActive, String color, String label
+    ) throws Exception {
+        relyingPartyResource = relyingPartyResource.withActive(instanceActive).withRelyingPartyService(
+            new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null,
+                List.of(), List.of(), false, List.of(), List.of(), serviceActive, serviceStatus));
+        enqueueRelyingParty("Original alias");
+        enqueueService();
+        enqueueCredentialIssuerUrlRoleCatalog();
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/credential-issuer-urls", List.of());
+        enqueueServiceInstances(relyingPartyResource.id());
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/intended-uses", List.of());
+
+        String html = mockMvc.perform(get(serviceDetailsPath()).with(login(false)))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        int instanceTableStart = html.indexOf("aria-label=\"Instansar\"");
+        int instanceTableEnd = html.indexOf("</table>", instanceTableStart);
+        assertTrue(instanceTableStart >= 0);
+        assertTrue(instanceTableEnd > instanceTableStart);
+        String instanceTable = html.substring(instanceTableStart, instanceTableEnd);
+        assertTrue(Pattern.compile("<span\\s+class=\"ds-tag\"\\s+data-color=\"" + color + "\">" + label + "</span>")
+            .matcher(instanceTable).find());
     }
 
     @Test

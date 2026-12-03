@@ -11,8 +11,9 @@
         <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
         <div class="registration-title">
             <h1 class="ds-heading break-word" data-size="xl" th:text="${service.serviceTradeName ?: service.id}"></h1>
-            <span class="ds-tag" th:attr="data-color=${service.active ? 'success' : 'danger'}"
-                  th:text="${service.status == 'revoked' ? 'Revokert' : (service.active ? 'Aktiv' : 'Suspendert')}"></span>
+            <span th:replace="~{fragments/administration_fragments :: registration_status_tag(
+                ${service.status == 'revoked' or relyingParty.revokedAt != null},
+                ${service.status == 'suspended' or !service.active})}"></span>
         </div>
     </div>
     <p class="ds-alert" data-color="success" role="status"
@@ -110,18 +111,21 @@
             <div class="ds-card__block">
                 <p th:if="${#lists.isEmpty(instances)}" class="ds-paragraph"><em>Ingen instansar er registrerte.</em></p>
                 <div th:unless="${#lists.isEmpty(instances)}"
-                     th:replace="~{fragments/administration_fragments :: instance_table(${instances}, ${relyingPartyId}, ${service.id}, ${searchUrlAttr})}"></div>
+                     th:replace="~{fragments/administration_fragments :: instance_table(
+                        ${instances}, ${relyingPartyId}, ${service.id}, ${searchUrlAttr},
+                        ${service.status}, ${service.active}, ${relyingParty.revokedAt != null})}"></div>
             </div>
         </section>
-        <section class="ds-card registration-card" aria-labelledby="service-status-heading">
-            <div class="ds-card__block">
-                <h2 id="service-status-heading" class="ds-heading" data-size="sm">Revokasjon</h2>
-                <p class="ds-paragraph">Revokasjon av tenesta revokerer også tilhøyrande instansar og sertifikat.</p>
-                <th:block th:if="${service.status != 'revoked' and relyingParty.revokedAt == null}">
-                    <div th:replace="~{fragments/revocation_fragments :: confirmation('teneste', ${service.serviceTradeName ?: service.id}, @{/relying-parties/{partyId}/services/{serviceId}/revoke(partyId=${relyingPartyId},serviceId=${service.id})}, ${searchUrlAttr})}"></div>
-                </th:block>
-            </div>
-        </section>
+        <div th:replace="~{fragments/revocation_fragments :: registration_status(
+            ${(service.status == 'revoked' or relyingParty.revokedAt != null)
+                ? 'revoked'
+                : ((service.status == 'suspended' or !service.active) ? 'suspended' : 'active')},
+            'Tenesta er revokert. Du kan ikkje lenger gjere endringar.',
+            'Tenesta er suspendert.',
+            'Revokasjon av tenesta revokerer også tilhøyrande instansar og sertifikat.',
+            'teneste', ${service.serviceTradeName ?: service.id},
+            @{/relying-parties/{partyId}/services/{serviceId}/revoke(partyId=${relyingPartyId},serviceId=${service.id})},
+            ${searchUrlAttr}, ${revocationSuccess})}"></div>
     </div>
 </main>
 <footer th:replace="~{fragments/general :: page_footer_fragment}"></footer>

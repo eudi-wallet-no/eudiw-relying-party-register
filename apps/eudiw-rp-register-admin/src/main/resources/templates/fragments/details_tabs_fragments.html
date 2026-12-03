@@ -259,21 +259,23 @@
         </div>
     </section>
 
-    <section sec:authorize="hasRole('ADMIN')" id="registration-status"
-             class="ds-card registration-card">
-        <div class="ds-card__block">
-            <div th:replace="~{fragments/registration_fragments :: card_heading('Registreringsstatus', null)}"></div>
-        </div>
-        <div class="ds-card__block">
-            <p class="ds-paragraph">
-                Revokasjon av instansen revokerer også access- og issuer-sertifikata til instansen.
-            </p>
-            <p th:if="${!relyingPartyResource.active}" class="ds-paragraph">Instansen er revokert.</p>
-            <th:block th:if="${relyingPartyResource.active}">
-                <div th:replace="~{fragments/revocation_fragments :: confirmation('instans', ${relyingPartyResource.id}, @{|/admin/status/${relyingPartyResource.id}/revoke|}, ${searchUrlAttr})}"></div>
-            </th:block>
-        </div>
-    </section>
+    <th:block sec:authorize="hasRole('ADMIN')">
+        <div th:replace="~{fragments/revocation_fragments :: registration_status(
+            ${((relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null)
+                or !relyingPartyResource.active
+                or (relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.status == 'revoked'))
+                ? 'revoked'
+                : ((relyingPartyResource.relyingPartyService != null
+                    and (relyingPartyResource.relyingPartyService.status == 'suspended'
+                        or !relyingPartyResource.relyingPartyService.active))
+                    ? 'suspended' : 'active')},
+            'Instansen er revokert. Du kan ikkje lenger gjere endringar.',
+            'Instansen er suspendert fordi tenesta er suspendert.',
+            'Denne instansen har eigne roller og sertifikat. Revokasjon av instansen revokerer også access- og issuer-sertifikata til instansen.',
+            'instans', ${relyingPartyResource.id},
+            @{|/admin/status/${relyingPartyResource.id}/revoke|},
+            ${searchUrlAttr}, ${revocationSuccess})}"></div>
+    </th:block>
 </div>
 
 <section th:fragment="relying_party_information_content_fragment(relyingParty)" class="ds-card registration-card relying-party-card">
