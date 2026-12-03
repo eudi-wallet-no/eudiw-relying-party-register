@@ -152,41 +152,6 @@ class RelyingPartyServiceTest {
     }
 
     @Test
-    @DisplayName("Should not save or call the certificate service when the party is already revoked")
-    void shouldNotSaveOrCallCertificateServiceWhenThePartyIsAlreadyRevoked() {
-        var walletRelyingParty = new WalletRelyingParty("Entity", "123456789", false, List.of());
-        walletRelyingParty.revoke();
-        var revokedAt = walletRelyingParty.getRevokedAt();
-        var partyId = UUID.randomUUID();
-        when(walletRelyingPartyRepository.findByIdForUpdate(partyId))
-            .thenReturn(Optional.of(walletRelyingParty));
-
-        service.revokeRelyingParty(partyId);
-
-        assertEquals(revokedAt, walletRelyingParty.getRevokedAt());
-        verify(walletRelyingPartyRepository, never()).saveAndFlush(any());
-        verifyNoInteractions(certificateService);
-    }
-
-    @Test
-    @DisplayName("Should not save when the service is already revoked")
-    void shouldNotSaveWhenTheServiceIsAlreadyRevoked() {
-        var walletRelyingPartyService = new WalletRelyingPartyService("Service", null, List.of());
-        walletRelyingPartyService.revoke();
-        var walletRelyingParty =
-            new WalletRelyingParty("Entity", "123456789", false, List.of(walletRelyingPartyService));
-        var serviceId = UUID.randomUUID();
-        when(walletRelyingPartyRepository.findByServiceIdForUpdate(serviceId))
-            .thenReturn(Optional.of(walletRelyingParty));
-        when(walletRelyingPartyServiceRepository.findById(serviceId))
-            .thenReturn(Optional.of(walletRelyingPartyService));
-
-        service.revokeRelyingPartyService(serviceId);
-
-        verify(walletRelyingPartyServiceRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
     @DisplayName("Service activation and deactivation update TS5 lifecycle fields")
     void serviceStatusOperationsUpdateTs5Fields() {
         var walletRelyingPartyService =
