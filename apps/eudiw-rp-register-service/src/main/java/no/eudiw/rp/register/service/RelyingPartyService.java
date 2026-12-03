@@ -2,6 +2,7 @@ package no.eudiw.rp.register.service;
 
 import lombok.RequiredArgsConstructor;
 import no.eudiw.rp.register.domain.Entitlement;
+import no.eudiw.rp.register.domain.IntendedUse;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEaa;
@@ -97,6 +98,7 @@ public class RelyingPartyService {
 
     private void revokeServiceAndInstances(WalletRelyingPartyService service) {
         service.getRelyingPartyInstances().forEach(this::revokeInstanceAndCertificates);
+        service.getIntendedUses().forEach(IntendedUse::revoke);
         service.revoke();
     }
 
