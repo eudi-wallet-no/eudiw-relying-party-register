@@ -6,7 +6,7 @@ Revocation is permanent and cascades down the hierarchy:
 - Revoking a service revokes its instances and their certificates.
 - Revoking an instance revokes its access and issuer certificates.
 
-The register does not permit changes to a revoked object or to an object under a revoked object. A user can still view the records. A revocation of an object that is already revoked does nothing.
+The register does not permit changes to a revoked object or to an object under a revoked object. A user can still view the records. A new revocation of an object that is already revoked does not change its original revocation date. The certificate authority ignores certificates that it has already revoked, and the register records the revocation.
 
 The register and the certificate authority have separate databases. If revocation fails, some certificates can be revoked even if the register does not show the revocation. Try the same revocation again. Clients must check the certificate revocation information.
 
