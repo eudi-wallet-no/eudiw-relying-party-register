@@ -312,6 +312,43 @@ class WalletRelyingPartySchemaTest {
     }
 
     @Test
+    @DisplayName("Should leave an inactive instance under active ancestors not revoked after migration")
+    void shouldLeaveAnInactiveInstanceUnderActiveAncestorsNotRevokedAfterMigration() {
+        flyway.clean();
+        Flyway.configure().configuration(flyway.getConfiguration()).target("45").load().migrate();
+        jdbc.update("""
+            INSERT INTO wallet_relying_party
+                (id, trade_name, orgno, is_psb, policy, identifier, postal_address, email, phone, info_uri, created_at)
+            VALUES ('party', 'Party', '123456780', TRUE, '[]', '[]', '[]', '[]', '[]', '[]', '2024-01-01')
+            """);
+        jdbc.update("""
+            INSERT INTO wallet_relying_party_service
+                (id, service_trade_name, wallet_relying_party_id, status, created_at)
+            VALUES ('service', 'Service', 'party', 'active', '2024-01-01')
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_instance (id, wallet_relying_party_service_id, active)
+            VALUES ('instance', 'service', FALSE)
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_certificates
+                (id, type, relying_party_instance_id, issuer, ca_id, certificate_pem, subject_dn, serial_no)
+            VALUES ('certificate', 'ACCESS', 'instance', 'issuer', 'ca', 'pem', 'subject', 'serial')
+            """);
+        var certificatesBefore = jdbc.queryForList("SELECT * FROM relying_party_certificates");
+
+        assertEquals(1, flyway.migrate().migrationsExecuted);
+
+        assertNull(jdbc.queryForObject(
+            "SELECT revoked_at FROM relying_party_instance WHERE id = 'instance'", LocalDate.class));
+        assertNull(jdbc.queryForObject(
+            "SELECT revoked_at FROM wallet_relying_party WHERE id = 'party'", LocalDate.class));
+        assertEquals("active", jdbc.queryForObject(
+            "SELECT status FROM wallet_relying_party_service WHERE id = 'service'", String.class));
+        assertEquals(certificatesBefore, jdbc.queryForList("SELECT * FROM relying_party_certificates"));
+    }
+
+    @Test
     @DisplayName("Should delete inactive registrations and retain active registration data")
     void shouldDeleteInactiveRegistrationsAndRetainActiveRegistrationData() {
         flyway.clean();
