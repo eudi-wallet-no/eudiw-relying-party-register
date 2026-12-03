@@ -940,7 +940,18 @@ class V2ApiIntegrationTest {
             .andExpect(status().isNotFound());
         request(patch(registration.intendedUsesPath() + "/" + intendedUse.get("id").asString() + "/revoke"))
             .andExpect(status().isNotFound());
-        assertEquals(intendedUse, read(get(registration.intendedUsesPath())).get(0));
+        JsonNode updatedIntendedUse = read(get(registration.intendedUsesPath())).get(0);
+        if (level.equals("relying-parties")) {
+            assertEquals(intendedUse.get("id"), updatedIntendedUse.get("id"));
+            assertEquals(intendedUse.get("intendedUseIdentifier"), updatedIntendedUse.get("intendedUseIdentifier"));
+            assertEquals(intendedUse.get("createdAt"), updatedIntendedUse.get("createdAt"));
+            assertEquals(intendedUse.get("purpose"), updatedIntendedUse.get("purpose"));
+            assertEquals(intendedUse.get("privacyPolicy"), updatedIntendedUse.get("privacyPolicy"));
+            assertEquals(intendedUse.get("credentials"), updatedIntendedUse.get("credentials"));
+            assertFalse(updatedIntendedUse.get("revokedAt").isNull());
+        } else {
+            assertEquals(intendedUse, updatedIntendedUse);
+        }
         assertEquals(1, relyingPartyServiceRepository.count());
         assertEquals(1, relyingPartyInstanceRepository.count());
     }
