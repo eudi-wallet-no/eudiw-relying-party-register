@@ -13,6 +13,7 @@ import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -69,7 +70,7 @@ class WrprcPayloadMapperTest {
         WrprcPayloadAttributes result = mapper.map(relyingParty, service, intendedUse);
 
         assertEquals("Service Trade Name", result.name());
-        assertEquals(List.of("Example Legal Name"), result.legalNames());
+        assertEquals("Example Legal Name", result.legalName());
         assertEquals("NTRNO-NOFOR.991825827", result.sub().value());
         assertEquals("https://registry.example/wrp", result.registryUri());
         assertEquals(
@@ -130,6 +131,30 @@ class WrprcPayloadMapperTest {
             IllegalArgumentException.class,
             () -> mapper.map(relyingParty, service, intendedUse)
         );
+    }
+
+    @Test
+    @DisplayName("Should use the first legal name when multiple names are registered")
+    void shouldUseTheFirstLegalNameWhenMultipleNamesAreRegistered() {
+        WalletRelyingParty relyingParty = relyingParty();
+        relyingParty.getLegalPerson().setLegalName(List.of("First legal name", "Second legal name"));
+        WalletRelyingPartyService service = service(relyingParty);
+
+        assertEquals("First legal name", mapper.map(relyingParty, service, null).legalName());
+    }
+
+    @Test
+    @DisplayName("Should reject mapping when the first legal name is missing or blank")
+    void shouldRejectMappingWhenTheFirstLegalNameIsMissingOrBlank() {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+
+        for (List<String> legalNames : Arrays.<List<String>>asList(
+            null, List.of(), Arrays.asList(null, "Second name"), List.of(" ", "Second name")
+        )) {
+            relyingParty.getLegalPerson().setLegalName(legalNames);
+            assertThrows(IllegalArgumentException.class, () -> mapper.map(relyingParty, service, null));
+        }
     }
 
     private static WalletRelyingParty relyingParty() {

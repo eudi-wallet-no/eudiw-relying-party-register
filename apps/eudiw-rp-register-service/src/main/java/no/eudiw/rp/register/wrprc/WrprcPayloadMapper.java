@@ -52,6 +52,11 @@ public class WrprcPayloadMapper {
         if (legalPerson == null) {
             throw new IllegalArgumentException("WRPRC payload mapping supports legal-person WRPs only");
         }
+        List<String> legalNames = legalPerson.getLegalName();
+        if (legalNames == null || legalNames.isEmpty()
+            || legalNames.getFirst() == null || legalNames.getFirst().isBlank()) {
+            throw new IllegalArgumentException("First legal name must not be blank");
+        }
 
         List<Policy> applicablePolicies = intendedUse == null
             ? service.getIssuerPolicies()
@@ -59,7 +64,7 @@ public class WrprcPayloadMapper {
 
         return new WrprcPayloadAttributes(
             service.getServiceTradeName(),
-            legalPerson.getLegalName(),
+            legalNames.getFirst(),
             OrganizationIdentifier.fromOrganizationNumber(relyingParty.getOrgno()),
             relyingParty.getCountry(),
             wrpProperties.registryUri(),

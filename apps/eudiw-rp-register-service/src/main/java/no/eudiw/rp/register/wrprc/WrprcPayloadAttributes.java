@@ -8,7 +8,7 @@ import java.util.Map;
 
 public record WrprcPayloadAttributes(
     String name,
-    List<String> legalNames,
+    String legalName,
     OrganizationIdentifier sub,
     String country,
     String registryUri,
@@ -25,7 +25,6 @@ public record WrprcPayloadAttributes(
     List<ProvidedAttestationAttributes> providesAttestations
 ) {
     public WrprcPayloadAttributes {
-        legalNames = List.copyOf(legalNames);
         serviceDescriptions = List.copyOf(serviceDescriptions);
         entitlements = List.copyOf(entitlements);
         privacyPolicyUris = List.copyOf(privacyPolicyUris);
