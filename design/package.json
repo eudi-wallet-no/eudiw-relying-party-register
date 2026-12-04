@@ -3,7 +3,9 @@
   "private": true,
   "description": "Builds the shared Designsystemet theme and component styles for the applications that have a user interface.",
   "scripts": {
-    "build": "designsystemet -y --config designsystemet.config.json && node scripts/build.mjs"
+    "build": "designsystemet -y --config designsystemet.config.json && node scripts/build.mjs",
+    "upgrade": "node scripts/upgrade.mjs",
+    "test": "node --test scripts/upgrade.test.mjs"
   },
   "devDependencies": {
     "@digdir/designsystemet": "1.24.1",

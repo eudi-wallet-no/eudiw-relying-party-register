@@ -26,6 +26,7 @@ docs/       Shared documentation across applications
 ```
 
 Each app has its own README with application-specific setup and configuration.
+For the shared Designsystemet setup, read [design/README.md](design/README.md).
 
 ## Test setup
 
