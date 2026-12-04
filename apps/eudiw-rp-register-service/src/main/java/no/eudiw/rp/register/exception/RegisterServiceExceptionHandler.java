@@ -59,6 +59,14 @@ public class RegisterServiceExceptionHandler {
         return genericInternalErrorResponse(e.getLogMessage(), e);
     }
 
+    @ExceptionHandler(CascadeRevocationException.class)
+    public ResponseEntity<ErrorResponseResource> handleCascadeRevocationException(CascadeRevocationException e) {
+        log.error("Cascade revocation failed; some certificates may already be revoked", e);
+        return AppExceptionHandler.errorResponseEntity(
+            HttpStatus.INTERNAL_SERVER_ERROR, "server_error",
+            "Revocation failed. Some certificates may already be revoked. Retry the same revocation.");
+    }
+
     private ResponseEntity<ErrorResponseResource> genericInternalErrorResponse(String errorDescription, Exception e) {
         log.error("{}: {}", errorDescription, e.getMessage(), e);
         return AppExceptionHandler.errorResponseEntity(

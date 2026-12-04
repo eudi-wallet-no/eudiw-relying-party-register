@@ -3,6 +3,8 @@ package no.eudiw.rp.register.domain.relyingparty;
 import jakarta.persistence.*;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.function.Predicate;
 
@@ -63,8 +65,9 @@ public class RelyingPartyInstance extends BaseEntity {
     @Setter(AccessLevel.NONE)
     private long lastUpdatedMs;
 
-    @Column(name = "active", nullable = false)
-    private boolean active = true;
+    @Setter(AccessLevel.NONE)
+    @Column(name = "revoked_at")
+    private LocalDate revokedAt;
 
     @Setter(AccessLevel.NONE)
     @OneToMany(mappedBy = "relyingPartyInstance", fetch = FetchType.EAGER, cascade = CascadeType.REMOVE)
@@ -83,6 +86,16 @@ public class RelyingPartyInstance extends BaseEntity {
 
         return walletRelyingPartyService.isActive()
             && walletRelyingPartyService.getWalletRelyingParty().isUsable();
+    }
+
+    public boolean isActive() {
+        return revokedAt == null;
+    }
+
+    public void revoke() {
+        if (revokedAt == null) {
+            revokedAt = LocalDate.now(ZoneOffset.UTC);
+        }
     }
 
     private void addOrUpdateRelyingPartyEntitlement(RelyingPartyEntitlement newEntitlement) {

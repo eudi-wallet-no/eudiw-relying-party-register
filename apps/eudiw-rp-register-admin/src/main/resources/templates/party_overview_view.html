@@ -9,16 +9,29 @@
 <main id="hovudinnhald" class="administration-overview" tabindex="-1">
     <div class="overview-intro">
         <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
-        <h1 class="ds-heading break-word" data-size="xl" th:text="${partyName}">Brukarstad</h1>
+        <div class="registration-title">
+            <h1 class="ds-heading break-word" data-size="xl" th:text="${partyName}">Brukarstad</h1>
+            <span th:replace="~{fragments/administration_fragments :: registration_status_tag(
+                ${relyingParty.revokedAt != null}, false)}"></span>
+        </div>
+        <div th:replace="~{fragments/revocation_fragments :: revoked_status_message(
+            ${relyingParty.revokedAt != null},
+            'Brukarstaden er revokert.',
+            ${revocationSuccess != null})}"></div>
+        <div th:replace="~{fragments/revocation_fragments :: success_flash_message(${revocationSuccess})}"></div>
     </div>
     <div class="overview-cards">
         <section class="ds-card registration-card" aria-labelledby="party-heading">
             <div class="ds-card__block">
-                <th:block th:replace="~{fragments/administration_fragments :: section_bar('party-heading', 'Om brukarstaden', 'Rediger brukarstaden',
-                    @{/relying-party/edit/{id}(id=${relyingPartyId},returnUrl=${searchUrlAttr})})}"></th:block>
+                <th:block th:if="${relyingParty.revokedAt == null}">
+                    <th:block th:replace="~{fragments/administration_fragments :: section_bar('party-heading', 'Om brukarstaden', 'Rediger brukarstaden',
+                        @{/relying-party/edit/{id}(id=${relyingPartyId},returnUrl=${searchUrlAttr})})}"></th:block>
+                </th:block>
+                <th:block th:unless="${relyingParty.revokedAt == null}">
+                    <th:block th:replace="~{fragments/administration_fragments :: section_bar('party-heading', 'Om brukarstaden', null, null)}"></th:block>
+                </th:block>
             </div>
             <div class="ds-card__block">
-                <span th:if="${relyingParty.revokedAt != null}" class="ds-tag fit-width" data-color="danger">Revokert</span>
                 <div th:replace="~{fragments/details_tabs_fragments :: relying_party_information_table(${relyingParty}, false)}"></div>
             </div>
         </section>
@@ -29,27 +42,14 @@
             <div class="ds-card__block">
                 <p th:if="${#lists.isEmpty(services)}" class="ds-paragraph"><em>Ingen tenester er registrerte.</em></p>
                 <div th:unless="${#lists.isEmpty(services)}"
-                     th:replace="~{fragments/administration_fragments :: service_table(${services}, ${relyingPartyId}, ${searchUrlAttr})}"></div>
+                     th:replace="~{fragments/administration_fragments :: service_table(
+                        ${services}, ${relyingPartyId}, ${searchUrlAttr}, ${relyingParty.revokedAt != null})}"></div>
             </div>
         </section>
-        <section class="ds-card registration-card" aria-labelledby="party-status-heading">
-            <div class="ds-card__block">
-                <th:block th:replace="~{fragments/administration_fragments :: section_bar('party-status-heading', 'Status for brukarstaden', null, null)}"></th:block>
-            </div>
-            <div class="ds-card__block">
-                <p class="ds-paragraph">
-                    Deaktivering revokerer brukarstaden permanent. Då kan ingen av instansane få nye sertifikat.
-                    Eksisterande sertifikat må tilbakekallast separat. Deaktiveringa kan ikkje gjerast om.
-                </p>
-                <p th:if="${relyingParty.revokedAt != null}" class="ds-paragraph"
-                   th:text="|Brukarstaden er revokert ${relyingParty.revokedAt}.|"></p>
-                <form th:if="${relyingParty.revokedAt == null}" th:action="@{|/relying-party/revoke/${relyingPartyId}|}"
-                      method="post" class="confirm-party-revocation">
-                    <input type="hidden" name="returnUrl" th:value="${searchUrlAttr}">
-                    <button type="submit" class="ds-button" data-variant="secondary" data-color="danger">Deaktiver brukarstaden</button>
-                </form>
-            </div>
-        </section>
+        <th:block th:if="${relyingParty.revokedAt == null}">
+            <div th:replace="~{fragments/revocation_fragments :: registration_action(
+                'brukarstad', ${partyName}, @{|/relying-party/revoke/${relyingPartyId}|}, ${searchUrlAttr})}"></div>
+        </th:block>
     </div>
 </main>
 <footer th:replace="~{fragments/general :: page_footer_fragment}"></footer>

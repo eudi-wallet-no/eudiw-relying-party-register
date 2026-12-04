@@ -85,7 +85,7 @@ class IntendedUseControllerTests {
         var service = new V2RegisterClient.ServiceSummary(
             registration.relyingPartyServiceId(), registration.relyingPartyId(), registration.tradeName(),
             "urn:test:service", null, List.of(), serviceActive, List.of(), null, null,
-            List.of(), List.of(), List.of(), false, List.of(), List.of());
+            List.of(), List.of(), List.of(), false, List.of(), List.of(), serviceActive ? "active" : "suspended");
         when(relyingPartiesService.getRelyingPartyInformation(registration.relyingPartyId())).thenReturn(relyingParty);
         when(relyingPartiesService.getService(registration.relyingPartyServiceId())).thenReturn(service);
         when(relyingPartiesService.getIntendedUses(registration.relyingPartyServiceId())).thenReturn(intendedUses);

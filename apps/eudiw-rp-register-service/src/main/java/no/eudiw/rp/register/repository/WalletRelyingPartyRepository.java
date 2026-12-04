@@ -92,7 +92,7 @@ public interface WalletRelyingPartyRepository
             FROM RelyingPartyInstance instance
             JOIN instance.walletRelyingPartyService service
             WHERE instance.id = :instanceId
-              AND instance.active = TRUE
+              AND instance.revokedAt IS NULL
               AND service.status = 'active'
           )
         """)

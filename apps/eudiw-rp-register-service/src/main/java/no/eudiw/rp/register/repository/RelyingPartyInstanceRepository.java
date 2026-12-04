@@ -22,7 +22,7 @@ public interface RelyingPartyInstanceRepository
         JOIN instance.walletRelyingPartyService service
         JOIN service.walletRelyingParty party
         WHERE instance.id = :id
-          AND instance.active = TRUE
+          AND instance.revokedAt IS NULL
           AND service.status = 'active'
           AND party.revokedAt IS NULL
         """)
@@ -42,7 +42,7 @@ public interface RelyingPartyInstanceRepository
               OR cast(function('json_value', legalPerson.legalName, '$[0]') AS String)
                     ILIKE CONCAT('%', :searchTerm, '%'))
           AND (:includeInactive = TRUE OR
-              (instance.active = TRUE AND service.status = 'active' AND party.revokedAt IS NULL))
+              (instance.revokedAt IS NULL AND service.status = 'active' AND party.revokedAt IS NULL))
           AND (:hideSyntheticOrgnos = FALSE OR party.orgno LIKE '8%' OR party.orgno LIKE '9%')
           AND (
             (SELECT COUNT(DISTINCT entitlement.serviceEntitlement.entitlement)
@@ -89,7 +89,7 @@ public interface RelyingPartyInstanceRepository
               SELECT 1 FROM relying_party_instance instance
               JOIN relying_party_entitlement entitlement ON entitlement.relying_party_instance_id = instance.id
               WHERE instance.wallet_relying_party_service_id = service.id
-                AND instance.active = TRUE
+                AND instance.revoked_at IS NULL
                 AND entitlement.service_entitlement_id = configuration.id
           )
         """, nativeQuery = true)

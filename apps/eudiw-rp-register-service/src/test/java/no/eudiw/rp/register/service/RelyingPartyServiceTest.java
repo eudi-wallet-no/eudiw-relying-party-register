@@ -36,9 +36,11 @@ class RelyingPartyServiceTest {
     private final WalletRelyingPartyRepository walletRelyingPartyRepository = mock(WalletRelyingPartyRepository.class);
     private final WalletRelyingPartyLookupService walletRelyingPartyLookupService = mock(WalletRelyingPartyLookupService.class);
     private final WalletRelyingPartyServiceRepository walletRelyingPartyServiceRepository = mock(WalletRelyingPartyServiceRepository.class);
+    private final RelyingPartyCertificateService certificateService = mock(RelyingPartyCertificateService.class);
     private final RelyingPartyService service =
         new RelyingPartyService(
-            entitlementRepository, repository, walletRelyingPartyRepository, walletRelyingPartyLookupService, walletRelyingPartyServiceRepository);
+            entitlementRepository, repository, walletRelyingPartyRepository, walletRelyingPartyLookupService,
+            walletRelyingPartyServiceRepository, certificateService);
 
     @Test
     void createsRelyingPartyForActiveWalletRelyingPartyWithActiveEntitlement() {
@@ -128,8 +130,8 @@ class RelyingPartyServiceTest {
     }
 
     @Test
-    @DisplayName("Should preserve service and instance status when a party is revoked")
-    void shouldPreserveServiceAndInstanceStatusWhenAPartyIsRevoked() {
+    @DisplayName("Should revoke service and instance when a party is revoked")
+    void shouldRevokeServiceAndInstanceWhenAPartyIsRevoked() {
         var relyingPartyInstance = new RelyingPartyInstance(List.of(), List.of(), List.of());
         var walletRelyingPartyService =
             new WalletRelyingPartyService("Service", null, List.of(relyingPartyInstance));
@@ -142,9 +144,9 @@ class RelyingPartyServiceTest {
         service.revokeRelyingParty(partyId);
 
         assertEquals(
-            WalletRelyingPartyService.STATUS_ACTIVE, walletRelyingPartyService.getStatus());
-        assertTrue(walletRelyingPartyService.isActive());
-        assertTrue(relyingPartyInstance.isActive());
+            WalletRelyingPartyService.STATUS_REVOKED, walletRelyingPartyService.getStatus());
+        assertFalse(walletRelyingPartyService.isActive());
+        assertFalse(relyingPartyInstance.isActive());
         assertNotNull(walletRelyingParty.getRevokedAt());
         verify(walletRelyingPartyRepository).saveAndFlush(walletRelyingParty);
     }

@@ -15,6 +15,8 @@ import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -74,6 +76,12 @@ public class IntendedUse extends BaseEntity {
         this.credentials.clear();
         credentialsCopy.forEach(credential -> credential.setIntendedUse(this));
         this.credentials.addAll(credentialsCopy);
+    }
+
+    public void revoke() {
+        if (revokedAt == null) {
+            revokedAt = LocalDate.now(ZoneOffset.UTC).toString();
+        }
     }
 
     protected IntendedUse() { }

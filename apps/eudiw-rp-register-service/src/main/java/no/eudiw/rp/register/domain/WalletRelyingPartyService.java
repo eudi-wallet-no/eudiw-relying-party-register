@@ -289,7 +289,9 @@ public class WalletRelyingPartyService extends BaseEntity {
 
     public void rename(String newServiceTradeName) {
         if (!Objects.equals(serviceTradeName, newServiceTradeName)) {
-            relyingPartyInstances.forEach(RelyingPartyInstance::setUpdated);
+            relyingPartyInstances.stream()
+                .filter(RelyingPartyInstance::isActive)
+                .forEach(RelyingPartyInstance::setUpdated);
         }
 
         this.serviceTradeName = newServiceTradeName;
