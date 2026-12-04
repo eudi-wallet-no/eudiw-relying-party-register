@@ -8,9 +8,6 @@ import no.eudiw.rp.register.domain.LegalPerson;
 import no.eudiw.rp.register.domain.MultiLangString;
 import no.eudiw.rp.register.domain.Policy;
 import no.eudiw.rp.register.domain.ProvidedAttestation;
-import no.eudiw.rp.register.domain.Identifier;
-import no.eudiw.rp.register.domain.ServiceReference;
-import no.eudiw.rp.register.domain.TrustAuthority;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +25,8 @@ class WrprcPayloadMapperTest {
         "https://uri.etsi.org/19475/Entitlement/Service_Provider";
     private static final String NON_QUALIFIED_EAA_PROVIDER =
         "https://uri.etsi.org/19475/Entitlement/Non_Q_EAA_Provider";
+    private static final String PAYMENT_SERVICE_PROVIDER_SUB_ENTITLEMENT =
+        "https://uri.etsi.org/19475/SubEntitlement/psp/psp-as";
 
     private final WrprcPayloadMapper mapper = new WrprcPayloadMapper(
         new WrpApiProperties(
@@ -48,16 +47,7 @@ class WrprcPayloadMapperTest {
         service.setSrvDescription(List.of(new MultiLangString("en-GB", "Service description")));
         service.setSupportUri("https://service.example/support");
         service.setEntitlements(List.of(SERVICE_PROVIDER));
-        service.setSubEntitlements(List.of("https://example.test/entitlement/age-check"));
-        service.setIntermediaryConfiguration(
-            false,
-            List.of(new ServiceReference(
-                List.of(new Identifier("EUID", "NO-123456789")),
-                "intermediary-service",
-                "https://intermediary.example/registry"
-            )),
-            List.of()
-        );
+        service.setSubEntitlements(List.of(PAYMENT_SERVICE_PROVIDER_SUB_ENTITLEMENT));
 
         IntendedUse intendedUse = new IntendedUse(
             "age-check",
@@ -83,27 +73,22 @@ class WrprcPayloadMapperTest {
         assertEquals(List.of("Example Legal Name"), result.legalNames());
         assertEquals("NTRNO-NOFOR.123456789", result.subjectIdentifier());
         assertEquals("https://registry.example/wrp", result.registryUri());
-        assertEquals(List.of(SERVICE_PROVIDER), result.entitlements());
         assertEquals(
-            List.of("https://example.test/entitlement/age-check"),
-            result.subEntitlements()
-        );
-        assertEquals(
-            "intermediary-service",
-            result.usesIntermediaries().getFirst().serviceIdentifier()
+            List.of(SERVICE_PROVIDER, PAYMENT_SERVICE_PROVIDER_SUB_ENTITLEMENT),
+            result.entitlements()
         );
         assertEquals(
             List.of("https://service.example/privacy/en", "https://service.example/privacy/nb"),
-            result.privacyPolicies().stream().map(WrprcPayloadAttributes.PolicyReference::uri).toList()
+            result.privacyPolicyUris()
         );
         assertEquals("age-check", result.intendedUseIdentifier());
         assertEquals("Confirm the user is over 18", result.purposes().getFirst().value());
-        assertEquals("dc+sd-jwt", result.requestedCredentials().getFirst().format());
+        assertEquals("dc+sd-jwt", result.credentials().getFirst().format());
         assertEquals(
             List.of("age_over_18"),
-            result.requestedCredentials().getFirst().claims().getFirst().get("path")
+            result.credentials().getFirst().claim().getFirst().get("path")
         );
-        assertEquals(List.of("dpa@example.no"), result.supervisoryAuthority().emails());
+        assertEquals("dpa@example.no", result.supervisoryAuthority().email());
     }
 
     @Test
@@ -113,29 +98,23 @@ class WrprcPayloadMapperTest {
         WalletRelyingPartyService service = service(relyingParty);
         service.setEntitlements(List.of(NON_QUALIFIED_EAA_PROVIDER));
         service.setIssuerPolicies(List.of(new Policy("privacy", "https://issuer.example/privacy")));
-        service.setProvidesAttestations(List.of(new ProvidedAttestation(
-            "dc+sd-jwt",
-            "https://issuer.example/attestations/example",
-            List.of(new TrustAuthority("authorities", "https://trust.example", false))
-        )));
+        service.setProvidesAttestations(List.of(
+            new ProvidedAttestation("dc+sd-jwt", "https://issuer.example/attestations/example"),
+            new ProvidedAttestation("mso_mdoc", "org.iso.18013.5.1.mDL")
+        ));
 
         WrprcPayloadAttributes result = mapper.map(relyingParty, service, null, "NTRNO-NOFOR.123456789");
 
         assertEquals(List.of(NON_QUALIFIED_EAA_PROVIDER), result.entitlements());
+        assertEquals(List.of("https://issuer.example/privacy"), result.privacyPolicyUris());
+        assertEquals(List.of(), result.credentials());
         assertEquals(
-            List.of("https://issuer.example/privacy"),
-            result.privacyPolicies().stream().map(WrprcPayloadAttributes.PolicyReference::uri).toList()
-        );
-        assertEquals(List.of(), result.requestedCredentials());
-        assertEquals(1, result.providedAttestations().size());
-        assertEquals("dc+sd-jwt", result.providedAttestations().getFirst().format());
-        assertEquals(
-            "https://issuer.example/attestations/example",
-            result.providedAttestations().getFirst().type()
+            Map.of("vct_values", List.of("https://issuer.example/attestations/example")),
+            result.providesAttestations().getFirst().meta()
         );
         assertEquals(
-            "https://trust.example",
-            result.providedAttestations().getFirst().trustedAuthorities().getFirst().value()
+            Map.of("doctype", "org.iso.18013.5.1.mDL"),
+            result.providesAttestations().get(1).meta()
         );
     }
 

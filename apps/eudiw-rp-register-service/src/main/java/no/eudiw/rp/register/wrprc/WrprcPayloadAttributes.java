@@ -14,79 +14,43 @@ public record WrprcPayloadAttributes(
     String registryUri,
     List<LocalizedValue> serviceDescriptions,
     List<String> entitlements,
-    List<String> subEntitlements,
-    List<ServiceReferenceAttributes> usesIntermediaries,
-    List<PolicyReference> privacyPolicies,
+    List<String> privacyPolicyUris,
     List<String> infoUris,
     String supportUri,
     SupervisoryAuthority supervisoryAuthority,
     boolean publicBody,
     List<LocalizedValue> purposes,
     String intendedUseIdentifier,
-    List<CredentialAttributes> requestedCredentials,
-    List<ProvidedAttestation> providedAttestations
+    List<CredentialAttributes> credentials,
+    List<ProvidedAttestationAttributes> providesAttestations
 ) {
     public WrprcPayloadAttributes {
         legalNames = List.copyOf(legalNames);
         serviceDescriptions = List.copyOf(serviceDescriptions);
         entitlements = List.copyOf(entitlements);
-        subEntitlements = List.copyOf(subEntitlements);
-        usesIntermediaries = List.copyOf(usesIntermediaries);
-        privacyPolicies = List.copyOf(privacyPolicies);
+        privacyPolicyUris = List.copyOf(privacyPolicyUris);
         infoUris = List.copyOf(infoUris);
         purposes = List.copyOf(purposes);
-        requestedCredentials = List.copyOf(requestedCredentials);
-        providedAttestations = List.copyOf(providedAttestations);
+        credentials = List.copyOf(credentials);
+        providesAttestations = List.copyOf(providesAttestations);
     }
 
     public record LocalizedValue(String language, String value) { }
 
-    public record PolicyReference(String type, String uri) { }
+    public record SupervisoryAuthority(String email, String phone, String uri) { }
 
-    public record ServiceReferenceAttributes(
-        List<IdentifierAttributes> identifiers,
-        String serviceIdentifier,
-        String registryUri
-    ) {
-        public ServiceReferenceAttributes {
-            identifiers = List.copyOf(identifiers);
-        }
-    }
-
-    public record IdentifierAttributes(String type, String identifier) { }
-
-    public record SupervisoryAuthority(
-        String name,
-        String country,
-        List<String> emails,
-        List<String> phoneNumbers,
-        List<String> formUris
-    ) {
-        public SupervisoryAuthority {
-            emails = List.copyOf(emails);
-            phoneNumbers = List.copyOf(phoneNumbers);
-            formUris = List.copyOf(formUris);
-        }
-    }
-
-    public record CredentialAttributes(String format, Map<String, Object> meta, List<Map<String, Object>> claims) {
+    public record CredentialAttributes(String format, Map<String, Object> meta, List<Map<String, Object>> claim) {
         public CredentialAttributes {
             meta = immutableMap(meta);
-            claims = claims.stream().map(WrprcPayloadAttributes::immutableMap).toList();
+            claim = claim.stream().map(WrprcPayloadAttributes::immutableMap).toList();
         }
     }
 
-    public record ProvidedAttestation(
-        String format,
-        String type,
-        List<TrustedAuthorityAttributes> trustedAuthorities
-    ) {
-        public ProvidedAttestation {
-            trustedAuthorities = List.copyOf(trustedAuthorities);
+    public record ProvidedAttestationAttributes(String format, Map<String, Object> meta) {
+        public ProvidedAttestationAttributes {
+            meta = immutableMap(meta);
         }
     }
-
-    public record TrustedAuthorityAttributes(String frameworkType, String value, Boolean isLOTE) { }
 
     private static Map<String, Object> immutableMap(Map<String, Object> source) {
         Map<String, Object> copy = new LinkedHashMap<>();

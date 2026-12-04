@@ -2,26 +2,23 @@ package no.eudiw.rp.register.wrprc;
 
 import no.eudiw.rp.register.config.SupervisoryAuthorityProperties;
 import no.eudiw.rp.register.config.WrpApiProperties;
-import no.eudiw.rp.register.domain.Credential;
 import no.eudiw.rp.register.domain.IntendedUse;
 import no.eudiw.rp.register.domain.LegalPerson;
 import no.eudiw.rp.register.domain.Policy;
-import no.eudiw.rp.register.domain.ServiceReference;
+import no.eudiw.rp.register.domain.ProvidedAttestation;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 import static no.eudiw.rp.register.wrprc.WrprcPayloadAttributes.CredentialAttributes;
-import static no.eudiw.rp.register.wrprc.WrprcPayloadAttributes.IdentifierAttributes;
 import static no.eudiw.rp.register.wrprc.WrprcPayloadAttributes.LocalizedValue;
-import static no.eudiw.rp.register.wrprc.WrprcPayloadAttributes.PolicyReference;
-import static no.eudiw.rp.register.wrprc.WrprcPayloadAttributes.ProvidedAttestation;
-import static no.eudiw.rp.register.wrprc.WrprcPayloadAttributes.ServiceReferenceAttributes;
+import static no.eudiw.rp.register.wrprc.WrprcPayloadAttributes.ProvidedAttestationAttributes;
 import static no.eudiw.rp.register.wrprc.WrprcPayloadAttributes.SupervisoryAuthority;
-import static no.eudiw.rp.register.wrprc.WrprcPayloadAttributes.TrustedAuthorityAttributes;
 
 @Component
 public class WrprcPayloadMapper {
@@ -71,13 +68,11 @@ public class WrprcPayloadMapper {
             relyingParty.getCountry(),
             wrpProperties.registryUri(),
             localizedValues(service.getSrvDescription()),
-            service.getEntitlements(),
-            service.getSubEntitlements(),
-            service.getUsesIntermediaries().stream()
-                .map(WrprcPayloadMapper::serviceReference)
+            Stream.concat(service.getEntitlements().stream(), service.getSubEntitlements().stream())
+                .distinct()
                 .toList(),
             applicablePolicies.stream()
-                .map(policy -> new PolicyReference(policy.type(), policy.policyURI()))
+                .map(Policy::policyURI)
                 .toList(),
             relyingParty.getInfoURI(),
             service.getSupportUri(),
@@ -89,28 +84,16 @@ public class WrprcPayloadMapper {
                 .map(WrprcPayloadMapper::credential)
                 .toList(),
             service.getProvidesAttestations().stream()
-                .map(attestation -> new ProvidedAttestation(
-                    attestation.format(),
-                    attestation.type(),
-                    attestation.trustedAuthorities().stream()
-                        .map(authority -> new TrustedAuthorityAttributes(
-                            authority.frameworkType(),
-                            authority.value(),
-                            authority.isLOTE()
-                        ))
-                        .toList()
-                ))
+                .map(WrprcPayloadMapper::providedAttestation)
                 .toList()
         );
     }
 
     private SupervisoryAuthority supervisoryAuthority() {
         return new SupervisoryAuthority(
-            authorityProperties.name(),
-            authorityProperties.country(),
-            optionalValue(authorityProperties.email()),
-            optionalValue(authorityProperties.phone()),
-            optionalValue(authorityProperties.formUri())
+            authorityProperties.email(),
+            authorityProperties.phone(),
+            authorityProperties.formUri()
         );
     }
 
@@ -129,17 +112,14 @@ public class WrprcPayloadMapper {
         return new CredentialAttributes(credential.getFormat(), credential.getMeta(), credential.getClaims());
     }
 
-    private static ServiceReferenceAttributes serviceReference(ServiceReference reference) {
-        return new ServiceReferenceAttributes(
-            reference.identifier().stream()
-                .map(identifier -> new IdentifierAttributes(identifier.type(), identifier.identifier()))
-                .toList(),
-            reference.serviceIdentifier(),
-            reference.registryURI()
-        );
-    }
-
-    private static List<String> optionalValue(String value) {
-        return value == null || value.isBlank() ? List.of() : List.of(value);
+    private static ProvidedAttestationAttributes providedAttestation(ProvidedAttestation attestation) {
+        Map<String, Object> meta = switch (attestation.format()) {
+            case "dc+sd-jwt" -> Map.of("vct_values", List.of(attestation.type()));
+            case "mso_mdoc" -> Map.of("doctype", attestation.type());
+            default -> throw new IllegalArgumentException(
+                "Unsupported provided-attestation format: " + attestation.format()
+            );
+        };
+        return new ProvidedAttestationAttributes(attestation.format(), meta);
     }
 }
