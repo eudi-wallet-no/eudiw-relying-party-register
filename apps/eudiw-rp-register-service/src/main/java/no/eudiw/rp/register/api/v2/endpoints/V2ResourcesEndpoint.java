@@ -201,17 +201,32 @@ public class V2ResourcesEndpoint {
         return v2ApiService.patchServiceEntitlements(serviceId, request);
     }
 
-    @Operation(summary = "List services")
+    @Operation(
+        summary = "Search RelyingPartyServices",
+        description = "Finds services by organization, party, name and role. Inactive services are excluded unless "
+            + "includeInactive is true."
+    )
     @GetMapping(path = "/services", produces = MediaType.APPLICATION_JSON_VALUE)
     public PagedModel<RelyingPartyServiceResponse> searchRelyingPartyServices(
         @Parameter(description = "Owning RelyingParty identifier")
-        @RequestParam("partyId") UUID relyingPartyId,
+        @RequestParam(value = "partyId", required = false) UUID relyingPartyId,
+        @Parameter(description = "Exact organization number")
+        @Orgnr @RequestParam(required = false) String orgno,
+        @Parameter(description = "Organization number, relying party name or service name")
+        @RequestParam(required = false) String searchTerm,
+        @Parameter(description = "Include services of revoked parties and services that are not active")
+        @RequestParam(defaultValue = "false") boolean includeInactive,
+        @Parameter(description = "Exclude organizations with synthetic organization numbers")
+        @RequestParam(defaultValue = "false") boolean hideSyntheticOrgnos,
+        @RequestParam(required = false) List<@NotBlank String> requiredEntitlements,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "25") int pageSize,
+        @Parameter(description = "orgno, name, serviceTradeName (default), status, createdMs or lastUpdatedMs")
         @RequestParam(required = false) String sort
     ) {
         return new PagedModel<>(v2ApiService.searchRelyingPartyServices(
-            relyingPartyId, page, pageSize, sort));
+            relyingPartyId, orgno, searchTerm, includeInactive, hideSyntheticOrgnos,
+            requiredEntitlements, page, pageSize, sort));
     }
 
     @Operation(

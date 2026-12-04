@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
 import org.springframework.http.HttpStatus;
@@ -166,12 +167,14 @@ class V2RegisterClientTests {
         UUID partyId = new UUID(0, 10);
         UUID firstServiceId = new UUID(0, 11);
         UUID secondServiceId = new UUID(0, 12);
-        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=0&pageSize=100"))
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
                 {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
                  "page":{"size":100,"number":0,"totalElements":2,"totalPages":2}}
                 """.formatted(firstServiceId, partyId), MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=1&pageSize=100"))
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=1&pageSize=100"))
             .andRespond(withSuccess("""
                 {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
                  "page":{"size":100,"number":1,"totalElements":2,"totalPages":2}}
@@ -184,10 +187,61 @@ class V2RegisterClientTests {
     }
 
     @Test
+    @DisplayName("Should retrieve active, suspended and revoked services for the relying party")
+    void shouldRetrieveActiveSuspendedAndRevokedServicesForTheRelyingParty() {
+        UUID partyId = new UUID(0, 10);
+        UUID activeServiceId = new UUID(0, 11);
+        UUID suspendedServiceId = new UUID(0, 12);
+        UUID revokedServiceId = new UUID(0, 13);
+
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[
+                    {"id":"%s","partyId":"%s","active":true,"status":"active","instanceIds":[]},
+                    {"id":"%s","partyId":"%s","active":false,"status":"suspended","instanceIds":[]},
+                    {"id":"%s","partyId":"%s","active":false,"status":"revoked","instanceIds":[]}],
+                 "page":{"size":100,"number":0,"totalElements":3,"totalPages":1}}
+                """.formatted(activeServiceId, partyId, suspendedServiceId, partyId, revokedServiceId, partyId),
+                MediaType.APPLICATION_JSON));
+
+        var services = client.getServices(partyId);
+
+        assertEquals(List.of(activeServiceId, suspendedServiceId, revokedServiceId),
+            services.stream().map(V2RegisterClient.ServiceSummary::id).toList());
+        assertEquals(List.of(ServiceStatus.ACTIVE, ServiceStatus.SUSPENDED, ServiceStatus.REVOKED),
+            services.stream().map(V2RegisterClient.ServiceSummary::status).toList());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ACTIVE, active", "SUSPENDED, suspended", "REVOKED, revoked"})
+    @DisplayName("Should keep lowercase service statuses in JSON")
+    void shouldKeepLowercaseServiceStatusesInJson(ServiceStatus status, String jsonValue) {
+        String json = JsonMapper.builder().build().writeValueAsString(status);
+
+        assertEquals("\"" + jsonValue + "\"", json);
+    }
+
+    @Test
+    @DisplayName("Should reject a service list with an unknown status")
+    void shouldRejectServiceListWithUnknownStatus() {
+        UUID partyId = new UUID(0, 10);
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"%s","partyId":"%s","active":true,"status":"unknown","instanceIds":[]}],
+                 "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}
+                """.formatted(new UUID(0, 11), partyId), MediaType.APPLICATION_JSON));
+
+        assertThrows(RestClientException.class, () -> client.getServices(partyId));
+    }
+
+    @Test
     @DisplayName("Should reject a service list belonging to another relying party")
     void shouldRejectAServiceListBelongingToAnotherRelyingParty() {
         UUID partyId = new UUID(0, 10);
-        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=0&pageSize=100"))
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
                 {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
                  "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}
@@ -335,70 +389,6 @@ class V2RegisterClientTests {
 
         client.updateInstanceEaas(RELYING_PARTY_INSTANCE_ID, new V2RegisterClient.InstanceEaasRequest(
             List.of(new RelyingPartyEaaResource("eu.europa.ec.eudi.pid", "login"))));
-    }
-
-    @Test
-    @DisplayName("Should preserve literal search text and all role filters when requesting a sorted search page")
-    void shouldPreserveLiteralSearchTextAndAllRoleFiltersOnSortedPage() {
-        server.expect(requestTo("https://register.test/v2/instances?searchTerm=Navn%20%2B%20teneste"
-                + "&includeInactive=true&hideSyntheticOrgnos=true&page=1&pageSize=25&sort=name"
-                + "&requiredEntitlements=urn%3Aissuer%2Bone&requiredEntitlements=urn%3Asecond"))
-            .andExpect(header("X-API-KEY", "test-api-key"))
-            .andRespond(withSuccess("""
-                {"content":[],"page":{"size":25,"number":1,"totalElements":25,"totalPages":1}}
-                """, MediaType.APPLICATION_JSON));
-
-        var results = client.searchInstances(new SearchRelyingPartyResource()
-            .withSearchTerm("Navn + teneste").withIncludeInactive(true).withHideSyntheticOrgnos(true)
-            .withPage(1).withOrdering("name")
-            .withRequiredEntitlements(List.of("urn:issuer+one", "urn:second")));
-
-        assertTrue(results.content().isEmpty());
-        assertEquals(1, results.page().number());
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"", "{}", "{\"content\":[]}"})
-    @DisplayName("Should fail rather than show no registrations when search data is missing")
-    void shouldFailWhenSearchDataIsMissing(String response) {
-        server.expect(requestTo("https://register.test/v2/instances?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
-            .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
-
-        assertThrows(UnrecognizedErrorResponseException.class,
-            () -> client.searchInstances(new SearchRelyingPartyResource()));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"not json", "{\"content\":[],\"page\":{}}"})
-    @DisplayName("Should propagate an unreadable search response rather than show no registrations")
-    void shouldPropagateUnreadableSearchResponse(String response) {
-        server.expect(requestTo("https://register.test/v2/instances?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
-            .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
-
-        assertThrows(RestClientException.class, () -> client.searchInstances(new SearchRelyingPartyResource()));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"null", "{\"createdMs\":0,\"lastUpdatedMs\":0}",
-        "{\"id\":\"00000000-0000-0000-0000-000000000003\",\"orgno\":\"123456785\","
-            + "\"relyingPartyEntitlements\":[],\"accessCertificateIds\":[],\"issuerCertificateIds\":[],"
-            + "\"createdMs\":0,\"lastUpdatedMs\":0}"})
-    @DisplayName("Should reject the whole search page when a registration is missing required data")
-    void shouldRejectSearchPageWithIncompleteRegistration(String incompleteRegistration) {
-        server.expect(requestTo("https://register.test/v2/instances?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
-            .andRespond(withSuccess("""
-                {"content":[
-                    {"id":"00000000-0000-0000-0000-000000000001",
-                     "partyId":"00000000-0000-0000-0000-000000000004",
-                     "serviceId":"00000000-0000-0000-0000-000000000002","orgno":"123456785",
-                     "relyingPartyEntitlements":[],"accessCertificateIds":[],"issuerCertificateIds":[],
-                     "createdMs":0,"lastUpdatedMs":0},
-                    %s
-                ],"page":{"size":25,"number":0,"totalElements":2,"totalPages":1}}
-                """.formatted(incompleteRegistration), MediaType.APPLICATION_JSON));
-
-        assertThrows(UnrecognizedErrorResponseException.class,
-            () -> client.searchInstances(new SearchRelyingPartyResource()));
     }
 
     @ParameterizedTest

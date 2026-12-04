@@ -271,21 +271,33 @@ public class V2ApiService {
 
     public Page<RelyingPartyServiceResponse> searchRelyingPartyServices(
         UUID relyingPartyId,
+        String orgno,
+        String searchTerm,
+        boolean includeInactive,
+        boolean hideSyntheticOrgnos,
+        List<String> requiredEntitlements,
         int page,
         int pageSize,
         String sort
     ) {
-        if (relyingPartyId == null) {
-            throw new BadRequestException("partyId is required");
-        }
+        Set<String> uniqueRequiredEntitlements =
+            new HashSet<>(Objects.requireNonNullElse(requiredEntitlements, List.of()));
 
         Page<WalletRelyingPartyService> relyingPartyServices =
-            walletRelyingPartyServiceRepository.findAllByWalletRelyingParty_Id(
+            walletRelyingPartyServiceRepository.searchRelyingPartyServices(
                 relyingPartyId,
-                pageRequest(
-                    page, pageSize, sort, "serviceTradeName",
-                    Map.of("serviceTradeName", "serviceTradeName",
-                        "createdMs", "createdMs", "lastUpdatedMs", "lastUpdatedMs")));
+                orgno,
+                searchTerm == null ? "" : searchTerm,
+                includeInactive,
+                hideSyntheticOrgnos,
+                uniqueRequiredEntitlements,
+                uniqueRequiredEntitlements.size(),
+                pageRequest(page, pageSize, sort, "serviceTradeName", Map.of(
+                    "orgno", "walletRelyingParty.orgno",
+                    "name", "serviceTradeName",
+                    "serviceTradeName", "serviceTradeName",
+                    "status", "status",
+                    "createdMs", "createdMs", "lastUpdatedMs", "lastUpdatedMs")));
 
         return relyingPartyServices.map(RelyingPartyServiceResponse::from);
     }

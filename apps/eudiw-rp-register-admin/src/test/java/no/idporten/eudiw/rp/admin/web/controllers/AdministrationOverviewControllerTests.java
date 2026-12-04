@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.web.controllers;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.V2RegisterClient;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
@@ -200,6 +201,6 @@ class AdministrationOverviewControllerTests {
                                                                   List<String> entitlements) {
         return new V2RegisterClient.ServiceSummary(
             serviceId, partyId, "Service", null, null, List.of(), true, instanceIds,
-            null, null, entitlements, List.of(), List.of(), false, List.of(), List.of(), "active");
+            null, null, entitlements, List.of(), List.of(), false, List.of(), List.of(), ServiceStatus.ACTIVE);
     }
 }

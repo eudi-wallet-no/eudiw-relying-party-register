@@ -129,6 +129,7 @@ public class V2RegisterClient {
             PagedResponse<ServiceSummary> response = restClient.get()
                 .uri(builder -> builder.path("/services")
                     .queryParam("partyId", relyingPartyId)
+                    .queryParam("includeInactive", true)
                     .queryParam("page", currentPage)
                     .queryParam("pageSize", 100)
                     .build())
@@ -189,12 +190,12 @@ public class V2RegisterClient {
         return instances;
     }
 
-    public PagedResponse<Instance> searchInstances(SearchRelyingPartyResource searchResource) {
-        PagedResponse<Instance> instances = restClient.get()
+    public PagedResponse<ServiceSearchResult> searchServices(SearchRelyingPartyResource searchResource) {
+        PagedResponse<ServiceSearchResult> services = restClient.get()
             .uri(builder -> {
                 var parameters = new ArrayList<Object>();
                 parameters.add(searchResource.getSearchTerm());
-                builder.path("/instances")
+                builder.path("/services")
                     .queryParam("searchTerm", "{searchTerm}")
                     .queryParam("includeInactive", searchResource.isIncludeInactive())
                     .queryParam("hideSyntheticOrgnos", searchResource.isHideSyntheticOrgnos())
@@ -211,11 +212,12 @@ public class V2RegisterClient {
             .retrieve()
             .body(new ParameterizedTypeReference<>() {});
 
-        if (instances == null || !hasRequiredSearchData(instances)) {
+        if (services == null || !hasRequiredServiceSearchData(services)) {
             throw new UnrecognizedErrorResponseException(
-                "Unable to search instances in register service: response is missing search data");
+                "Unable to search services in register service: response is missing search data");
         }
-        return instances;
+
+        return services;
     }
 
     public void revokeInstance(UUID instanceId) {
@@ -404,14 +406,6 @@ public class V2RegisterClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Instance(UUID id, UUID partyId, UUID serviceId, String orgno, String organizationName,
-                           String serviceTradeName,
-                           List<RelyingPartyEntitlement> relyingPartyEntitlements,
-                           long createdMs, long lastUpdatedMs,
-                           List<UUID> accessCertificateIds, List<UUID> issuerCertificateIds) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceSummary(UUID id, UUID partyId, String serviceTradeName, String serviceIdentifier,
                                  @JsonProperty("supportURI") String supportUri,
                                  List<RelyingPartyResource.MultiLangStringDetails> srvDescription,
@@ -422,10 +416,28 @@ public class V2RegisterClient {
                                  @JsonProperty("isIntermediary") Boolean isIntermediary,
                                  List<RelyingPartyResource.ServiceReferenceDetails> usesIntermediaries,
                                  List<RelyingPartyResource.ServiceReferenceDetails> servedWRPServices,
-                                 String status) {
+                                 ServiceStatus status) {
 
         public ServiceSummary {
             entitlements = entitlements == null ? List.of() : entitlements;
+        }
+
+        public boolean revoked() {
+            return status == ServiceStatus.REVOKED;
+        }
+
+        public boolean suspended() {
+            return status == ServiceStatus.SUSPENDED || !active;
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ServiceSearchResult(UUID id, UUID partyId, String orgno, String organizationName,
+                                      boolean partyRevoked, String serviceTradeName, boolean active, ServiceStatus status,
+                                      List<ServiceCredentialIssuerUrl> credentialIssuerUrls) {
+
+        public ServiceSearchResult {
+            credentialIssuerUrls = credentialIssuerUrls == null ? List.of() : credentialIssuerUrls;
         }
     }
 
@@ -540,21 +552,18 @@ public class V2RegisterClient {
                 && instance.relyingPartyEntitlements() != null);
     }
 
-    private static boolean hasRequiredSearchData(PagedResponse<Instance> searchResponse) {
+    private static boolean hasRequiredServiceSearchData(PagedResponse<ServiceSearchResult> searchResponse) {
         return searchResponse.content() != null
             && searchResponse.page() != null
-            && searchResponse.content().stream().allMatch(V2RegisterClient::hasRequiredInstanceData);
+            && searchResponse.content().stream().allMatch(V2RegisterClient::hasRequiredServiceSearchResultData);
     }
 
-    private static boolean hasRequiredInstanceData(Instance relyingPartyInstance) {
-        return relyingPartyInstance != null
-            && relyingPartyInstance.id() != null
-            && relyingPartyInstance.partyId() != null
-            && relyingPartyInstance.serviceId() != null
-            && relyingPartyInstance.orgno() != null
-            && relyingPartyInstance.relyingPartyEntitlements() != null
-            && relyingPartyInstance.accessCertificateIds() != null
-            && relyingPartyInstance.issuerCertificateIds() != null;
+    private static boolean hasRequiredServiceSearchResultData(ServiceSearchResult relyingPartyService) {
+        return relyingPartyService != null
+            && relyingPartyService.id() != null
+            && relyingPartyService.partyId() != null
+            && relyingPartyService.orgno() != null
+            && relyingPartyService.credentialIssuerUrls() != null;
     }
 
     private static boolean hasRequiredCatalogData(Entitlements entitlementCatalog) {

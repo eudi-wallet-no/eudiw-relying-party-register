@@ -32,17 +32,17 @@ public class RelyingPartiesService {
     }
 
     public PagedResponse<RegistrationSearchResult> search(SearchRelyingPartyResource searchResource) {
-        var instances = registerClient.searchInstances(searchResource);
-        if (instances.content().isEmpty()) {
-            return new PagedResponse<>(List.of(), instances.page());
+        var services = registerClient.searchServices(searchResource);
+        if (services.content().isEmpty()) {
+            return new PagedResponse<>(List.of(), services.page());
         }
 
         var entitlementCatalog = registerClient.getEntitlements(true).stream()
             .collect(Collectors.toMap(V2RegisterClient.Entitlement::entitlement, Function.identity()));
-        var results = instances.content().stream()
-            .map(instance -> toSearchResult(instance, entitlementCatalog))
+        var results = services.content().stream()
+            .map(service -> toSearchResult(service, entitlementCatalog))
             .toList();
-        return new PagedResponse<>(results, instances.page());
+        return new PagedResponse<>(results, services.page());
     }
 
     public RelyingPartyResource get(UUID id) {
@@ -180,8 +180,9 @@ public class RelyingPartiesService {
     }
 
     private RegistrationSearchResult toSearchResult(
-        V2RegisterClient.Instance instance, Map<String, V2RegisterClient.Entitlement> entitlementCatalog) {
-        var entitlements = instance.relyingPartyEntitlements().stream()
+        V2RegisterClient.ServiceSearchResult service,
+        Map<String, V2RegisterClient.Entitlement> entitlementCatalog) {
+        var roles = service.credentialIssuerUrls().stream()
             .map(role -> {
                 var catalogEntry = entitlementCatalog.get(role.entitlement());
                 return new RelyingPartyEntitlementResource(
@@ -191,9 +192,7 @@ public class RelyingPartiesService {
             .toList();
 
         return new RegistrationSearchResult(
-            instance.id(), instance.partyId(), instance.serviceId(), instance.orgno(), instance.organizationName(),
-            instance.serviceTradeName(), entitlements,
-            instance.createdMs(), instance.lastUpdatedMs(),
-            instance.accessCertificateIds().size(), instance.issuerCertificateIds().size());
+            service.partyId(), service.id(), service.orgno(), service.organizationName(),
+            service.serviceTradeName(), roles, service.status(), service.partyRevoked());
     }
 }

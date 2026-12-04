@@ -1,17 +1,20 @@
 package no.idporten.eudiw.rp.admin.web;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.testdata.ResourceGenerator;
 import no.idporten.eudiw.rp.admin.web.controllers.SearchController;
 import no.idporten.eudiw.rp.admin.web.form.SearchForm;
 import no.idporten.eudiw.rp.admin.web.resource.PagedResponse;
 import no.idporten.eudiw.rp.admin.web.resource.RegistrationSearchResult;
+import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,15 +67,91 @@ public class SearchControllerTests {
                     SearchRelyingPartyResource searchResource = invocationOnMock.getArgument(0, SearchRelyingPartyResource.class);
 
                     var relyingPartyResource = ResourceGenerator.generateRelyingPartyResource();
-                    var result = new RegistrationSearchResult(
-                        relyingPartyResource.id(), relyingPartyResource.relyingPartyId(),
-                        relyingPartyResource.relyingPartyServiceId(), relyingPartyResource.orgno(),
-                        relyingPartyResource.orgName(),
+                    return new PagedResponse<>(List.of(new RegistrationSearchResult(
+                        relyingPartyResource.relyingPartyId(), relyingPartyResource.relyingPartyServiceId(),
+                        relyingPartyResource.orgno(), relyingPartyResource.orgName(),
                         searchResource.getSearchTerm(), relyingPartyResource.relyingPartyEntitlements(),
-                        relyingPartyResource.createdMs(), relyingPartyResource.lastUpdatedMs(),
-                        relyingPartyResource.accessCertificates().size(), relyingPartyResource.issuerCertificates().size());
-                    return new PagedResponse<>(List.of(result), new PagedResponse.PageMetadata(25, 0, 1, 1));
+                        ServiceStatus.ACTIVE, false)),
+                        new PagedResponse.PageMetadata(25, 0, 1, 1));
                 });
+        }
+
+        private void stubSearchResult(RegistrationSearchResult searchResult) {
+            doReturn(new PagedResponse<>(List.of(searchResult), new PagedResponse.PageMetadata(25, 0, 1, 1)))
+                .when(mockRpService).search(any());
+        }
+
+        private RegistrationSearchResult serviceSearchResult(ServiceStatus status, boolean partyRevoked) {
+            return new RegistrationSearchResult(
+                new UUID(0, 4), new UUID(0, 3), "123456785", "Kommunen AS", "Innbyggjarportalen",
+                List.of(new RelyingPartyEntitlementResource("urn:issuer", "Utstedar", "https://issuer.test"),
+                    new RelyingPartyEntitlementResource("urn:provider", "Tenesteytar", null)),
+                status, partyRevoked);
+        }
+
+        private String renderSearchResult(RegistrationSearchResult searchResult) throws Exception {
+            stubSearchResult(searchResult);
+
+            return mockMvc.perform(get("/search"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        }
+
+        @Test
+        @DisplayName("Should replace the certificate count columns with organization, relying party, service, roles and status")
+        void shouldReplaceCertificateCountColumnsWithOrganizationRelyingPartyServiceRolesAndStatus() throws Exception {
+            String html = renderSearchResult(serviceSearchResult(ServiceStatus.ACTIVE, false));
+
+            assertThat(html).contains("Org.nr.", "Brukarstad", "Teneste", "Roller", "Status");
+            assertThat(html).doesNotContain("Access-sertifikat", "Issuer-sertifikat");
+        }
+
+        @Test
+        @DisplayName("Should sort the search result by status from the status header")
+        void shouldSortSearchResultByStatusFromTheStatusHeader() throws Exception {
+            String statusSorted = mockMvc.perform(get("/search").param("sort", "status"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+            String nameSorted = renderSearchResult(serviceSearchResult(ServiceStatus.ACTIVE, false));
+
+            assertThat(statusHeader(statusSorted)).contains("sort=status", "aria-sort=\"ascending\"");
+            assertThat(statusHeader(nameSorted)).contains("sort=status").doesNotContain("aria-sort");
+        }
+
+        private String statusHeader(String html) {
+            var matcher = Pattern.compile("<th[^>]*>\\s*<a[^>]*>\\s*Status\\s*</a>\\s*</th>", Pattern.DOTALL)
+                .matcher(html);
+            assertThat(matcher.find()).isTrue();
+
+            return matcher.group();
+        }
+
+        @Test
+        @DisplayName("Should show the relying party, the service and every role without the issuer URL")
+        void shouldShowRelyingPartyServiceAndEveryRoleWithoutTheIssuerUrl() throws Exception {
+            String html = renderSearchResult(serviceSearchResult(ServiceStatus.ACTIVE, false));
+
+            assertThat(html).contains("Kommunen AS", "Innbyggjarportalen", "Utstedar", "Tenesteytar");
+            assertThat(html).doesNotContain("https://issuer.test");
+        }
+
+        @ParameterizedTest
+        @CsvSource({"ACTIVE, Aktiv, success",
+            "SUSPENDED, Suspendert, warning",
+            "REVOKED, Revokert, danger"})
+        @DisplayName("Should show the status of the service as a badge")
+        void shouldShowTheStatusOfTheServiceAsABadge(ServiceStatus status, String label, String color) throws Exception {
+            String html = renderSearchResult(serviceSearchResult(status, false));
+
+            assertThat(html).contains("class=\"ds-tag\"", "data-color=\"" + color + "\">" + label + "</span>");
+        }
+
+        @Test
+        @DisplayName("Should show a service of a revoked relying party as revoked")
+        void shouldShowServiceOfRevokedRelyingPartyAsRevoked() throws Exception {
+            String html = renderSearchResult(serviceSearchResult(ServiceStatus.ACTIVE, true));
+
+            assertThat(html).contains("class=\"ds-tag\"", "data-color=\"danger\">Revokert</span>");
         }
 
         @Test
@@ -114,7 +194,7 @@ public class SearchControllerTests {
 
             String html = mockMvc.perform(request).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-            assertThat(html).contains("Ta med revokerte brukarstader og tenester");
+            assertThat(html).contains("Ta med suspenderte og revokerte tenester");
             assertThat(html).doesNotContain("name=\"_includeInactive\"");
             var checkbox = Pattern.compile("<input\\b[^>]*id=\"includeInactive\"[^>]*>").matcher(html);
             assertThat(checkbox.find()).isTrue();

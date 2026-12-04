@@ -21,8 +21,8 @@
             <div class="registration-title">
                 <h1 class="ds-heading break-word" data-size="xl">Instans</h1>
                 <th:block th:with="partyRevoked=${relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null},
-                                   serviceRevoked=${relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.status == 'revoked'},
-                                   serviceSuspended=${relyingPartyResource.relyingPartyService != null and (relyingPartyResource.relyingPartyService.status == 'suspended' or !relyingPartyResource.relyingPartyService.active)}">
+                                   serviceRevoked=${relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.revoked},
+                                   serviceSuspended=${relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.suspended}">
                     <span th:replace="~{fragments/administration_fragments :: registration_status_tag(
                         ${partyRevoked or !relyingPartyResource.active or serviceRevoked}, ${serviceSuspended})}"></span>
                 </th:block>
@@ -31,7 +31,7 @@
                 <div th:replace="~{fragments/revocation_fragments :: revoked_status_message(
                     ${(relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null)
                         or !relyingPartyResource.active
-                        or (relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.status == 'revoked')},
+                        or (relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.revoked)},
                     'Instansen er revokert.',
                     ${revocationSuccess != null})}"></div>
                 <div th:replace="~{fragments/revocation_fragments :: success_flash_message(${revocationSuccess})}"></div>
