@@ -99,6 +99,8 @@ public class WrprcPayloadMapper {
 
     private SupervisoryAuthority supervisoryAuthority() {
         return new SupervisoryAuthority(
+            authorityProperties.name(),
+            authorityProperties.country(),
             authorityProperties.email(),
             authorityProperties.phone(),
             authorityProperties.formUri()

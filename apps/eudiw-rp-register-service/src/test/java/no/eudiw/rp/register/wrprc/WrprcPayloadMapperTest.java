@@ -136,6 +136,24 @@ class WrprcPayloadMapperTest {
     }
 
     @Test
+    @DisplayName("Should map configured supervisory authority identity and contacts when WRP country differs")
+    void shouldMapConfiguredSupervisoryAuthorityIdentityAndContactsWhenWrpCountryDiffers() {
+        WalletRelyingParty relyingParty = relyingParty();
+        relyingParty.setCountry("SE");
+        WalletRelyingPartyService service = service(relyingParty);
+
+        WrprcPayloadAttributes result = mapper.map(relyingParty, service, null);
+
+        assertEquals("SE", result.country());
+        assertEquals(
+            new WrprcPayloadAttributes.SupervisoryAuthority(
+                "Data Authority", "NO", "dpa@example.no", "+4712345678", null
+            ),
+            result.supervisoryAuthority()
+        );
+    }
+
+    @Test
     @DisplayName("Should reject an IntendedUse that belongs to another service")
     void shouldRejectAnIntendedUseThatBelongsToAnotherService() {
         WalletRelyingParty relyingParty = relyingParty();

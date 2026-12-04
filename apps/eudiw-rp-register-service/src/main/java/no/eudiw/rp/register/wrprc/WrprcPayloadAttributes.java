@@ -36,7 +36,7 @@ public record WrprcPayloadAttributes(
 
     public record LocalizedValue(String language, String value) { }
 
-    public record SupervisoryAuthority(String email, String phone, String uri) { }
+    public record SupervisoryAuthority(String name, String country, String email, String phone, String uri) { }
 
     public record CredentialAttributes(String format, Map<String, Object> meta, List<Map<String, Object>> claim) {
         public CredentialAttributes {
