@@ -9,7 +9,7 @@ import java.util.Map;
 public record WrprcPayloadAttributes(
     String name,
     List<String> legalNames,
-    String subjectIdentifier,
+    OrganizationIdentifier sub,
     String country,
     String registryUri,
     List<LocalizedValue> serviceDescriptions,

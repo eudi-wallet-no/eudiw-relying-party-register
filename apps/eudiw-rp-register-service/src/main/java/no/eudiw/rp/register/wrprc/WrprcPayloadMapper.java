@@ -37,8 +37,7 @@ public class WrprcPayloadMapper {
     public WrprcPayloadAttributes map(
         WalletRelyingParty relyingParty,
         WalletRelyingPartyService service,
-        IntendedUse intendedUse,
-        String wrpacSubjectIdentifier
+        IntendedUse intendedUse
     ) {
         Objects.requireNonNull(relyingParty, "relyingParty must not be null");
         Objects.requireNonNull(service, "service must not be null");
@@ -47,9 +46,6 @@ public class WrprcPayloadMapper {
         }
         if (intendedUse != null && intendedUse.getWalletRelyingPartyService() != service) {
             throw new IllegalArgumentException("Intended use does not belong to the service");
-        }
-        if (wrpacSubjectIdentifier == null || wrpacSubjectIdentifier.isBlank()) {
-            throw new IllegalArgumentException("WRPAC subject identifier must not be blank");
         }
 
         LegalPerson legalPerson = relyingParty.getLegalPerson();
@@ -64,7 +60,7 @@ public class WrprcPayloadMapper {
         return new WrprcPayloadAttributes(
             service.getServiceTradeName(),
             legalPerson.getLegalName(),
-            wrpacSubjectIdentifier,
+            OrganizationIdentifier.fromOrganizationNumber(relyingParty.getOrgno()),
             relyingParty.getCountry(),
             wrpProperties.registryUri(),
             localizedValues(service.getSrvDescription()),

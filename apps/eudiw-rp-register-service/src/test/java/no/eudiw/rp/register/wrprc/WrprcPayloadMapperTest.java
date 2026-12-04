@@ -66,12 +66,11 @@ class WrprcPayloadMapperTest {
         )));
         service.setIntendedUses(List.of(intendedUse));
 
-        WrprcPayloadAttributes result = mapper.map(
-            relyingParty, service, intendedUse, "NTRNO-NOFOR.123456789");
+        WrprcPayloadAttributes result = mapper.map(relyingParty, service, intendedUse);
 
         assertEquals("Service Trade Name", result.name());
         assertEquals(List.of("Example Legal Name"), result.legalNames());
-        assertEquals("NTRNO-NOFOR.123456789", result.subjectIdentifier());
+        assertEquals("NTRNO-NOFOR.991825827", result.sub().value());
         assertEquals("https://registry.example/wrp", result.registryUri());
         assertEquals(
             List.of(SERVICE_PROVIDER, PAYMENT_SERVICE_PROVIDER_SUB_ENTITLEMENT),
@@ -103,7 +102,7 @@ class WrprcPayloadMapperTest {
             new ProvidedAttestation("mso_mdoc", "org.iso.18013.5.1.mDL")
         ));
 
-        WrprcPayloadAttributes result = mapper.map(relyingParty, service, null, "NTRNO-NOFOR.123456789");
+        WrprcPayloadAttributes result = mapper.map(relyingParty, service, null);
 
         assertEquals(List.of(NON_QUALIFIED_EAA_PROVIDER), result.entitlements());
         assertEquals(List.of("https://issuer.example/privacy"), result.privacyPolicyUris());
@@ -129,13 +128,13 @@ class WrprcPayloadMapperTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> mapper.map(relyingParty, service, intendedUse, "NTRNO-NOFOR.123456789")
+            () -> mapper.map(relyingParty, service, intendedUse)
         );
     }
 
     private static WalletRelyingParty relyingParty() {
         WalletRelyingParty relyingParty =
-            new WalletRelyingParty("Organization Trade Name", "123456789", false, List.of());
+            new WalletRelyingParty("Organization Trade Name", "991825827", false, List.of());
         relyingParty.setLegalPerson(new LegalPerson(List.of("Example Legal Name"), List.of()));
         relyingParty.setInfoURI(List.of("https://organization.example/info"));
         return relyingParty;
