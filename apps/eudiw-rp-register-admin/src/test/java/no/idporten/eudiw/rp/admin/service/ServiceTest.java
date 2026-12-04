@@ -10,6 +10,7 @@ import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -83,7 +85,21 @@ public class ServiceTest {
             "active", false), results.content().getFirst());
         assertEquals(new PagedResponse.PageMetadata(25, 1, 26, 2), results.page());
         assertEquals("/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=1&pageSize=25&sort=name",
-                     mockWebServer.takeRequest().getPath());
+                     takeRequestTo("/v2/services").getPath());
+    }
+
+    private RecordedRequest takeRequestTo(String pathPrefix) throws InterruptedException {
+        while (true) {
+            // Other test classes share this server, so skip requests that belong to them.
+            RecordedRequest request = mockWebServer.takeRequest(1, TimeUnit.SECONDS);
+
+            if (request == null) {
+                throw new AssertionError("No request to " + pathPrefix + " was received");
+            }
+            if (request.getPath() != null && request.getPath().startsWith(pathPrefix)) {
+                return request;
+            }
+        }
     }
 
     @Nested
