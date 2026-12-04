@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.web;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.V2RegisterClient;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.service.exception.BadRequestException;
@@ -85,7 +86,8 @@ class IntendedUseControllerTests {
         var service = new V2RegisterClient.ServiceSummary(
             registration.relyingPartyServiceId(), registration.relyingPartyId(), registration.tradeName(),
             "urn:test:service", null, List.of(), serviceActive, List.of(), null, null,
-            List.of(), List.of(), List.of(), false, List.of(), List.of(), serviceActive ? "active" : "suspended");
+            List.of(), List.of(), List.of(), false, List.of(), List.of(),
+            serviceActive ? ServiceStatus.ACTIVE : ServiceStatus.SUSPENDED);
         when(relyingPartiesService.getRelyingPartyInformation(registration.relyingPartyId())).thenReturn(relyingParty);
         when(relyingPartiesService.getService(registration.relyingPartyServiceId())).thenReturn(service);
         when(relyingPartiesService.getIntendedUses(registration.relyingPartyServiceId())).thenReturn(intendedUses);

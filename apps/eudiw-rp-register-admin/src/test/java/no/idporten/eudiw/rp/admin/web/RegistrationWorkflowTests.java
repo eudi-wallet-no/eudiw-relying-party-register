@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.web;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.CertificateType;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.V2RegisterClient;
 import no.idporten.eudiw.rp.admin.security.SecurityTestUtils;
@@ -170,7 +171,7 @@ class RegistrationWorkflowTests {
 
         URI detailsLink = navigationLink(secondPageHtml, partyOverviewPath(), "returnUrl=");
         enqueueRelyingParty("Original alias");
-        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
         String detailsHtml = mockMvc.perform(get(detailsLink).with(login(true)))
             .andExpectAll(status().isOk(), view().name("party_overview_view"))
@@ -457,7 +458,7 @@ class RegistrationWorkflowTests {
     @DisplayName("Should let an authorized user revoke the owning party")
     void shouldLetAnAuthorizedUserRevokeTheOwningParty(boolean administrator) throws Exception {
         enqueueRelyingParty("Original alias");
-        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
         String activePartyHtml = mockMvc.perform(get(partyOverviewPath()).with(login(administrator)))
             .andExpectAll(status().isOk(),
@@ -487,7 +488,7 @@ class RegistrationWorkflowTests {
             party.policy(), party.postalAddress(), party.email(), party.phone(), party.infoUri(), party.x5c(),
             party.supervisoryAuthority(), party.registryUri(), "2026-11-27")).withActive(false);
         enqueueRelyingParty("Original alias");
-        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
         String revokedPartyHtml = mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
                 .flashAttrs(revocation.getFlashMap()).with(login(administrator)))
@@ -503,7 +504,7 @@ class RegistrationWorkflowTests {
         assertFeedbackMessageIsBelowTitle(revokedPartyHtml);
         assertRegistrationStatusBadgeIsInTitle(revokedPartyHtml, "danger", "Revokert");
         enqueueRelyingParty("Original alias");
-        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
         String reloadedPartyHtml = mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
                 .with(login(administrator)))
@@ -529,18 +530,20 @@ class RegistrationWorkflowTests {
 
     @ParameterizedTest
     @CsvSource({
-        "active, success, Aktiv",
-        "suspended, warning, Suspendert",
-        "revoked, danger, Revokert"
+        "ACTIVE, success, Aktiv",
+        "SUSPENDED, warning, Suspendert",
+        "REVOKED, danger, Revokert"
     })
     @DisplayName("Should show each service status in the party overview")
-    void shouldShowEachServiceStatusInThePartyOverview(String serviceStatus, String color, String label) throws Exception {
+    void shouldShowEachServiceStatusInThePartyOverview(
+        ServiceStatus serviceStatus, String color, String label
+    ) throws Exception {
         enqueueRelyingParty("Original alias");
         var service = new V2RegisterClient.ServiceSummary(
             relyingPartyServiceId, relyingPartyId, "Service name", null, null, List.of(),
-            serviceStatus.equals("active"), List.of(relyingPartyResource.id()), null, null,
+            serviceStatus == ServiceStatus.ACTIVE, List.of(relyingPartyResource.id()), null, null,
             List.of(), List.of(), List.of(), false, List.of(), List.of(), serviceStatus);
-        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(service), new PagedResponse.PageMetadata(100, 0, 1, 1)));
 
         String html = mockMvc.perform(get(partyOverviewPath()).with(login(true)))
@@ -570,7 +573,7 @@ class RegistrationWorkflowTests {
         enqueueRelyingParty("Original alias");
         relyingPartyResource = relyingPartyResource.withActive(false).withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null,
-                List.of(), List.of(), false, List.of(), List.of(), false, "revoked"));
+                List.of(), List.of(), false, List.of(), List.of(), false, ServiceStatus.REVOKED));
         enqueueService();
         enqueueCredentialIssuerUrlRoleCatalog();
         enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/credential-issuer-urls", List.of());
@@ -616,7 +619,7 @@ class RegistrationWorkflowTests {
         enqueueRelyingParty("Original alias");
         enqueue("GET", "/v2/services/" + relyingPartyServiceId, new V2RegisterClient.ServiceSummary(
             relyingPartyServiceId, UUID.randomUUID(), "Other service", null, null, List.of(), true, List.of(),
-            null, null, List.of(), List.of(), List.of(), false, List.of(), List.of(), "active"));
+            null, null, List.of(), List.of(), List.of(), false, List.of(), List.of(), ServiceStatus.ACTIVE));
 
         mockMvc.perform(post(serviceDetailsPath() + "/revoke").with(login(false)).with(csrf()))
             .andExpect(status().isNotFound());
@@ -717,7 +720,7 @@ class RegistrationWorkflowTests {
     void shouldNotOfferActivationWhenAnInstanceIsRevoked() throws Exception {
         relyingPartyResource = relyingPartyResource.withActive(false).withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
-                false, List.of(), List.of(), false, "suspended"));
+                false, List.of(), List.of(), false, ServiceStatus.SUSPENDED));
         enqueueLookup();
         mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
             .andExpectAll(status().isOk(), content().string(allOf(
@@ -730,7 +733,7 @@ class RegistrationWorkflowTests {
     void shouldNotOfferInstanceEditingUnderARevokedService() throws Exception {
         relyingPartyResource = relyingPartyResource.withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
-                false, List.of(), List.of(), false, "revoked"));
+                false, List.of(), List.of(), false, ServiceStatus.REVOKED));
         enqueueLookup();
 
         mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(false)))
@@ -743,7 +746,7 @@ class RegistrationWorkflowTests {
     void shouldShowSuspendedStatusWithoutAStatusMessage() throws Exception {
         relyingPartyResource = relyingPartyResource.withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
-                false, List.of(), List.of(), false, "suspended"));
+                false, List.of(), List.of(), false, ServiceStatus.SUSPENDED));
         enqueueLookup();
 
         String html = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
@@ -1148,7 +1151,7 @@ class RegistrationWorkflowTests {
                     new RelyingPartyResource.MultiLangStringDetails("nb", "Tenesteskildring")),
                 "https://example.test/support", null, null, List.of("urn:example:sub"),
                 List.of(new RelyingPartyResource.ProvidedAttestationDetails("jwt", "attestation")),
-                false, List.of(), List.of(), true, "active"));
+                false, List.of(), List.of(), true, ServiceStatus.ACTIVE));
 
         enqueueRelyingParty("Original alias");
         enqueueService();
@@ -1186,12 +1189,12 @@ class RegistrationWorkflowTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"active", "suspended", "revoked"})
+    @EnumSource(ServiceStatus.class)
     @DisplayName("Should offer service editing only when the service is not revoked")
-    void shouldOfferServiceEditingOnlyWhenTheServiceIsNotRevoked(String serviceStatus) throws Exception {
+    void shouldOfferServiceEditingOnlyWhenTheServiceIsNotRevoked(ServiceStatus serviceStatus) throws Exception {
         relyingPartyResource = relyingPartyResource.withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
-                false, List.of(), List.of(), serviceStatus.equals("active"), serviceStatus));
+                false, List.of(), List.of(), serviceStatus == ServiceStatus.ACTIVE, serviceStatus));
         enqueueRelyingParty("Original alias");
         enqueueService();
         enqueueCredentialIssuerUrlRoleCatalog();
@@ -1202,44 +1205,44 @@ class RegistrationWorkflowTests {
         String html = mockMvc.perform(get(serviceDetailsPath()).with(login(false)))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertEquals(!serviceStatus.equals("revoked"), html.contains("Rediger tenesta"));
-        assertEquals(!serviceStatus.equals("revoked"), html.contains("Rediger roller og utstedar-URL-ar"));
+        assertEquals(serviceStatus != ServiceStatus.REVOKED, html.contains("Rediger tenesta"));
+        assertEquals(serviceStatus != ServiceStatus.REVOKED, html.contains("Rediger roller og utstedar-URL-ar"));
         String expectedLabel = switch (serviceStatus) {
-            case "revoked" -> "Revokert";
-            case "suspended" -> "Suspendert";
+            case REVOKED -> "Revokert";
+            case SUSPENDED -> "Suspendert";
             default -> "Aktiv";
         };
         String expectedColor = switch (serviceStatus) {
-            case "revoked" -> "danger";
-            case "suspended" -> "warning";
+            case REVOKED -> "danger";
+            case SUSPENDED -> "warning";
             default -> "success";
         };
         assertTrue(Pattern.compile("<span\\s+class=\"ds-tag\"\\s+data-color=\"" + expectedColor + "\">"
                 + expectedLabel + "</span>")
             .matcher(html).find());
-        assertEquals(!serviceStatus.equals("revoked"), html.contains("Registreringsstatus"));
-        assertEquals(!serviceStatus.equals("revoked"), html.contains(">Revoker teneste</button>"));
-        if (serviceStatus.equals("revoked")) {
+        assertEquals(serviceStatus != ServiceStatus.REVOKED, html.contains("Registreringsstatus"));
+        assertEquals(serviceStatus != ServiceStatus.REVOKED, html.contains(">Revoker teneste</button>"));
+        if (serviceStatus == ServiceStatus.REVOKED) {
             assertTrue(html.contains("Tenesta er revokert."));
         } else {
             assertFalse(html.contains("Tenesta er suspendert."));
             assertFalse(html.contains("Revokasjon av tenesta revokerer også instansane"));
         }
-        assertEquals(serviceStatus.equals("revoked"), html.contains("class=\"ds-alert\""));
-        assertEquals(serviceStatus.equals("active"), html.contains("Legg til føremål"));
+        assertEquals(serviceStatus == ServiceStatus.REVOKED, html.contains("class=\"ds-alert\""));
+        assertEquals(serviceStatus == ServiceStatus.ACTIVE, html.contains("Legg til føremål"));
     }
 
     @ParameterizedTest
     @CsvSource({
-        "true, active, true, success, Aktiv",
-        "true, suspended, false, warning, Suspendert",
-        "true, revoked, false, danger, Revokert",
-        "false, active, true, danger, Revokert",
-        "false, suspended, false, danger, Revokert"
+        "true, ACTIVE, true, success, Aktiv",
+        "true, SUSPENDED, false, warning, Suspendert",
+        "true, REVOKED, false, danger, Revokert",
+        "false, ACTIVE, true, danger, Revokert",
+        "false, SUSPENDED, false, danger, Revokert"
     })
     @DisplayName("Should show the effective instance status in the service overview")
     void shouldShowTheEffectiveInstanceStatusInTheServiceOverview(
-        boolean instanceActive, String serviceStatus, boolean serviceActive, String color, String label
+        boolean instanceActive, ServiceStatus serviceStatus, boolean serviceActive, String color, String label
     ) throws Exception {
         relyingPartyResource = relyingPartyResource.withActive(instanceActive).withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null,
@@ -1601,7 +1604,7 @@ class RegistrationWorkflowTests {
             new V2RegisterClient.Entitlement(new UUID(0, 8), "urn:second", true, "Second role")));
         var service = new V2RegisterClient.ServiceSearchResult(relyingPartyServiceId, relyingPartyId,
             relyingPartyResource.orgno(), relyingPartyResource.orgName(),
-            false, serviceName, true, "active",
+            false, serviceName, true, ServiceStatus.ACTIVE,
             List.of(new V2RegisterClient.ServiceCredentialIssuerUrl("urn:first", "https://issuer.test"),
                 new V2RegisterClient.ServiceCredentialIssuerUrl("urn:second", null)));
         enqueue("GET", "/v2/services?searchTerm=Test&includeInactive=true&hideSyntheticOrgnos=true&page=" + page + "&pageSize=25&sort=" + sort
@@ -1642,7 +1645,7 @@ class RegistrationWorkflowTests {
     }
 
     private void enqueueEmptyServices() {
-        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
     }
 
@@ -1683,7 +1686,7 @@ class RegistrationWorkflowTests {
             details != null && details.isIntermediary(),
             details == null ? List.of() : details.usesIntermediaries(),
             details == null ? List.of() : details.servedWRPServices(),
-            details == null ? "active" : details.status()));
+            details == null ? ServiceStatus.ACTIVE : details.status()));
     }
 
     private void enqueueServiceInstances(UUID instanceId) {

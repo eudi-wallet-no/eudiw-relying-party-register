@@ -1,5 +1,7 @@
 package no.idporten.eudiw.rp.admin.web.resource;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -10,15 +12,15 @@ public record RegistrationSearchResult(
     String orgName,
     String tradeName,
     List<RelyingPartyEntitlementResource> roles,
-    String status,
+    ServiceStatus status,
     boolean partyRevoked
 ) {
 
     public boolean revoked() {
-        return "revoked".equals(status) || partyRevoked;
+        return status == ServiceStatus.REVOKED || partyRevoked;
     }
 
     public boolean suspended() {
-        return "suspended".equals(status);
+        return status == ServiceStatus.SUSPENDED;
     }
 }

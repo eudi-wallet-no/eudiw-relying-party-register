@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
 import org.springframework.http.HttpStatus;
@@ -166,12 +167,14 @@ class V2RegisterClientTests {
         UUID partyId = new UUID(0, 10);
         UUID firstServiceId = new UUID(0, 11);
         UUID secondServiceId = new UUID(0, 12);
-        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=0&pageSize=100"))
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
                 {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
                  "page":{"size":100,"number":0,"totalElements":2,"totalPages":2}}
                 """.formatted(firstServiceId, partyId), MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=1&pageSize=100"))
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=1&pageSize=100"))
             .andRespond(withSuccess("""
                 {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
                  "page":{"size":100,"number":1,"totalElements":2,"totalPages":2}}
@@ -184,10 +187,61 @@ class V2RegisterClientTests {
     }
 
     @Test
+    @DisplayName("Should retrieve active, suspended and revoked services for the relying party")
+    void shouldRetrieveActiveSuspendedAndRevokedServicesForTheRelyingParty() {
+        UUID partyId = new UUID(0, 10);
+        UUID activeServiceId = new UUID(0, 11);
+        UUID suspendedServiceId = new UUID(0, 12);
+        UUID revokedServiceId = new UUID(0, 13);
+
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[
+                    {"id":"%s","partyId":"%s","active":true,"status":"active","instanceIds":[]},
+                    {"id":"%s","partyId":"%s","active":false,"status":"suspended","instanceIds":[]},
+                    {"id":"%s","partyId":"%s","active":false,"status":"revoked","instanceIds":[]}],
+                 "page":{"size":100,"number":0,"totalElements":3,"totalPages":1}}
+                """.formatted(activeServiceId, partyId, suspendedServiceId, partyId, revokedServiceId, partyId),
+                MediaType.APPLICATION_JSON));
+
+        var services = client.getServices(partyId);
+
+        assertEquals(List.of(activeServiceId, suspendedServiceId, revokedServiceId),
+            services.stream().map(V2RegisterClient.ServiceSummary::id).toList());
+        assertEquals(List.of(ServiceStatus.ACTIVE, ServiceStatus.SUSPENDED, ServiceStatus.REVOKED),
+            services.stream().map(V2RegisterClient.ServiceSummary::status).toList());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ACTIVE, active", "SUSPENDED, suspended", "REVOKED, revoked"})
+    @DisplayName("Should keep lowercase service statuses in JSON")
+    void shouldKeepLowercaseServiceStatusesInJson(ServiceStatus status, String jsonValue) {
+        String json = JsonMapper.builder().build().writeValueAsString(status);
+
+        assertEquals("\"" + jsonValue + "\"", json);
+    }
+
+    @Test
+    @DisplayName("Should reject a service list with an unknown status")
+    void shouldRejectServiceListWithUnknownStatus() {
+        UUID partyId = new UUID(0, 10);
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"%s","partyId":"%s","active":true,"status":"unknown","instanceIds":[]}],
+                 "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}
+                """.formatted(new UUID(0, 11), partyId), MediaType.APPLICATION_JSON));
+
+        assertThrows(RestClientException.class, () -> client.getServices(partyId));
+    }
+
+    @Test
     @DisplayName("Should reject a service list belonging to another relying party")
     void shouldRejectAServiceListBelongingToAnotherRelyingParty() {
         UUID partyId = new UUID(0, 10);
-        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=0&pageSize=100"))
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
                 {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
                  "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}

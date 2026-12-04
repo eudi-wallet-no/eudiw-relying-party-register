@@ -129,6 +129,7 @@ public class V2RegisterClient {
             PagedResponse<ServiceSummary> response = restClient.get()
                 .uri(builder -> builder.path("/services")
                     .queryParam("partyId", relyingPartyId)
+                    .queryParam("includeInactive", true)
                     .queryParam("page", currentPage)
                     .queryParam("pageSize", 100)
                     .build())
@@ -415,16 +416,24 @@ public class V2RegisterClient {
                                  @JsonProperty("isIntermediary") Boolean isIntermediary,
                                  List<RelyingPartyResource.ServiceReferenceDetails> usesIntermediaries,
                                  List<RelyingPartyResource.ServiceReferenceDetails> servedWRPServices,
-                                 String status) {
+                                 ServiceStatus status) {
 
         public ServiceSummary {
             entitlements = entitlements == null ? List.of() : entitlements;
+        }
+
+        public boolean revoked() {
+            return status == ServiceStatus.REVOKED;
+        }
+
+        public boolean suspended() {
+            return status == ServiceStatus.SUSPENDED || !active;
         }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceSearchResult(UUID id, UUID partyId, String orgno, String organizationName,
-                                      boolean partyRevoked, String serviceTradeName, boolean active, String status,
+                                      boolean partyRevoked, String serviceTradeName, boolean active, ServiceStatus status,
                                       List<ServiceCredentialIssuerUrl> credentialIssuerUrls) {
 
         public ServiceSearchResult {

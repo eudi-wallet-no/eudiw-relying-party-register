@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.service;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import no.idporten.eudiw.rp.admin.service.exception.UnauthorizedRequestException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
 import no.idporten.eudiw.rp.admin.testdata.ResourceGenerator;
@@ -82,7 +83,7 @@ public class ServiceTest {
             new UUID(0, 4), new UUID(0, 1), "123456785", "Legal name", "Service name",
             List.of(new RelyingPartyEntitlementResource("urn:issuer", "Historical issuer", "https://issuer.test"),
                 new RelyingPartyEntitlementResource("urn:unknown", "urn:unknown", null)),
-            "active", false), results.content().getFirst());
+            ServiceStatus.ACTIVE, false), results.content().getFirst());
         assertEquals(new PagedResponse.PageMetadata(25, 1, 26, 2), results.page());
         assertEquals("/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=1&pageSize=25&sort=name",
                      takeRequestTo("/v2/services").getPath());

@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.web;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.testdata.ResourceGenerator;
 import no.idporten.eudiw.rp.admin.web.controllers.SearchController;
@@ -70,7 +71,7 @@ public class SearchControllerTests {
                         relyingPartyResource.relyingPartyId(), relyingPartyResource.relyingPartyServiceId(),
                         relyingPartyResource.orgno(), relyingPartyResource.orgName(),
                         searchResource.getSearchTerm(), relyingPartyResource.relyingPartyEntitlements(),
-                        "active", false)),
+                        ServiceStatus.ACTIVE, false)),
                         new PagedResponse.PageMetadata(25, 0, 1, 1));
                 });
         }
@@ -80,7 +81,7 @@ public class SearchControllerTests {
                 .when(mockRpService).search(any());
         }
 
-        private RegistrationSearchResult serviceSearchResult(String status, boolean partyRevoked) {
+        private RegistrationSearchResult serviceSearchResult(ServiceStatus status, boolean partyRevoked) {
             return new RegistrationSearchResult(
                 new UUID(0, 4), new UUID(0, 3), "123456785", "Kommunen AS", "Innbyggjarportalen",
                 List.of(new RelyingPartyEntitlementResource("urn:issuer", "Utstedar", "https://issuer.test"),
@@ -99,7 +100,7 @@ public class SearchControllerTests {
         @Test
         @DisplayName("Should replace the certificate count columns with organization, relying party, service, roles and status")
         void shouldReplaceCertificateCountColumnsWithOrganizationRelyingPartyServiceRolesAndStatus() throws Exception {
-            String html = renderSearchResult(serviceSearchResult("active", false));
+            String html = renderSearchResult(serviceSearchResult(ServiceStatus.ACTIVE, false));
 
             assertThat(html).contains("Org.nr.", "Brukarstad", "Teneste", "Roller", "Status");
             assertThat(html).doesNotContain("Access-sertifikat", "Issuer-sertifikat");
@@ -111,7 +112,7 @@ public class SearchControllerTests {
             String statusSorted = mockMvc.perform(get("/search").param("sort", "status"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-            String nameSorted = renderSearchResult(serviceSearchResult("active", false));
+            String nameSorted = renderSearchResult(serviceSearchResult(ServiceStatus.ACTIVE, false));
 
             assertThat(statusHeader(statusSorted)).contains("sort=status", "aria-sort=\"ascending\"");
             assertThat(statusHeader(nameSorted)).contains("sort=status").doesNotContain("aria-sort");
@@ -128,18 +129,18 @@ public class SearchControllerTests {
         @Test
         @DisplayName("Should show the relying party, the service and every role without the issuer URL")
         void shouldShowRelyingPartyServiceAndEveryRoleWithoutTheIssuerUrl() throws Exception {
-            String html = renderSearchResult(serviceSearchResult("active", false));
+            String html = renderSearchResult(serviceSearchResult(ServiceStatus.ACTIVE, false));
 
             assertThat(html).contains("Kommunen AS", "Innbyggjarportalen", "Utstedar", "Tenesteytar");
             assertThat(html).doesNotContain("https://issuer.test");
         }
 
         @ParameterizedTest
-        @CsvSource({"active, Aktiv, success",
-            "suspended, Suspendert, warning",
-            "revoked, Revokert, danger"})
+        @CsvSource({"ACTIVE, Aktiv, success",
+            "SUSPENDED, Suspendert, warning",
+            "REVOKED, Revokert, danger"})
         @DisplayName("Should show the status of the service as a badge")
-        void shouldShowTheStatusOfTheServiceAsABadge(String status, String label, String color) throws Exception {
+        void shouldShowTheStatusOfTheServiceAsABadge(ServiceStatus status, String label, String color) throws Exception {
             String html = renderSearchResult(serviceSearchResult(status, false));
 
             assertThat(html).contains("class=\"ds-tag\"", "data-color=\"" + color + "\">" + label + "</span>");
@@ -148,7 +149,7 @@ public class SearchControllerTests {
         @Test
         @DisplayName("Should show a service of a revoked relying party as revoked")
         void shouldShowServiceOfRevokedRelyingPartyAsRevoked() throws Exception {
-            String html = renderSearchResult(serviceSearchResult("active", true));
+            String html = renderSearchResult(serviceSearchResult(ServiceStatus.ACTIVE, true));
 
             assertThat(html).contains("class=\"ds-tag\"", "data-color=\"danger\">Revokert</span>");
         }
