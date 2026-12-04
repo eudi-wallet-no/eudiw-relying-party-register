@@ -4,15 +4,21 @@ import java.util.List;
 import java.util.UUID;
 
 public record RegistrationSearchResult(
-    UUID id,
     UUID partyId,
     UUID serviceId,
     String orgno,
     String orgName,
     String tradeName,
-    List<RelyingPartyEntitlementResource> relyingPartyEntitlements,
-    long createdMs,
-    long lastUpdatedMs,
-    int accessCertificateCount,
-    int issuerCertificateCount
-) { }
+    List<RelyingPartyEntitlementResource> roles,
+    String status,
+    boolean partyRevoked
+) {
+
+    public boolean revoked() {
+        return "revoked".equals(status) || partyRevoked;
+    }
+
+    public boolean suspended() {
+        return "suspended".equals(status);
+    }
+}

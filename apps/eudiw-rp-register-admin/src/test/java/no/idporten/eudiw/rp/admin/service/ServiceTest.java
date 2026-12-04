@@ -56,18 +56,16 @@ public class ServiceTest {
     }
 
     @Test
-    @DisplayName("Should display registration names, historical roles and certificate counts from V2 search")
-    void shouldDisplayRegistrationNamesHistoricalRolesAndCertificateCounts() throws Exception {
+    @DisplayName("Should display service names, roles and status from the V2 service search")
+    void shouldDisplayServiceNamesRolesAndStatusFromServiceSearch() throws Exception {
         mockWebServer.enqueue(new MockResponse().setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
             .setBody("""
                 {"content":[{"id":"00000000-0000-0000-0000-000000000001",
-                  "partyId":"00000000-0000-0000-0000-000000000004",
-                  "serviceId":"00000000-0000-0000-0000-000000000003","orgno":"123456785",
-                  "organizationName":"Legal name","serviceTradeName":"Service name",
-                  "relyingPartyEntitlements":[{"entitlement":"urn:issuer","credentialIssuerUrl":"https://issuer.test"},
-                                              {"entitlement":"urn:unknown"}],
-                  "accessCertificateIds":["00000000-0000-0000-0000-000000000002"],"issuerCertificateIds":[],
-                  "createdMs":1700000000000,"lastUpdatedMs":1710000000000}],
+                  "partyId":"00000000-0000-0000-0000-000000000004","orgno":"123456785",
+                  "organizationName":"Legal name","partyRevoked":false,"serviceTradeName":"Service name",
+                  "active":true,"status":"active",
+                  "credentialIssuerUrls":[{"entitlement":"urn:issuer","credentialIssuerUrl":"https://issuer.test"},
+                                          {"entitlement":"urn:unknown"}]}],
                  "page":{"size":25,"number":1,"totalElements":26,"totalPages":2}}
                 """));
         mockWebServer.enqueue(new MockResponse().setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
@@ -79,11 +77,13 @@ public class ServiceTest {
             SearchForm.empty().toResource().withPage(1));
 
         assertEquals(new RegistrationSearchResult(
-            new UUID(0, 1), new UUID(0, 4), new UUID(0, 3), "123456785", "Legal name", "Service name",
+            new UUID(0, 4), new UUID(0, 1), "123456785", "Legal name", "Service name",
             List.of(new RelyingPartyEntitlementResource("urn:issuer", "Historical issuer", "https://issuer.test"),
                 new RelyingPartyEntitlementResource("urn:unknown", "urn:unknown", null)),
-            1700000000000L, 1710000000000L, 1, 0), results.content().getFirst());
+            "active", false), results.content().getFirst());
         assertEquals(new PagedResponse.PageMetadata(25, 1, 26, 2), results.page());
+        assertEquals("/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=1&pageSize=25&sort=name",
+                     mockWebServer.takeRequest().getPath());
     }
 
     @Nested

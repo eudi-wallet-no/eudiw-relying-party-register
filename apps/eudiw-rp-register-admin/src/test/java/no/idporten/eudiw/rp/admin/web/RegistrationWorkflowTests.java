@@ -155,7 +155,7 @@ class RegistrationWorkflowTests {
         UUID secondInstanceId = relyingPartyResource.id();
         URI originalSearch = URI.create("/search?searchTerm=Test&includeInactive=true&hideSyntheticOrgnos=true"
             + "&requiredEntitlements=urn%3Afirst&requiredEntitlements=urn%3Asecond&page=2&sort=name");
-        enqueueSearchPage(1, "name", secondInstanceId, "Second service");
+        enqueueSearchPage(1, "name", "Second service");
         String secondPageHtml = mockMvc.perform(get(originalSearch).with(login(true)))
             .andExpectAll(status().isOk(), view().name("search_view"),
                 content().string(allOf(
@@ -164,7 +164,8 @@ class RegistrationWorkflowTests {
                     containsString("href=\"" + partyOverviewPath() + "?returnUrl="),
                     containsString("href=\"" + serviceDetailsPath() + "?returnUrl="),
                     containsString("<div>Second service</div>"),
-                    matchesPattern("(?s).*<td>1</td>\\s*<td>1</td>.*"))))
+                    containsString("data-color=\"success\">Aktiv</span>"),
+                    containsString("<span>First role</span>"))))
             .andReturn().getResponse().getContentAsString();
 
         URI detailsLink = navigationLink(secondPageHtml, partyOverviewPath(), "returnUrl=");
@@ -203,7 +204,7 @@ class RegistrationWorkflowTests {
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         assertEquals(originalSearch, navigationLink(detailsHtml, "/search", "page=2"));
-        enqueueSearchPage(1, "name", secondInstanceId, "Second service");
+        enqueueSearchPage(1, "name", "Second service");
         mockMvc.perform(get(returnLink).with(login(true)))
             .andExpectAll(status().isOk(), content().string(containsString("<div>Second service</div>")));
     }
@@ -211,43 +212,43 @@ class RegistrationWorkflowTests {
     @Test
     @DisplayName("Should show search results without dates and sort by service name by default")
     void shouldShowSearchResultsWithoutDatesSortedByServiceNameByDefault() throws Exception {
-        enqueueSearchPage(0, "name", relyingPartyResource.id(), "First service");
+        enqueueSearchPage(0, "name", "First service");
         String html = mockMvc.perform(get("/search").with(login(true))
                 .param("searchTerm", "Test").param("includeInactive", "true").param("hideSyntheticOrgnos", "true")
                 .param("requiredEntitlements", "urn:first", "urn:second"))
             .andExpectAll(status().isOk(), content().string(allOf(
                 containsString("<div>First service</div>"),
                 containsString("<label for=\"search_term\" class=\"ds-label\">"
-                    + "Søk på organisasjonsnummer eller namn</label>"),
+                    + "Søk på organisasjonsnummer, brukarstad eller teneste</label>"),
                 not(containsString("Oppretta")), not(containsString("Sist endra")))))
             .andReturn().getResponse().getContentAsString();
 
-        assertTrue(Pattern.compile("<th scope=\"col\" aria-sort=\"ascending\">\\s*<a[^>]*>\\s*Tenestenamn\\s*</a>")
+        assertTrue(Pattern.compile("<th scope=\"col\" aria-sort=\"ascending\">\\s*<a[^>]*>\\s*Teneste\\s*</a>")
             .matcher(html).find());
         var row = Pattern.compile("(?s)<tbody>\\s*<tr>.*?</tr>").matcher(html);
         assertTrue(row.find());
-        assertEquals(6, Pattern.compile("<td(?:\\s|>)").matcher(row.group()).results().count());
+        assertEquals(5, Pattern.compile("<td(?:\\s|>)").matcher(row.group()).results().count());
     }
 
     @Test
     @DisplayName("Should preserve combined search filters when changing pages and sorting")
     void shouldPreserveCombinedSearchFiltersWhenChangingPagesAndSorting() throws Exception {
-        enqueueSearchPage(1, "name", relyingPartyResource.id(), "Second service");
+        enqueueSearchPage(1, "name", "Second service");
         String secondPageHtml = mockMvc.perform(get("/search").with(login(true))
                 .param("searchTerm", "Test").param("includeInactive", "true").param("hideSyntheticOrgnos", "true")
                 .param("requiredEntitlements", "urn:first", "urn:second")
                 .param("page", "2").param("sort", "name"))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
-        assertTrue(Pattern.compile("<th scope=\"col\" aria-sort=\"ascending\">\\s*<a[^>]*>\\s*Tenestenamn\\s*</a>")
+        assertTrue(Pattern.compile("<th scope=\"col\" aria-sort=\"ascending\">\\s*<a[^>]*>\\s*Teneste\\s*</a>")
             .matcher(secondPageHtml).find());
 
-        enqueueSearchPage(0, "name", relyingPartyResource.id(), "First service");
+        enqueueSearchPage(0, "name", "First service");
         String firstPageHtml = mockMvc.perform(get(navigationLink(secondPageHtml, "/search", "page=1")).with(login(true)))
             .andExpectAll(status().isOk(), content().string(containsString("<div>First service</div>")))
             .andReturn().getResponse().getContentAsString();
 
-        enqueueSearchPage(0, "orgno", relyingPartyResource.id(), "First service");
+        enqueueSearchPage(0, "orgno", "First service");
         String organizationNumberSortedHtml = mockMvc.perform(get(navigationLink(firstPageHtml, "/search", "sort=orgno")).with(login(true)))
             .andExpectAll(status().isOk(), content().string(containsString("<div>First service</div>")))
             .andReturn().getResponse().getContentAsString();
@@ -291,7 +292,7 @@ class RegistrationWorkflowTests {
         "catalog, 200, not json"})
     @DisplayName("Should show V2 search and catalog failures without falling back to V1 or displaying empty results")
     void shouldShowV2SearchAndCatalogFailuresWithoutFallback(String failedOperation, int status, String body) throws Exception {
-        String failedPath = "/v2/instances?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name";
+        String failedPath = "/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name";
         if (failedOperation.equals("catalog")) {
             enqueue("GET", failedPath, new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(25, 0, 0, 0)));
             failedPath = "/v2/entitlements?includeInactive=false";
@@ -1594,19 +1595,18 @@ class RegistrationWorkflowTests {
         return new RelyingPartyCertificateResource(certificate.certificate(), certificate.id(), certificate.entitlement(), -1);
     }
 
-    private void enqueueSearchPage(int page, String sort, UUID instanceId, String serviceName) {
+    private void enqueueSearchPage(int page, String sort, String serviceName) {
         var entitlements = new V2RegisterClient.Entitlements(List.of(
             new V2RegisterClient.Entitlement(new UUID(0, 7), "urn:first", true, "First role"),
             new V2RegisterClient.Entitlement(new UUID(0, 8), "urn:second", true, "Second role")));
-        var instance = new V2RegisterClient.Instance(instanceId, relyingPartyId, relyingPartyServiceId,
+        var service = new V2RegisterClient.ServiceSearchResult(relyingPartyServiceId, relyingPartyId,
             relyingPartyResource.orgno(), relyingPartyResource.orgName(),
-            serviceName, List.of(new V2RegisterClient.RelyingPartyEntitlement("urn:first", null, null),
-                new V2RegisterClient.RelyingPartyEntitlement("urn:second", null, null)),
-            relyingPartyResource.createdMs(), relyingPartyResource.lastUpdatedMs(),
-            List.of(certificate(CertificateType.ACCESS).id()), List.of(certificate(CertificateType.ISSUER).id()));
-        enqueue("GET", "/v2/instances?searchTerm=Test&includeInactive=true&hideSyntheticOrgnos=true&page=" + page + "&pageSize=25&sort=" + sort
+            false, serviceName, true, "active",
+            List.of(new V2RegisterClient.ServiceCredentialIssuerUrl("urn:first", "https://issuer.test"),
+                new V2RegisterClient.ServiceCredentialIssuerUrl("urn:second", null)));
+        enqueue("GET", "/v2/services?searchTerm=Test&includeInactive=true&hideSyntheticOrgnos=true&page=" + page + "&pageSize=25&sort=" + sort
                 + "&requiredEntitlements=urn%3Afirst&requiredEntitlements=urn%3Asecond",
-            new PagedResponse<>(List.of(instance), new PagedResponse.PageMetadata(25, page, 26, 2)));
+            new PagedResponse<>(List.of(service), new PagedResponse.PageMetadata(25, page, 26, 2)));
         enqueue("GET", "/v2/entitlements?includeInactive=true", entitlements);
         enqueue("GET", "/v2/entitlements?includeInactive=false", entitlements);
     }

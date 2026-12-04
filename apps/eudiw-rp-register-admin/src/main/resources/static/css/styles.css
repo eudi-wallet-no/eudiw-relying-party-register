@@ -293,6 +293,14 @@ body > header {
     margin-block-end: var(--ds-size-4);
 }
 
+.search-results__roles {
+    display: grid;
+    gap: var(--ds-size-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 .search-results__filtered {
     display: flex;
     align-items: center;
