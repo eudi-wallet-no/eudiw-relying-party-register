@@ -41,10 +41,16 @@ public class WrprcPayloadMapper {
     ) {
         Objects.requireNonNull(relyingParty, "relyingParty must not be null");
         Objects.requireNonNull(service, "service must not be null");
-        if (service.getWalletRelyingParty() != relyingParty) {
+        WalletRelyingParty serviceOwner = service.getWalletRelyingParty();
+        if (serviceOwner != relyingParty && (serviceOwner == null || serviceOwner.getId() == null
+            || !serviceOwner.getId().equals(relyingParty.getId()))) {
             throw new IllegalArgumentException("Service does not belong to the relying party");
         }
-        if (intendedUse != null && intendedUse.getWalletRelyingPartyService() != service) {
+        WalletRelyingPartyService intendedUseOwner = intendedUse == null
+            ? null : intendedUse.getWalletRelyingPartyService();
+        if (intendedUse != null && intendedUseOwner != service
+            && (intendedUseOwner == null || intendedUseOwner.getId() == null
+                || !intendedUseOwner.getId().equals(service.getId()))) {
             throw new IllegalArgumentException("Intended use does not belong to the service");
         }
 
