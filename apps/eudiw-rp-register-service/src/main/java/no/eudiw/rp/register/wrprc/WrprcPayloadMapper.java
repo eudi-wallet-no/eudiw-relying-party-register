@@ -79,6 +79,7 @@ public class WrprcPayloadMapper {
                 .distinct()
                 .toList(),
             applicablePolicies.stream()
+                .filter(policy -> Policy.PRIVACY_STATEMENT_TYPE.equals(policy.type()))
                 .map(Policy::policyURI)
                 .toList(),
             relyingParty.getInfoURI(),

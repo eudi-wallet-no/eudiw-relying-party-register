@@ -56,8 +56,8 @@ class WrprcPayloadMapperTest {
             null,
             List.of(new MultiLangString("en-GB", "Confirm the user is over 18")),
             List.of(
-                new Policy("privacy", "https://service.example/privacy/en"),
-                new Policy("privacy", "https://service.example/privacy/nb")
+                new Policy(Policy.PRIVACY_STATEMENT_TYPE, "https://service.example/privacy/en"),
+                new Policy(Policy.PRIVACY_STATEMENT_TYPE, "https://service.example/privacy/nb")
             )
         );
         intendedUse.setCredentials(List.of(new Credential(
@@ -97,7 +97,7 @@ class WrprcPayloadMapperTest {
         WalletRelyingParty relyingParty = relyingParty();
         WalletRelyingPartyService service = service(relyingParty);
         service.setEntitlements(List.of(NON_QUALIFIED_EAA_PROVIDER));
-        service.setIssuerPolicies(List.of(new Policy("privacy", "https://issuer.example/privacy")));
+        service.setIssuerPolicies(List.of(new Policy(Policy.PRIVACY_STATEMENT_TYPE, "https://issuer.example/privacy")));
         service.setProvidesAttestations(List.of(
             new ProvidedAttestation("dc+sd-jwt", "https://issuer.example/attestations/example"),
             new ProvidedAttestation("mso_mdoc", "org.iso.18013.5.1.mDL")
@@ -115,6 +115,23 @@ class WrprcPayloadMapperTest {
         assertEquals(
             Map.of("doctype", "org.iso.18013.5.1.mDL"),
             result.providesAttestations().get(1).meta()
+        );
+    }
+
+    @Test
+    @DisplayName("Should include only privacy statement URIs when issuer policies contain different types")
+    void shouldIncludeOnlyPrivacyStatementUrisWhenIssuerPoliciesContainDifferentTypes() {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setIssuerPolicies(List.of(
+            new Policy(Policy.PRIVACY_STATEMENT_TYPE, "https://issuer.example/privacy/en"),
+            new Policy("http://data.europa.eu/eudi/policy/terms-and-conditions", "https://issuer.example/terms"),
+            new Policy(Policy.PRIVACY_STATEMENT_TYPE, "https://issuer.example/privacy/nb")
+        ));
+
+        assertEquals(
+            List.of("https://issuer.example/privacy/en", "https://issuer.example/privacy/nb"),
+            mapper.map(relyingParty, service, null).privacyPolicyUris()
         );
     }
 
