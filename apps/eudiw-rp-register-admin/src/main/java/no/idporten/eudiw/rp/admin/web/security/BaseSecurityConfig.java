@@ -46,6 +46,7 @@ public class BaseSecurityConfig {
         "/prometheus",
         "/version",
         "/css/**",
+        "/designsystemet/**",
         "/js/**",
         "/images/**",
         "/webjars/**",

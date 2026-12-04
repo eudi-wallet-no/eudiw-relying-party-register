@@ -424,7 +424,7 @@ footer ul {
     }
 }
 
-/* Skip-link – støtt både ds-skip-link (hyphen, v1.22 / skill) og ds-skiplink (vendored v1.0.8 / index.css) – ingen JS nødvendig, kun CSS + tabindex på main */
+/* Skip-link – support both ds-skip-link and ds-skiplink. CSS and tabindex on main are sufficient; no JavaScript is necessary. */
 .ds-skip-link,
 .ds-skiplink {
     --dsc-skiplink-padding: var(--ds-size-4) var(--ds-size-4) var(--ds-size-5) var(--ds-size-4);
