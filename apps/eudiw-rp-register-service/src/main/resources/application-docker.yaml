@@ -44,7 +44,7 @@ spring:
 
 eudiw-rp-register-service:
   registry-uri: ${REGISTRY_URI:http://localhost:9200/wrp}
-  csr-service:
+  ca-service:
     ca-service-api:
       ca-service-base-uri: http://${LOCAL_SERVICE_HOST:ca-service}:9220
   wrp:

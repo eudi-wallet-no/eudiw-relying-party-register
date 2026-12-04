@@ -7,4 +7,7 @@ public class ErrorResponseException extends RegisterServiceException {
     public ErrorResponseException(String msg, Throwable e) {
         super(msg, e);
     }
+    public ErrorResponseException(String msg, String logMessage) {
+        super(msg, logMessage);
+    }
 }

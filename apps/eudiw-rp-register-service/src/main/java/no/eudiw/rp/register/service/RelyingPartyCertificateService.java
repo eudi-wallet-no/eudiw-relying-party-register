@@ -96,10 +96,10 @@ public class RelyingPartyCertificateService {
                 relyingParty.getRelyingPartyEntitlement(entitlement)
                         .orElseThrow(() -> new NotFoundException("RelyingPartyEntitlement does not exist"));
 
-        String caId = entitlementService.getDefaultCaForEntitlementUri(entitlement);
+        RelyingPartyCertificateServiceProperties.CAIntermediate caIntermediate = properties.entitlements().get(entitlement);
 
-        if (caId == null) {
-            throw new RegisterServiceException("Entitlement does not have a CA ID");
+        if (caIntermediate == null || caIntermediate.caIntermediateId() == null || caIntermediate.caIntermediateId().isBlank()) {
+            throw new RegisterServiceException("Entitlement does not have a CA intermediate configured");
         }
 
         X509Certificate certificate = certificateServiceClient.requestCertificate(
@@ -107,10 +107,10 @@ public class RelyingPartyCertificateService {
                 relyingParty.getWalletRelyingPartyService().getWalletRelyingParty().getOrgno(),
                 relyingParty.getWalletRelyingPartyService().getWalletRelyingParty().getName(),
                 relyingParty.getWalletRelyingPartyService().getServiceTradeName(),
-                caId);
+                caIntermediate.caIntermediateId(), caIntermediate.certificateProfile());
 
         IssuerCertificate certificateEntity =
-            new IssuerCertificate(certificate, caId, relyingPartyEntitlement);
+            new IssuerCertificate(certificate, caIntermediate.caIntermediateId(), relyingPartyEntitlement);
 
         relyingPartyEntitlement.addIssuerCertificate(certificateEntity);
 
@@ -127,8 +127,8 @@ public class RelyingPartyCertificateService {
                 relyingParty.getWalletRelyingPartyService().getWalletRelyingParty().getOrgno(),
                 relyingParty.getWalletRelyingPartyService().getWalletRelyingParty().getName(),
                 relyingParty.getWalletRelyingPartyService().getServiceTradeName(),
-                properties.accessCertificateCaId()
-                );
+                properties.accessCertificateCaId(),
+                null);
 
         AccessCertificate certificateEntity =
             new AccessCertificate(properties.accessCertificateCaId(), certificate, relyingParty);

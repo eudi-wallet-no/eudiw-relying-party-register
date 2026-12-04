@@ -21,18 +21,19 @@ public class RelyingPartyCertificateServiceConfig {
     @Bean("caRestClient")
     public RestClient caRestClient() {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout((int) certServiceProperties.restClient().connectTimeoutMillis());
-        requestFactory.setReadTimeout((int) certServiceProperties.restClient().readTimeoutMillis());
+        requestFactory.setConnectTimeout((int) certServiceProperties.caServiceApi().connectTimeoutMillis());
+        requestFactory.setReadTimeout((int) certServiceProperties.caServiceApi().readTimeoutMillis());
         URI caServiceApiBaseUrl = URI.create(
             certServiceProperties.caServiceApi().caServiceBaseUri() + caServiceApiEndpoint);
         return
             RestClient.builder()
-                      .defaultHeader("accept", "application/x-pem-file", MediaType.APPLICATION_JSON_VALUE)
-                      .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                      .defaultHeader(certServiceProperties.caServiceApi().apiKeyHeaderId(),
-                                     certServiceProperties.caServiceApi().apiKeyValue())
-                      .baseUrl(caServiceApiBaseUrl)
-                      .defaultStatusHandler(new RelyingPartyCertificateServiceResponseErrorHandler())
+                    .defaultHeader("accept", "application/x-pem-file", MediaType.APPLICATION_JSON_VALUE)
+                    .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                    .defaultHeader(certServiceProperties.caServiceApi().apiKeyHeaderId(),
+                            certServiceProperties.caServiceApi().apiKeyValue())
+                    .baseUrl(caServiceApiBaseUrl)
+                    .defaultStatusHandler(status -> !status.is2xxSuccessful(),
+                            new RelyingPartyCertificateServiceResponseErrorHandler())
                       .requestFactory(requestFactory)
                       .build();
     }

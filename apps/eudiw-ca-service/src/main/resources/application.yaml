@@ -155,6 +155,8 @@ eudiw-ca:
           certificate-policies-critical: false
           qc-statements:
             qc-type: "0.4.0.194126.1.1" # id-etsi-qct-pid
+        eaa_issuer: # ingen spesifikk konfig for denne profilen, men den er definert for å kunne utstede sertifikat til EAA-issuer. Sertifikat til EAA-issuer skal ikkje ha qc-statements.
+        trustlist: # ingen spesifikk konfig for denne profilen, men den er definert for å kunne utstede sertifikat til trustlist signering.
         wallet:
           key-usage:
             - DIGITAL_SIGNATURE

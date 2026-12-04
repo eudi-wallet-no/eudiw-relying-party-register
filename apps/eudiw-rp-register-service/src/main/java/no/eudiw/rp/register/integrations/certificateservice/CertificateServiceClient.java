@@ -25,12 +25,14 @@ public class CertificateServiceClient {
         String orgno,
         String legalName,
         String tradeName,
-        String caId
-    ) {
+        String caId,
+        String profile) {
         String csrPemStr = PKCS10CertificationRequestConverter.convert(csr);
         String certificatePemStr =
             caRestClient.post()
-                .uri(uriBuilder -> uriBuilder.path("/issue/{caId}").build(caId))
+                .uri(uriBuilder -> profile == null
+                        ? uriBuilder.path("/issue/{caId}").build(caId)
+                        : uriBuilder.path("/issue/{caId}/{profile}").build(caId, profile))
                 .body(RelyingPartyCertificateRequest
                     .builder()
                     .orgno(orgno)

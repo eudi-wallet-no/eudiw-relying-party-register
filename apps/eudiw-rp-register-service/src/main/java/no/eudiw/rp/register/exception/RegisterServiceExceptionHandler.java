@@ -51,7 +51,7 @@ public class RegisterServiceExceptionHandler {
 
     @ExceptionHandler(ErrorResponseException.class)
     public ResponseEntity<ErrorResponseResource> handleErrorResponseException(ErrorResponseException e) {
-        return genericInternalErrorResponse("Request rejected by external service", e);
+        return genericInternalErrorResponse("Request rejected by external service", e, e.getLogMessage());
     }
 
     @ExceptionHandler(RegisterServiceException.class)
@@ -61,6 +61,12 @@ public class RegisterServiceExceptionHandler {
 
     private ResponseEntity<ErrorResponseResource> genericInternalErrorResponse(String errorDescription, Exception e) {
         log.error("{}: {}", errorDescription, e.getMessage(), e);
+        return AppExceptionHandler.errorResponseEntity(
+            HttpStatus.INTERNAL_SERVER_ERROR, "server_error", errorDescription);
+    }
+
+    private ResponseEntity<ErrorResponseResource> genericInternalErrorResponse(String errorDescription, Exception e, String logMessage) {
+        log.error("{}: {}", errorDescription, logMessage, e);
         return AppExceptionHandler.errorResponseEntity(
             HttpStatus.INTERNAL_SERVER_ERROR, "server_error", errorDescription);
     }
