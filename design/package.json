@@ -1,0 +1,15 @@
+{
+  "name": "eudiw-relying-party-register-design",
+  "private": true,
+  "description": "Builds the shared Designsystemet theme and component styles for the applications that have a user interface.",
+  "scripts": {
+    "build": "designsystemet -y --config designsystemet.config.json && node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "@digdir/designsystemet": "1.24.1",
+    "@digdir/designsystemet-css": "1.24.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

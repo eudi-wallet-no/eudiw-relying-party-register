@@ -30,7 +30,8 @@ class StaticResourceVersioningTests {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "/css/index.css", "/css/digital-lommebok.css", "/css/styles.css", "/css/simple_tabs.css", "/css/search_noscript.css",
+        "/designsystemet/components.css", "/designsystemet/digdir.css", "/css/styles.css", "/css/simple_tabs.css",
+        "/css/search_noscript.css",
         "/js/header.js", "/js/search.js", "/js/simple_tabs.js", "/js/confirm_revocation.js", "/js/dynamic_form_fields.js",
         "/inter/InterVariable.woff2", "/favicon.ico"
     })
@@ -55,8 +56,8 @@ class StaticResourceVersioningTests {
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
 
-        for (String path : new String[]{"/inter/inter.css", "/css/index.css",
-            "/css/digital-lommebok.css", "/css/styles.css", "/favicon.ico"}) {
+        for (String path : new String[]{"/inter/inter.css", "/designsystemet/components.css",
+            "/designsystemet/digdir.css", "/css/styles.css", "/favicon.ico"}) {
             String versionedUrl = resourceUrlProvider.getForLookupPath(path);
             assertThat(versionedUrl).isNotNull().isNotEqualTo(path);
             assertThat(html).contains("href=\"/register" + versionedUrl + "\"");

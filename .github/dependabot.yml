@@ -178,6 +178,31 @@ updates:
           - "*"
 
   # ============================================================
+  # design
+  # ============================================================
+  # The design build owns the Designsystemet version for every app with a UI.
+  # A single group keeps @digdir/designsystemet and @digdir/designsystemet-css
+  # at the same version.
+  - package-ecosystem: npm
+    directory: /design
+    schedule:
+      interval: weekly
+      day: sunday
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+      - design
+    groups:
+      npm:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # ============================================================
   # github-actions
   # ============================================================
   - package-ecosystem: github-actions
