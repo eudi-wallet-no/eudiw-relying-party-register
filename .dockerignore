@@ -1,0 +1,2 @@
+# The applications do not use the Node.js packages of the design build.
+design/node_modules
