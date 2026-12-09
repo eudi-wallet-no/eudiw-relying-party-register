@@ -99,13 +99,26 @@ eudiw-rp-register-service:
     jwks-url: ${WRP_JWKS_URL}
     signing-keystore: wrp-signing
     signing-key-id: ${WRP_SIGNING_KEY_ID}
-  csr-service:
+  ca-service:
     access-certificate-ca-id: access2
+    entitlements:
+      "[https://uri.etsi.org/19475/Entitlement/PID_Provider]":
+        caIntermediateId: eudi_issuer2
+        certificateProfile: pid_issuer
+      "[https://uri.etsi.org/19475/Entitlement/Non_Q_EAA_Provider]":
+        caIntermediateId: eudi_issuer2
+        certificateProfile: eaa_issuer
+      "[https://uri.etsi.org/19475/Entitlement/PUB_EAA_Provider]":
+        caIntermediateId: eudi_issuer2
+        certificateProfile: eaa_issuer
+      "[https://uri.etsi.org/19475/Entitlement/QEAA_Provider]":
+        caIntermediateId: eudi_issuer2
+        certificateProfile: eaa_issuer
+
     ca-service-api:
       ca-service-base-uri: http://digital-lommebok-ca-service-service:8080
       api-key-header-id: X-API-KEY
       api-key-value: ${CA_SERVICE_API_KEY}
-    rest-client:
       connect-timeout-millis: 5000
       read-timeout-millis: 5000
   enhetsregisteret-service:

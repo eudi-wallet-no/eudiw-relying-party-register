@@ -77,10 +77,10 @@ class V2IssuerCertificateIntegrationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "https://uri.etsi.org/19475/Entitlement/PID_Provider, pid_provider2",
-        "https://uri.etsi.org/19475/Entitlement/QEAA_Provider, eaa_provider2",
-        "https://uri.etsi.org/19475/Entitlement/Non_Q_EAA_Provider, eaa_provider2",
-        "https://uri.etsi.org/19475/Entitlement/PUB_EAA_Provider, eaa_provider2"
+        "https://uri.etsi.org/19475/Entitlement/PID_Provider, eudi_issuer2",
+        "https://uri.etsi.org/19475/Entitlement/QEAA_Provider, eudi_issuer2",
+        "https://uri.etsi.org/19475/Entitlement/Non_Q_EAA_Provider, eudi_issuer2",
+        "https://uri.etsi.org/19475/Entitlement/PUB_EAA_Provider, eudi_issuer2"
     })
     @DisplayName("Should issue and store an issuer certificate using the CA for the entitlement")
     void shouldIssueAndStoreAnIssuerCertificateUsingTheCaForTheEntitlement(
@@ -108,7 +108,8 @@ class V2IssuerCertificateIntegrationTest {
 
             var caRequest = CA_SERVER.takeRequest(5, TimeUnit.SECONDS);
             assertNotNull(caRequest);
-            assertEquals("/v1/internal/issue/" + expectedCaId, caRequest.getPath());
+            String expectedProfile = entitlement.endsWith("PID_Provider") ? "pid_issuer" : "eaa_issuer";
+            assertEquals("/v1/internal/issue/" + expectedCaId + "/" + expectedProfile, caRequest.getPath());
             var caBody = objectMapper.readTree(caRequest.getBody().readUtf8());
             assertEquals(PKCS10CertificationRequestConverter.convert(csr), caBody.get("csr").asString());
 

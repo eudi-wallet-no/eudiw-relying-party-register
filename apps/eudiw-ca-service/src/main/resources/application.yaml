@@ -155,6 +155,13 @@ eudiw-ca:
           certificate-policies-critical: false
           qc-statements:
             qc-type: "0.4.0.194126.1.1" # id-etsi-qct-pid
+        eaa_issuer:
+          key-usage:
+            - DIGITAL_SIGNATURE
+          certificate-policies-critical: false
+        trustlist:
+          key-usage:
+            - DIGITAL_SIGNATURE
         wallet:
           key-usage:
             - DIGITAL_SIGNATURE
