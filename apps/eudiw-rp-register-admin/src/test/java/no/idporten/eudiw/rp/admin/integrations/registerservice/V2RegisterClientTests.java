@@ -391,6 +391,84 @@ class V2RegisterClientTests {
             List.of(new RelyingPartyEaaResource("eu.europa.ec.eudi.pid", "login"))));
     }
 
+    @Test
+    @DisplayName("Should preserve literal search text and all role filters when requesting a status-sorted search page")
+    void shouldPreserveLiteralSearchTextAndAllRoleFiltersOnStatusSortedPage() {
+        server.expect(requestTo("https://register.test/v2/services?searchTerm=Navn%20%2B%20teneste"
+                + "&includeInactive=true&hideSyntheticOrgnos=true&page=1&pageSize=25&sort=status"
+                + "&requiredEntitlements=urn%3Aissuer%2Bone&requiredEntitlements=urn%3Asecond"))
+            .andExpect(header("X-API-KEY", "test-api-key"))
+            .andRespond(withSuccess("""
+                {"content":[],"page":{"size":25,"number":1,"totalElements":26,"totalPages":2}}
+                """, MediaType.APPLICATION_JSON));
+
+        var results = client.searchServices(new SearchRelyingPartyResource()
+            .withSearchTerm("Navn + teneste").withIncludeInactive(true).withHideSyntheticOrgnos(true)
+            .withPage(1).withOrdering("status")
+            .withRequiredEntitlements(List.of("urn:issuer+one", "urn:second")));
+
+        assertTrue(results.content().isEmpty());
+        assertEquals(1, results.page().number());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{}", "{\"content\":[]}"})
+    @DisplayName("Should fail rather than show no services when search data is missing")
+    void shouldFailWhenSearchDataIsMissing(String response) {
+        server.expect(requestTo("https://register.test/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
+            .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
+
+        assertThrows(UnrecognizedErrorResponseException.class,
+            () -> client.searchServices(new SearchRelyingPartyResource()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not json", "{\"content\":[],\"page\":{}}"})
+    @DisplayName("Should propagate an unreadable search response rather than show no services")
+    void shouldPropagateUnreadableSearchResponse(String response) {
+        server.expect(requestTo("https://register.test/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
+            .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
+
+        assertThrows(RestClientException.class, () -> client.searchServices(new SearchRelyingPartyResource()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "{\"active\":true,\"partyRevoked\":false,\"status\":\"active\"}",
+        "{\"id\":\"00000000-0000-0000-0000-000000000003\",\"orgno\":\"123456785\","
+            + "\"active\":true,\"partyRevoked\":false,\"status\":\"active\",\"credentialIssuerUrls\":[]}"})
+    @DisplayName("Should reject the whole search page when a service is missing required data")
+    void shouldRejectSearchPageWithIncompleteService(String incompleteService) {
+        server.expect(requestTo("https://register.test/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
+            .andRespond(withSuccess("""
+                {"content":[
+                    {"id":"00000000-0000-0000-0000-000000000001",
+                     "partyId":"00000000-0000-0000-0000-000000000004","orgno":"123456785",
+                     "active":true,"partyRevoked":false,"status":"active","credentialIssuerUrls":[]},
+                    %s
+                ],"page":{"size":25,"number":0,"totalElements":2,"totalPages":1}}
+                """.formatted(incompleteService), MediaType.APPLICATION_JSON));
+
+        assertThrows(UnrecognizedErrorResponseException.class,
+            () -> client.searchServices(new SearchRelyingPartyResource()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "\"status\":null,"})
+    @DisplayName("Should reject a search page when a service status is missing")
+    void shouldRejectSearchPageWhenServiceStatusIsMissing(String statusField) {
+        server.expect(requestTo("https://register.test/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"00000000-0000-0000-0000-000000000001",
+                  "partyId":"00000000-0000-0000-0000-000000000004","orgno":"123456785",
+                  "organizationName":"Legal name","serviceTradeName":"Service name",
+                  "active":true,"partyRevoked":false,%s"credentialIssuerUrls":[]}],
+                 "page":{"size":25,"number":0,"totalElements":1,"totalPages":1}}
+                """.formatted(statusField), MediaType.APPLICATION_JSON));
+
+        assertThrows(UnrecognizedErrorResponseException.class,
+            () -> client.searchServices(new SearchRelyingPartyResource()));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "{}", "{\"entitlements\":[null]}",
         "{\"entitlements\":[{\"entitlement\":\"urn:first\",\"active\":true},{\"active\":true}]}"})

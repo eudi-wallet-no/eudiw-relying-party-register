@@ -11,7 +11,7 @@ import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -31,6 +31,7 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 @SpringBootTest
@@ -44,6 +45,13 @@ public class ServiceTest {
 
     @Autowired
     private MockWebServer mockWebServer;
+
+    @BeforeEach
+    void discardPreviousRequests() throws InterruptedException {
+        while (mockWebServer.takeRequest(0, TimeUnit.MILLISECONDS) != null) {
+            // Discard requests recorded by earlier tests using the shared server.
+        }
+    }
 
     @DisplayName("then the ResponseErrorHandler properly handles valid 401 response")
     @Test
@@ -85,22 +93,11 @@ public class ServiceTest {
                 new RelyingPartyEntitlementResource("urn:unknown", "urn:unknown", null)),
             ServiceStatus.ACTIVE, false), results.content().getFirst());
         assertEquals(new PagedResponse.PageMetadata(25, 1, 26, 2), results.page());
+
+        var request = mockWebServer.takeRequest(1, TimeUnit.SECONDS);
+        assertNotNull(request);
         assertEquals("/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=1&pageSize=25&sort=name",
-                     takeRequestTo("/v2/services").getPath());
-    }
-
-    private RecordedRequest takeRequestTo(String pathPrefix) throws InterruptedException {
-        while (true) {
-            // Other test classes share this server, so skip requests that belong to them.
-            RecordedRequest request = mockWebServer.takeRequest(1, TimeUnit.SECONDS);
-
-            if (request == null) {
-                throw new AssertionError("No request to " + pathPrefix + " was received");
-            }
-            if (request.getPath() != null && request.getPath().startsWith(pathPrefix)) {
-                return request;
-            }
-        }
+            request.getPath());
     }
 
     @Nested
