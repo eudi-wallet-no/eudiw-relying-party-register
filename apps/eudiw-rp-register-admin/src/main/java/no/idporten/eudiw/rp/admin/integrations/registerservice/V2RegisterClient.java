@@ -563,6 +563,9 @@ public class V2RegisterClient {
             && relyingPartyService.id() != null
             && relyingPartyService.partyId() != null
             && relyingPartyService.orgno() != null
+            && ("active".equals(relyingPartyService.status())
+                || "suspended".equals(relyingPartyService.status())
+                || "revoked".equals(relyingPartyService.status()))
             && relyingPartyService.credentialIssuerUrls() != null;
     }
 
