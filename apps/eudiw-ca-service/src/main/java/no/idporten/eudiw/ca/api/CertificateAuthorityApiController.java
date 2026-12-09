@@ -55,11 +55,7 @@ public class CertificateAuthorityApiController {
     public final static String APPLICATION_X_PKIX_CERT_VALUE = "application/pkix-cert";
     public final static String APPLICATION_X_PKIX_CRL_VALUE = "application/pkix-crl";
     public final static String errorResponseExample = "{\"error\": \"error_code\", \"error_description\": \"Description of the error\"}";
-    public final static String certificateSigningRequestExample = """
-            -----BEGIN NEW CERTIFICATE REQUEST-----
-            MII...
-            -----END NEW CERTIFICATE REQUEST-----
-            """;
+
     public final static String API_TAG = "ca-api-v1";
 
     @Operation(
@@ -219,7 +215,7 @@ public class CertificateAuthorityApiController {
             )
             @PathVariable(value = "profile", required = false) String profile) throws Exception {
 
-        if(profile == null && !allowNoProfile.contains(intermediate)) {
+        if (profile == null && !allowNoProfile.contains(intermediate)) {
             String description = "Profile must be specified for intermediate CA: " + intermediate;
             var configuredIntermediate = certificateAuthorities.findConfiguredIntermediate(intermediate);
             if (configuredIntermediate.isPresent()) {
