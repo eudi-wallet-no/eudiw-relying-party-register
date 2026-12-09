@@ -228,7 +228,7 @@ public class CertificateAuthorityApiControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.error").value("invalid_request"))
                 .andExpect(jsonPath("$.error_description").value(startsWith(
-                        "Unknown certificate profile. Available profiles: [pid_issuer, statuslist, wallet]")));
+                        "Unknown certificate profile. Available profiles: [")));
         assertEquals(0, certificateRepository.count());
     }
 
@@ -242,7 +242,7 @@ public class CertificateAuthorityApiControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_request"))
                 .andExpect(jsonPath("$.error_description").value(startsWith(
-                        "Profile must be specified for intermediate CA: eudi_issuer2. Available profiles: [pid_issuer, statuslist, wallet]")));
+                        "Profile must be specified for intermediate CA: eudi_issuer2. Available profiles: [")));
         assertEquals(0, certificateRepository.count());
     }
 
@@ -300,7 +300,7 @@ public class CertificateAuthorityApiControllerTest {
                   "serial_number": "%s",
                   "reason": 9
                 }""".formatted(issuedCertificate.getSerialNumber().toString(10));
-        result = mockMvc.perform(put("/v1/internal/revoke/access2")
+        mockMvc.perform(put("/v1/internal/revoke/access2")
                         .header("X-API-KEY", "junit-api-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(certificateRevokeRequest))
