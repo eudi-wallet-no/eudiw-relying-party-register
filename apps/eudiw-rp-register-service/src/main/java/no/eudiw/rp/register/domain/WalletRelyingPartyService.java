@@ -102,6 +102,7 @@ public class WalletRelyingPartyService extends BaseEntity {
         fetch = FetchType.LAZY,
         cascade = CascadeType.ALL,
         orphanRemoval = true)
+    @BatchSize(size = 50)
     private List<RelyingPartyInstance> relyingPartyInstances = new ArrayList<>();
 
     @Setter(AccessLevel.NONE)

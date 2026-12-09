@@ -35,4 +35,7 @@
 - Create PRs, with necessary commits and pushes, only on user request, including the app's "Create PR" button.
 - Branch: `<jira-id>`, with the supplied casing; if taken, use `<jira-id>-2`, then `<jira-id>-3`.
 - PR title: `<JIRA-ID>: <Norwegian title>`.
-- PR description: 1–2 short Norwegian sentences about the actual change, with concrete wording from the request and no assumed benefits. Include the need only to explain the change. Include technical explanations, implementation details, validation, error codes, unchanged behaviour or tests only when needed for review.
+- PR template: Read the repository PR template. Keep its headings, comments and checklist.
+- PR description: Write 1–2 short Norwegian sentences about what changes for users. Use concrete terms from the request. Explain the need only when necessary to understand the change. Do not claim benefits that you have not verified.
+- PR content: Include technical information or unchanged behaviour only when necessary to understand contracts, risks or verification. Omit file lists and individual test cases unless they explain a contract, risk or verification gap.
+- PR testing: Use one short sentence to explain what the new or changed tests check. Give relevant test commands and results, or explain why a check was not run. Distinguish local results from PR checks. Mark checklist items as complete only after verification.

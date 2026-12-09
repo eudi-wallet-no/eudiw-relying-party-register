@@ -53,6 +53,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -411,15 +412,193 @@ class V2ApiIntegrationTest {
     @DisplayName("Should exclude synthetic organizations from instance search only when requested")
     void shouldExcludeSyntheticOrganizationsFromInstanceSearchOnlyWhenRequested() throws Exception {
         Registration registration = createRegistration();
-        var relyingParty = relyingPartyRepository.findById(UUID.fromString(registration.relyingPartyId())).orElseThrow();
-        relyingParty.setOrgno("123456785");
-        relyingPartyRepository.saveAndFlush(relyingParty);
+        setOrgno(registration, "123456785");
 
         JsonNode unfilteredResults = read(get("/v2/instances"));
         JsonNode filteredResults = read(get("/v2/instances").param("hideSyntheticOrgnos", "true"));
 
         assertEquals(registration.relyingPartyInstanceId(), unfilteredResults.at("/content/0/id").asString());
         assertTrue(filteredResults.get("content").isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should exclude synthetic organizations from service search only when requested")
+    void shouldExcludeSyntheticOrganizationsFromServiceSearchOnlyWhenRequested() throws Exception {
+        Registration registration = createRegistration();
+        setOrgno(registration, "123456785");
+
+        JsonNode unfilteredResults = read(get("/v2/services"));
+        JsonNode filteredResults = read(get("/v2/services").param("hideSyntheticOrgnos", "true"));
+
+        assertEquals(registration.relyingPartyServiceId(), unfilteredResults.at("/content/0/id").asString());
+        assertTrue(filteredResults.get("content").isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should order service search by organization number when sorting by orgno")
+    void shouldOrderServiceSearchByOrganizationNumberWhenSortingByOrgno() throws Exception {
+        Registration highOrgno = createRegistration();
+        Registration lowOrgno = createRegistration();
+        setOrgno(highOrgno, "999999999");
+        setOrgno(lowOrgno, "800000001");
+
+        JsonNode searchResult = read(get("/v2/services").param("sort", "orgno"));
+
+        List<String> organizationNumbers = new ArrayList<>();
+        searchResult.get("content").forEach(service -> organizationNumbers.add(service.get("orgno").asString()));
+        assertEquals(List.of("800000001", "999999999"), organizationNumbers);
+    }
+
+    @Test
+    @DisplayName("Should sort by displayed service status before pagination")
+    void shouldSortByDisplayedServiceStatusBeforePagination() throws Exception {
+        // Give the legacy service the lower ID so raw-status sorting cannot pass by chance.
+        var activeRegistrations = new ArrayList<>(List.of(createRegistration(), createRegistration()));
+        activeRegistrations.sort(Comparator.comparing(Registration::relyingPartyServiceId));
+        Registration revokedParentService = activeRegistrations.getFirst();
+        Registration activeService = activeRegistrations.getLast();
+        Registration revokedService = createRegistration();
+        Registration suspendedService = createRegistration();
+        revokeParty(revokedParentService.relyingPartyId());
+        request(patch(revokedService.relyingPartyServicePath() + "/revoke"))
+            .andExpect(status().isNoContent());
+        request(patch(suspendedService.relyingPartyServicePath() + "/deactivate"))
+            .andExpect(status().isNoContent());
+
+        List<String> orderedServices = new ArrayList<>();
+        for (int page = 0; page < 4; page++) {
+            JsonNode searchResult = read(get("/v2/services")
+                .param("includeInactive", "true")
+                .param("sort", "status")
+                .param("pageSize", "1")
+                .param("page", Integer.toString(page)));
+
+            assertEquals(4, searchResult.at("/page/totalElements").asInt());
+            orderedServices.add(searchResult.at("/content/0/id").asString());
+        }
+
+        List<String> revokedServices = List.of(
+            revokedParentService.relyingPartyServiceId(), revokedService.relyingPartyServiceId())
+            .stream().sorted().toList();
+        assertEquals(List.of(activeService.relyingPartyServiceId(), revokedServices.getFirst(),
+            revokedServices.getLast(), suspendedService.relyingPartyServiceId()), orderedServices);
+    }
+
+    @Test
+    @DisplayName("Should find a service by organization number, relying party name or service name")
+    void shouldFindServiceByOrganizationNumberRelyingPartyNameOrServiceName() throws Exception {
+        Registration registration = createRegistration();
+        JsonNode relyingParty = read(put(registration.relyingPartyPath()), RELYING_PARTY);
+        String orgno = relyingParty.get("orgno").asString();
+
+        for (String searchTerm : List.of(orgno, "Legal name", "Test service")) {
+            JsonNode searchResult = read(get("/v2/services").param("searchTerm", searchTerm));
+
+            assertEquals(1, searchResult.get("content").size(), searchTerm);
+            assertEquals(registration.relyingPartyServiceId(),
+                searchResult.at("/content/0/id").asString(), searchTerm);
+        }
+    }
+
+    @Test
+    @DisplayName("Should return organization, service name and roles in service search")
+    void shouldReturnOrganizationServiceNameAndRolesInServiceSearch() throws Exception {
+        Registration registration = createRegistration();
+        JsonNode relyingParty = read(put(registration.relyingPartyPath()), RELYING_PARTY);
+        String role = "urn:test:issuer:" + UUID.randomUUID();
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(role, true, "Issuer", "test-ca"));
+        registerServiceEntitlements(registration, role);
+
+        JsonNode searchResult = read(get("/v2/services")
+            .param("orgno", relyingParty.get("orgno").asString())).at("/content/0");
+
+        assertAll(
+            () -> assertEquals(registration.relyingPartyServiceId(), searchResult.get("id").asString()),
+            () -> assertEquals(relyingParty.get("orgno"), searchResult.get("orgno")),
+            () -> assertEquals("Legal name", searchResult.get("organizationName").asString()),
+            () -> assertEquals("Test service", searchResult.get("serviceTradeName").asString()),
+            () -> assertEquals(role, searchResult.at("/entitlements/0").asString()),
+            () -> assertFalse(searchResult.has("credentialIssuerUrls")));
+    }
+
+    @Test
+    @DisplayName("Should exclude a deactivated service from service search by default")
+    void shouldExcludeDeactivatedServiceFromServiceSearchByDefault() throws Exception {
+        Registration registration = createRegistration();
+        request(patch(registration.relyingPartyServicePath() + "/deactivate")).andExpect(status().isNoContent());
+
+        JsonNode defaultServices = read(get("/v2/services"));
+        JsonNode allServices = read(get("/v2/services").param("includeInactive", "true"));
+
+        assertTrue(defaultServices.get("content").isEmpty());
+        assertEquals(registration.relyingPartyServiceId(), allServices.at("/content/0/id").asString());
+    }
+
+    @Test
+    @DisplayName("Should include suspended services when the party filter omits the inactive filter")
+    void shouldIncludeSuspendedServicesWhenThePartyFilterOmitsTheInactiveFilter() throws Exception {
+        Registration registration = createRegistration();
+        request(patch(registration.relyingPartyServicePath() + "/deactivate"))
+            .andExpect(status().isNoContent());
+
+        JsonNode services = read(get("/v2/services").param("partyId", registration.relyingPartyId()));
+
+        assertEquals(1, services.get("content").size());
+        assertEquals(registration.relyingPartyServiceId(), services.at("/content/0/id").asString());
+    }
+
+    @Test
+    @DisplayName("Should exclude suspended services when the party filter requests active services")
+    void shouldExcludeSuspendedServicesWhenThePartyFilterRequestsActiveServices() throws Exception {
+        Registration registration = createRegistration();
+        request(patch(registration.relyingPartyServicePath() + "/deactivate"))
+            .andExpect(status().isNoContent());
+
+        JsonNode services = read(get("/v2/services")
+            .param("partyId", registration.relyingPartyId())
+            .param("includeInactive", "false"));
+
+        assertTrue(services.get("content").isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should include services of a revoked party when the inactive filter is omitted")
+    void shouldIncludeServicesOfARevokedPartyWhenTheInactiveFilterIsOmitted() throws Exception {
+        Registration revokedParty = createRegistration();
+        Registration activeParty = createRegistration();
+        revokeParty(revokedParty.relyingPartyId());
+
+        JsonNode revokedPartyServices = read(get("/v2/services")
+            .param("partyId", revokedParty.relyingPartyId()));
+        assertEquals(1, revokedPartyServices.get("content").size());
+        JsonNode revokedPartyService = revokedPartyServices.at("/content/0");
+        JsonNode activePartyService = read(get("/v2/services")
+            .param("partyId", activeParty.relyingPartyId())).at("/content/0");
+
+        assertAll(
+            () -> assertEquals("active", revokedPartyService.get("status").asString()),
+            () -> assertTrue(revokedPartyService.get("partyRevoked").asBoolean()),
+            () -> assertFalse(activePartyService.get("partyRevoked").asBoolean()));
+    }
+
+    @Test
+    @DisplayName("Should require every selected role in service search")
+    void shouldRequireEverySelectedRoleInServiceSearch() throws Exception {
+        Registration bothRoles = createRegistration();
+        String firstRole = "urn:test:issuer:" + UUID.randomUUID();
+        String secondRole = firstRole + ":second";
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(firstRole, true, "Issuer", "test-ca"));
+        Entitlement secondEntitlement = entitlementRepository.saveAndFlush(
+            new Entitlement(secondRole, true, "Reader", "test-ca"));
+        registerServiceEntitlements(bothRoles, firstRole, secondRole);
+        Registration oneRole = createRegistration();
+        registerServiceEntitlements(oneRole, firstRole);
+
+        JsonNode searchResult = read(get("/v2/services").param("requiredEntitlements", firstRole, secondRole));
+
+        assertEquals(1, searchResult.get("content").size());
+        assertEquals(bothRoles.relyingPartyServiceId(), searchResult.at("/content/0/id").asString());
+        entitlementRepository.delete(secondEntitlement);
     }
 
     @Test
@@ -1897,6 +2076,24 @@ class V2ApiIntegrationTest {
         read(patch(registration.relyingPartyServicePath() + "/credential-issuer-urls"),
             "[{\"entitlement\":\"" + entitlement + "\",\"credentialIssuerUrl\":"
                 + (credentialIssuerUrl == null ? "null" : "\"" + credentialIssuerUrl + "\"") + "}]");
+    }
+
+    private String renameServiceRequest(String tradeName) {
+        return "{\"serviceTradeName\":\"" + tradeName + "\","
+            + "\"srvDescription\":[{\"lang\":\"nb\",\"content\":\"Beskrivelse\"}],"
+            + "\"email\":\"post@example.test\"}";
+    }
+
+    private void setOrgno(Registration registration, String orgno) {
+        var relyingParty = relyingPartyRepository.findById(UUID.fromString(registration.relyingPartyId())).orElseThrow();
+        relyingParty.setOrgno(orgno);
+        relyingPartyRepository.saveAndFlush(relyingParty);
+    }
+
+    private void revokeParty(String relyingPartyId) {
+        var relyingParty = relyingPartyRepository.findById(UUID.fromString(relyingPartyId)).orElseThrow();
+        relyingParty.revoke();
+        relyingPartyRepository.saveAndFlush(relyingParty);
     }
 
     private Registration createRegistration() throws Exception {

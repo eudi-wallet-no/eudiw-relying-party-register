@@ -48,6 +48,7 @@ import no.eudiw.rp.register.service.WalletRelyingPartyLookupService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -271,21 +272,41 @@ public class V2ApiService {
 
     public Page<RelyingPartyServiceResponse> searchRelyingPartyServices(
         UUID relyingPartyId,
+        String orgno,
+        String searchTerm,
+        boolean includeInactive,
+        boolean hideSyntheticOrgnos,
+        List<String> requiredEntitlements,
         int page,
         int pageSize,
         String sort
     ) {
-        if (relyingPartyId == null) {
-            throw new BadRequestException("partyId is required");
+        Set<String> uniqueRequiredEntitlements =
+            new HashSet<>(Objects.requireNonNullElse(requiredEntitlements, List.of()));
+
+        PageRequest servicePage = pageRequest(page, pageSize, sort, "serviceTradeName", Map.of(
+            "orgno", "walletRelyingParty.orgno",
+            "name", "serviceTradeName",
+            "serviceTradeName", "serviceTradeName",
+            "status", "status",
+            "createdMs", "createdMs", "lastUpdatedMs", "lastUpdatedMs"));
+
+        if ("status".equals(sort)) {
+            servicePage = servicePage.withSort(JpaSort.unsafe(
+                "(CASE WHEN party.revokedAt IS NOT NULL THEN 'revoked' ELSE service.status END)")
+                .and(Sort.by("id").ascending()));
         }
 
         Page<WalletRelyingPartyService> relyingPartyServices =
-            walletRelyingPartyServiceRepository.findAllByWalletRelyingParty_Id(
+            walletRelyingPartyServiceRepository.searchRelyingPartyServices(
                 relyingPartyId,
-                pageRequest(
-                    page, pageSize, sort, "serviceTradeName",
-                    Map.of("serviceTradeName", "serviceTradeName",
-                        "createdMs", "createdMs", "lastUpdatedMs", "lastUpdatedMs")));
+                orgno,
+                searchTerm == null ? "" : searchTerm,
+                includeInactive,
+                hideSyntheticOrgnos,
+                uniqueRequiredEntitlements,
+                uniqueRequiredEntitlements.size(),
+                servicePage);
 
         return relyingPartyServices.map(RelyingPartyServiceResponse::from);
     }

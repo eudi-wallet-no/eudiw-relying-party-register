@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.web;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.V2RegisterClient;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.testdata.ResourceGenerator;
@@ -228,7 +229,7 @@ public class DetailedViewControllerTests {
             when(mockRelyingPartiesService.getService(serviceId)).thenReturn(
                 new V2RegisterClient.ServiceSummary(serviceId, partyId, "Service name", null, null, List.of(),
                     partyRevoked, List.of(), null, null, List.of(), List.of(), List.of(), false,
-                    List.of(), List.of(), partyRevoked ? "active" : "suspended"));
+                    List.of(), List.of(), partyRevoked ? ServiceStatus.ACTIVE : ServiceStatus.SUSPENDED));
 
             var overview = html(servicePath(registration));
 
@@ -316,7 +317,7 @@ public class DetailedViewControllerTests {
                     List.of(new RelyingPartyResource.ServiceReferenceDetails(
                         List.of(new RelyingPartyResource.IdentifierDetails("EUID", "NO-456")),
                         "service-2", "https://registry.example.test/wrp")),
-                    true, "active"))
+                    true, ServiceStatus.ACTIVE))
                 .withIntendedUses(List.of(
                     new RelyingPartyResource.IntendedUseDetails(
                         UUID.randomUUID(),
@@ -342,7 +343,7 @@ public class DetailedViewControllerTests {
                 List.of(new RelyingPartyResource.ProvidedAttestationDetails("jwt", "attestation")),
                 true, List.of(), List.of(new RelyingPartyResource.ServiceReferenceDetails(
                     List.of(new RelyingPartyResource.IdentifierDetails("EUID", "NO-456")),
-                    "service-2", "https://registry.example.test/wrp")), "active");
+                    "service-2", "https://registry.example.test/wrp")), ServiceStatus.ACTIVE);
             var relyingParty = relyingPartyResource.relyingParty();
             when(mockRelyingPartiesService.getRelyingPartyInformation(relyingPartyResource.relyingPartyId()))
                 .thenReturn(new V2RegisterClient.RelyingParty(

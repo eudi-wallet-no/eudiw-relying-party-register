@@ -36,14 +36,14 @@ public interface RelyingPartyInstanceRepository
         LEFT JOIN party.legalPerson legalPerson
         WHERE (:serviceId IS NULL OR service.id = :serviceId)
           AND (:orgno IS NULL OR party.orgno = :orgno)
+          AND (:hideSyntheticOrgnos = FALSE OR party.orgno LIKE '8%' OR party.orgno LIKE '9%')
+          AND (:includeInactive = TRUE OR
+              (instance.revokedAt IS NULL AND service.status = 'active' AND party.revokedAt IS NULL))
           AND (:searchTerm = '' OR party.orgno LIKE CONCAT('%', :searchTerm, '%')
               OR party.tradeName ILIKE CONCAT('%', :searchTerm, '%')
               OR service.serviceTradeName ILIKE CONCAT('%', :searchTerm, '%')
               OR cast(function('json_value', legalPerson.legalName, '$[0]') AS String)
                     ILIKE CONCAT('%', :searchTerm, '%'))
-          AND (:includeInactive = TRUE OR
-              (instance.revokedAt IS NULL AND service.status = 'active' AND party.revokedAt IS NULL))
-          AND (:hideSyntheticOrgnos = FALSE OR party.orgno LIKE '8%' OR party.orgno LIKE '9%')
           AND (
             (SELECT COUNT(DISTINCT entitlement.serviceEntitlement.entitlement)
              FROM RelyingPartyEntitlement entitlement

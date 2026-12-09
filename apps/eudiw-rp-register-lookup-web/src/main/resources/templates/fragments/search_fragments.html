@@ -210,7 +210,7 @@
                    th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, page=${pageNum}, sort=${orderingAttr})}"
                    class="ds-button"
                    data-variant="primary"
-                   th:attr="aria-current='page', aria-label='Side ' + ${pageNum}">
+                   th:attr="aria-current='true', aria-label='Side ' + ${pageNum}">
                     <span th:text="${pageNum}"></span>
                 </a>
                 <a th:unless="${pageNum == currentPageNum}"

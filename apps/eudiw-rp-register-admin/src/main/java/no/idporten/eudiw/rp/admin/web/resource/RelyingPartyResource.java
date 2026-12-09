@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.With;
 import no.idporten.eudiw.rp.admin.entitlements.Entitlements;
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import no.idporten.eudiw.rp.admin.web.resource.certificates.RelyingPartyCertificateResource;
 
 import java.util.Comparator;
@@ -127,8 +128,17 @@ public record RelyingPartyResource(
         List<ServiceReferenceDetails> usesIntermediaries,
         List<ServiceReferenceDetails> servedWRPServices,
         boolean active,
-        String status
-    ) { }
+        ServiceStatus status
+    ) {
+
+        public boolean revoked() {
+            return status == ServiceStatus.REVOKED;
+        }
+
+        public ServiceStatus effectiveStatus(boolean relyingPartyRevoked) {
+            return ServiceStatus.resolveServiceStatus(status, active, relyingPartyRevoked);
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record MultiLangStringDetails(String lang, String content) { }
@@ -171,6 +181,16 @@ public record RelyingPartyResource(
         List<Map<String, Object>> claims,
         String displayName
     ) { }
+
+    @JsonIgnore
+    public ServiceStatus effectiveStatus() {
+        boolean relyingPartyRevoked = relyingParty != null && relyingParty.revokedAt() != null;
+        var serviceStatus = relyingPartyService == null
+            ? ServiceStatus.resolveServiceStatus(null, true, relyingPartyRevoked)
+            : relyingPartyService.effectiveStatus(relyingPartyRevoked);
+
+        return serviceStatus.resolveInstanceStatus(active);
+    }
 
     @JsonIgnore
     public boolean canRevokeIntendedUses() {

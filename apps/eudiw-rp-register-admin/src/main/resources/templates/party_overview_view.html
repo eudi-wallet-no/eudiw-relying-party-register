@@ -12,7 +12,7 @@
         <div class="registration-title">
             <h1 class="ds-heading break-word" data-size="xl" th:text="${partyName}">Brukarstad</h1>
             <span th:replace="~{fragments/administration_fragments :: registration_status_tag(
-                ${relyingParty.revokedAt != null}, false)}"></span>
+                ${relyingParty.effectiveStatus()})}"></span>
         </div>
         <div th:replace="~{fragments/revocation_fragments :: revoked_status_message(
             ${relyingParty.revokedAt != null},

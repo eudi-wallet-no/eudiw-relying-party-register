@@ -31,18 +31,18 @@ public class RelyingPartiesService {
         return registerClient.createInstance(request);
     }
 
-    public PagedResponse<RegistrationSearchResult> search(SearchRelyingPartyResource searchResource) {
-        var instances = registerClient.searchInstances(searchResource);
-        if (instances.content().isEmpty()) {
-            return new PagedResponse<>(List.of(), instances.page());
+    public PagedResponse<ServiceSearchResult> search(SearchRelyingPartyResource searchResource) {
+        var services = registerClient.searchServices(searchResource);
+        if (services.content().isEmpty()) {
+            return new PagedResponse<>(List.of(), services.page());
         }
 
         var entitlementCatalog = registerClient.getEntitlements(true).stream()
             .collect(Collectors.toMap(V2RegisterClient.Entitlement::entitlement, Function.identity()));
-        var results = instances.content().stream()
-            .map(instance -> toSearchResult(instance, entitlementCatalog))
+        var results = services.content().stream()
+            .map(service -> toSearchResult(service, entitlementCatalog))
             .toList();
-        return new PagedResponse<>(results, instances.page());
+        return new PagedResponse<>(results, services.page());
     }
 
     public RelyingPartyResource get(UUID id) {
@@ -179,21 +179,18 @@ public class RelyingPartiesService {
         throw new AdminServiceException("Register service REST client exception", e);
     }
 
-    private RegistrationSearchResult toSearchResult(
-        V2RegisterClient.Instance instance, Map<String, V2RegisterClient.Entitlement> entitlementCatalog) {
-        var entitlements = instance.relyingPartyEntitlements().stream()
-            .map(role -> {
-                var catalogEntry = entitlementCatalog.get(role.entitlement());
-                return new RelyingPartyEntitlementResource(
-                    role.entitlement(), catalogEntry == null ? role.entitlement() : catalogEntry.displayName(),
-                    role.credentialIssuerUrl());
+    private ServiceSearchResult toSearchResult(
+        V2RegisterClient.ServiceSearchResult service,
+        Map<String, V2RegisterClient.Entitlement> entitlementCatalog) {
+        var roles = service.entitlements().stream()
+            .map(entitlement -> {
+                var catalogEntry = entitlementCatalog.get(entitlement);
+                return catalogEntry == null ? entitlement : catalogEntry.displayName();
             })
             .toList();
 
-        return new RegistrationSearchResult(
-            instance.id(), instance.partyId(), instance.serviceId(), instance.orgno(), instance.organizationName(),
-            instance.serviceTradeName(), entitlements,
-            instance.createdMs(), instance.lastUpdatedMs(),
-            instance.accessCertificateIds().size(), instance.issuerCertificateIds().size());
+        return new ServiceSearchResult(
+            service.partyId(), service.id(), service.orgno(), service.organizationName(),
+            service.serviceTradeName(), roles, service.status(), service.partyRevoked());
     }
 }
