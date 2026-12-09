@@ -349,7 +349,7 @@ trustlist-service:
         kantega:
           trusted-entity-information:
             te-name: KANTEGA AS
-            te-trade-name: "NTRNO-NOFOR.985815534"
+            te-trade-name: "NTRNO-985815534"
             information-uri:
               a: https://kantega.id/lommebok/vilkar
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO
