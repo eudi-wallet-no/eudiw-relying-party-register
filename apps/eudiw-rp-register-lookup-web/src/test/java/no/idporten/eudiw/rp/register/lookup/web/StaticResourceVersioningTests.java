@@ -48,7 +48,7 @@ class StaticResourceVersioningTests {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "/css/index.css", "/css/digital-lommebok.css", "/css/styles.css", "/css/clickable_headers.css",
+        "/designsystemet/components.css", "/designsystemet/digdir.css", "/css/styles.css", "/css/clickable_headers.css",
         "/js/header.js", "/js/searchForm.js", "/favicon.ico"
     })
     void servesContentHashedResources(String path) throws Exception {
@@ -73,7 +73,7 @@ class StaticResourceVersioningTests {
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
 
-        for (String path : new String[]{"/css/index.css", "/css/digital-lommebok.css",
+        for (String path : new String[]{"/designsystemet/components.css", "/designsystemet/digdir.css",
             "/css/styles.css", "/favicon.ico", "/js/header.js", "/js/searchForm.js"}) {
             String versionedUrl = resourceUrlProvider.getForLookupPath(path);
             assertThat(versionedUrl).isNotNull().isNotEqualTo(path);
@@ -89,7 +89,7 @@ class StaticResourceVersioningTests {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
             assertThat(response.statusCode()).isEqualTo(200);
-            assertThat(response.body()).contains("href=\"" + resourceUrlProvider.getForLookupPath("/css/index.css") + "\"");
+            assertThat(response.body()).contains("href=\"" + resourceUrlProvider.getForLookupPath("/designsystemet/components.css") + "\"");
             assertThat(response.headers().firstValue("Content-Security-Policy")).isPresent();
         }
     }

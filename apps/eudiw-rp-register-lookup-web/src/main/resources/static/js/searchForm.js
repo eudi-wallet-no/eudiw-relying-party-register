@@ -5,13 +5,12 @@
         button.setAttribute("aria-label", label);
         button.replaceChildren();
 
-        const spinner = document.createElement("span");
-        spinner.className = "ds-spinner";
-        spinner.dataset.size = "sm";
+        const spinner = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        spinner.setAttribute("class", "ds-spinner");
+        spinner.setAttribute("data-size", "sm");
+        spinner.setAttribute("viewBox", "0 0 50 50");
         spinner.setAttribute("aria-hidden", "true");
 
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("viewBox", "0 0 50 50");
         for (const className of ["ds-spinner__background", "ds-spinner__circle"]) {
             const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
             circle.setAttribute("class", className);
@@ -19,10 +18,10 @@
             circle.setAttribute("cy", "25");
             circle.setAttribute("r", "20");
             circle.setAttribute("fill", "none");
-            circle.setAttribute("stroke-width", "4");
-            svg.append(circle);
+            circle.setAttribute("stroke-width", "5");
+            spinner.append(circle);
         }
-        spinner.append(svg);
+
         button.append(spinner);
     }
 
