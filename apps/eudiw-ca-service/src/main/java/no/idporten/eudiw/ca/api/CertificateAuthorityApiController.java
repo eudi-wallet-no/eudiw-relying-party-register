@@ -185,8 +185,7 @@ public class CertificateAuthorityApiController {
     @Operation(
             summary = "Issue certificate",
             description = "Sign certificate with intermediate CA",
-            tags = {API_TAG},
-            hidden = true)
+            tags = {API_TAG})
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "PEM-encoded certificate", content = @Content(mediaType = APPLICATION_X_PEM_FILE_VALUE))
     })
@@ -241,8 +240,7 @@ public class CertificateAuthorityApiController {
     @Operation(
             summary = "Revoke certificate",
             description = "Revoke certificate from intermediate CA",
-            tags = {API_TAG},
-            hidden = true)
+            tags = {API_TAG})
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Certificate revoked")
     })
