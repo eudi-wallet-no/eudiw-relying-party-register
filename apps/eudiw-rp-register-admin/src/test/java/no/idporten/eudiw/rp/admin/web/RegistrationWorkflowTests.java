@@ -1604,9 +1604,7 @@ class RegistrationWorkflowTests {
             new V2RegisterClient.Entitlement(new UUID(0, 8), "urn:second", true, "Second role")));
         var service = new V2RegisterClient.ServiceSearchResult(relyingPartyServiceId, relyingPartyId,
             relyingPartyResource.orgno(), relyingPartyResource.orgName(),
-            false, serviceName, true, ServiceStatus.ACTIVE,
-            List.of(new V2RegisterClient.ServiceCredentialIssuerUrl("urn:first", "https://issuer.test"),
-                new V2RegisterClient.ServiceCredentialIssuerUrl("urn:second", null)));
+            false, serviceName, true, ServiceStatus.ACTIVE, List.of("urn:first", "urn:second"));
         enqueue("GET", "/v2/services?searchTerm=Test&includeInactive=true&hideSyntheticOrgnos=true&page=" + page + "&pageSize=25&sort=" + sort
                 + "&requiredEntitlements=urn%3Afirst&requiredEntitlements=urn%3Asecond",
             new PagedResponse<>(List.of(service), new PagedResponse.PageMetadata(25, page, 26, 2)));

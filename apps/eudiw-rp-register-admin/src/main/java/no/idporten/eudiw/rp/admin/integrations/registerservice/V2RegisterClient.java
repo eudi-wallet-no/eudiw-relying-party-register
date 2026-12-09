@@ -377,6 +377,10 @@ public class V2RegisterClient {
             this(id, orgno, tradeName, country, isPSB, legalPerson, postalAddress, email, phone,
                 informationUri, null, null, null, null, null, null, null);
         }
+
+        public ServiceStatus effectiveStatus() {
+            return revokedAt == null ? ServiceStatus.ACTIVE : ServiceStatus.REVOKED;
+        }
     }
 
     public record RelyingPartyInformation(String tradeName, String country, List<String> postalAddress,
@@ -426,18 +430,18 @@ public class V2RegisterClient {
             return status == ServiceStatus.REVOKED;
         }
 
-        public boolean suspended() {
-            return status == ServiceStatus.SUSPENDED || !active;
+        public ServiceStatus effectiveStatus(boolean relyingPartyRevoked) {
+            return ServiceStatus.resolveServiceStatus(status, active, relyingPartyRevoked);
         }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceSearchResult(UUID id, UUID partyId, String orgno, String organizationName,
                                       boolean partyRevoked, String serviceTradeName, boolean active, ServiceStatus status,
-                                      List<ServiceCredentialIssuerUrl> credentialIssuerUrls) {
+                                      List<String> entitlements) {
 
         public ServiceSearchResult {
-            credentialIssuerUrls = credentialIssuerUrls == null ? List.of() : credentialIssuerUrls;
+            entitlements = entitlements == null ? List.of() : entitlements;
         }
     }
 
@@ -564,7 +568,7 @@ public class V2RegisterClient {
             && relyingPartyService.partyId() != null
             && relyingPartyService.orgno() != null
             && relyingPartyService.status() != null
-            && relyingPartyService.credentialIssuerUrls() != null;
+            && relyingPartyService.entitlements() != null;
     }
 
     private static boolean hasRequiredCatalogData(Entitlements entitlementCatalog) {

@@ -175,12 +175,12 @@
                     </td>
                     <td>
                         <ul th:if="${!#lists.isEmpty(rp.roles())}" class="search-results__roles">
-                            <li th:each="role : ${rp.roles()}" th:text="${role.displayName()}"></li>
+                            <li th:each="role : ${rp.roles()}" th:text="${role}"></li>
                         </ul>
                     </td>
                     <td>
                         <span th:replace="~{fragments/administration_fragments :: registration_status_tag(
-                            ${rp.revoked()}, ${rp.suspended()})}"></span>
+                            ${rp.effectiveStatus()})}"></span>
                     </td>
                 </tr>
                 </tbody>
@@ -220,7 +220,7 @@
                 <a th:href="@{/search(searchTerm=${searchFormAttr.searchTerm}, includeInactive=${searchFormAttr.includeInactive}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, page=${pageNum}, sort=${orderingAttr})}"
                    class="ds-button"
                    th:attr="data-variant=${pageNum == currentPageNum ? 'primary' : 'tertiary'},
-                            aria-current=${pageNum == currentPageNum ? 'page' : null},
+                            aria-current=${pageNum == currentPageNum ? 'true' : null},
                             aria-label=|Side ${pageNum}|">
                     <span th:text="${pageNum}"></span>
                 </a>

@@ -435,7 +435,7 @@ class V2RegisterClientTests {
     @ParameterizedTest
     @ValueSource(strings = {"null", "{\"active\":true,\"partyRevoked\":false,\"status\":\"active\"}",
         "{\"id\":\"00000000-0000-0000-0000-000000000003\",\"orgno\":\"123456785\","
-            + "\"active\":true,\"partyRevoked\":false,\"status\":\"active\",\"credentialIssuerUrls\":[]}"})
+            + "\"active\":true,\"partyRevoked\":false,\"status\":\"active\",\"entitlements\":[]}"})
     @DisplayName("Should reject the whole search page when a service is missing required data")
     void shouldRejectSearchPageWithIncompleteService(String incompleteService) {
         server.expect(requestTo("https://register.test/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
@@ -443,7 +443,7 @@ class V2RegisterClientTests {
                 {"content":[
                     {"id":"00000000-0000-0000-0000-000000000001",
                      "partyId":"00000000-0000-0000-0000-000000000004","orgno":"123456785",
-                     "active":true,"partyRevoked":false,"status":"active","credentialIssuerUrls":[]},
+                     "active":true,"partyRevoked":false,"status":"active","entitlements":[]},
                     %s
                 ],"page":{"size":25,"number":0,"totalElements":2,"totalPages":1}}
                 """.formatted(incompleteService), MediaType.APPLICATION_JSON));
@@ -461,7 +461,7 @@ class V2RegisterClientTests {
                 {"content":[{"id":"00000000-0000-0000-0000-000000000001",
                   "partyId":"00000000-0000-0000-0000-000000000004","orgno":"123456785",
                   "organizationName":"Legal name","serviceTradeName":"Service name",
-                  "active":true,"partyRevoked":false,%s"credentialIssuerUrls":[]}],
+                  "active":true,"partyRevoked":false,%s"entitlements":[]}],
                  "page":{"size":25,"number":0,"totalElements":1,"totalPages":1}}
                 """.formatted(statusField), MediaType.APPLICATION_JSON));
 

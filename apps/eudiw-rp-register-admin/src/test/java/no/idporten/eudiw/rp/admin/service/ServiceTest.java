@@ -6,9 +6,8 @@ import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseExc
 import no.idporten.eudiw.rp.admin.testdata.ResourceGenerator;
 import no.idporten.eudiw.rp.admin.web.form.SearchForm;
 import no.idporten.eudiw.rp.admin.web.resource.PagedResponse;
-import no.idporten.eudiw.rp.admin.web.resource.RegistrationSearchResult;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
+import no.idporten.eudiw.rp.admin.web.resource.ServiceSearchResult;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,16 +66,14 @@ public class ServiceTest {
     }
 
     @Test
-    @DisplayName("Should display service names, roles and status from the V2 service search")
+    @DisplayName("Should display service names, roles and status from service search")
     void shouldDisplayServiceNamesRolesAndStatusFromServiceSearch() throws Exception {
         mockWebServer.enqueue(new MockResponse().setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
             .setBody("""
                 {"content":[{"id":"00000000-0000-0000-0000-000000000001",
                   "partyId":"00000000-0000-0000-0000-000000000004","orgno":"123456785",
                   "organizationName":"Legal name","partyRevoked":false,"serviceTradeName":"Service name",
-                  "active":true,"status":"active",
-                  "credentialIssuerUrls":[{"entitlement":"urn:issuer","credentialIssuerUrl":"https://issuer.test"},
-                                          {"entitlement":"urn:unknown"}]}],
+                  "active":true,"status":"active","entitlements":["urn:issuer","urn:unknown"]}],
                  "page":{"size":25,"number":1,"totalElements":26,"totalPages":2}}
                 """));
         mockWebServer.enqueue(new MockResponse().setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
@@ -84,13 +81,12 @@ public class ServiceTest {
                 {"entitlements":[{"entitlement":"urn:issuer","displayName":"Historical issuer","active":false}]}
                 """));
 
-        PagedResponse<RegistrationSearchResult> results = relyingPartiesService.search(
+        PagedResponse<ServiceSearchResult> results = relyingPartiesService.search(
             SearchForm.empty().toResource().withPage(1));
 
-        assertEquals(new RegistrationSearchResult(
+        assertEquals(new ServiceSearchResult(
             new UUID(0, 4), new UUID(0, 1), "123456785", "Legal name", "Service name",
-            List.of(new RelyingPartyEntitlementResource("urn:issuer", "Historical issuer", "https://issuer.test"),
-                new RelyingPartyEntitlementResource("urn:unknown", "urn:unknown", null)),
+            List.of("Historical issuer", "urn:unknown"),
             ServiceStatus.ACTIVE, false), results.content().getFirst());
         assertEquals(new PagedResponse.PageMetadata(25, 1, 26, 2), results.page());
 

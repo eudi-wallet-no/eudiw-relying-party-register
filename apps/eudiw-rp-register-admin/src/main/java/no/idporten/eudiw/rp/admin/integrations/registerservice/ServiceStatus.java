@@ -10,5 +10,33 @@ public enum ServiceStatus {
     SUSPENDED,
 
     @JsonProperty("revoked")
-    REVOKED
+    REVOKED;
+
+    public static ServiceStatus resolveServiceStatus(ServiceStatus status, boolean active, boolean relyingPartyRevoked) {
+        if (relyingPartyRevoked || status == REVOKED) {
+            return REVOKED;
+        }
+
+        if (status == SUSPENDED || !active) {
+            return SUSPENDED;
+        }
+
+        return ACTIVE;
+    }
+
+    public ServiceStatus resolveInstanceStatus(boolean active) {
+        if (!active) {
+            return REVOKED;
+        }
+
+        return this;
+    }
+
+    public boolean revoked() {
+        return this == REVOKED;
+    }
+
+    public boolean suspended() {
+        return this == SUSPENDED;
+    }
 }

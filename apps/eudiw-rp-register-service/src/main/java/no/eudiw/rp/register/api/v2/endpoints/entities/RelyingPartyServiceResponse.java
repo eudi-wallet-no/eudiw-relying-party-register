@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import no.eudiw.rp.register.api.v2.resource.MultiLangStringResource;
 import no.eudiw.rp.register.api.v2.resource.ProvidedAttestationResource;
-import no.eudiw.rp.register.api.v2.resource.RelyingPartyEntitlementResource;
 import no.eudiw.rp.register.api.v2.resource.ServiceReferenceResource;
 import no.eudiw.rp.register.domain.IntendedUse;
 import no.eudiw.rp.register.domain.MultiLangString;
@@ -31,7 +30,6 @@ public record RelyingPartyServiceResponse(
     List<@Valid MultiLangStringResource> srvDescription,
     List<String> entitlements,
     List<String> subEntitlements,
-    List<@Valid RelyingPartyEntitlementResource> credentialIssuerUrls,
     List<@Valid ProvidedAttestationResource> providesAttestations,
     List<@Valid ServiceReferenceResource> usesIntermediaries,
     @JsonProperty("isIntermediary") boolean isIntermediary,
@@ -60,7 +58,6 @@ public record RelyingPartyServiceResponse(
             toMultiLangStringResource(relyingPartyService.getSrvDescription()),
             relyingPartyService.getEntitlements(),
             relyingPartyService.getSubEntitlements(),
-            toCredentialIssuerUrls(relyingPartyService),
             relyingPartyService.getProvidesAttestations().stream()
                 .map(item -> new ProvidedAttestationResource(item.format(), item.type()))
                 .toList(),
@@ -76,14 +73,6 @@ public record RelyingPartyServiceResponse(
             relyingPartyService.getIntendedUses().stream().map(IntendedUse::getId).toList(),
             relyingPartyService.getStatus()
         );
-    }
-
-    private static List<RelyingPartyEntitlementResource> toCredentialIssuerUrls(
-        WalletRelyingPartyService relyingPartyService) {
-        return relyingPartyService.getEntitlements().stream()
-            .map(entitlement -> new RelyingPartyEntitlementResource(
-                entitlement, relyingPartyService.getCredentialIssuerUrl(entitlement)))
-            .toList();
     }
 
     private static List<MultiLangStringResource> toMultiLangStringResource(List<MultiLangString> values) {

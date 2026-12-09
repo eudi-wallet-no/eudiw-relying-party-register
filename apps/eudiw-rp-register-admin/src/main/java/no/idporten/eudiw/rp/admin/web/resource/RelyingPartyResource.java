@@ -135,8 +135,8 @@ public record RelyingPartyResource(
             return status == ServiceStatus.REVOKED;
         }
 
-        public boolean suspended() {
-            return status == ServiceStatus.SUSPENDED || !active;
+        public ServiceStatus effectiveStatus(boolean relyingPartyRevoked) {
+            return ServiceStatus.resolveServiceStatus(status, active, relyingPartyRevoked);
         }
     }
 
@@ -181,6 +181,16 @@ public record RelyingPartyResource(
         List<Map<String, Object>> claims,
         String displayName
     ) { }
+
+    @JsonIgnore
+    public ServiceStatus effectiveStatus() {
+        boolean relyingPartyRevoked = relyingParty != null && relyingParty.revokedAt() != null;
+        var serviceStatus = relyingPartyService == null
+            ? ServiceStatus.resolveServiceStatus(null, true, relyingPartyRevoked)
+            : relyingPartyService.effectiveStatus(relyingPartyRevoked);
+
+        return serviceStatus.resolveInstanceStatus(active);
+    }
 
     @JsonIgnore
     public boolean canRevokeIntendedUses() {

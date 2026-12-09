@@ -5,22 +5,18 @@ import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import java.util.List;
 import java.util.UUID;
 
-public record RegistrationSearchResult(
+public record ServiceSearchResult(
     UUID partyId,
     UUID serviceId,
     String orgno,
     String orgName,
     String tradeName,
-    List<RelyingPartyEntitlementResource> roles,
+    List<String> roles,
     ServiceStatus status,
-    boolean partyRevoked
+    boolean relyingPartyRevoked
 ) {
 
-    public boolean revoked() {
-        return status == ServiceStatus.REVOKED || partyRevoked;
-    }
-
-    public boolean suspended() {
-        return status == ServiceStatus.SUSPENDED;
+    public ServiceStatus effectiveStatus() {
+        return ServiceStatus.resolveServiceStatus(status, true, relyingPartyRevoked);
     }
 }

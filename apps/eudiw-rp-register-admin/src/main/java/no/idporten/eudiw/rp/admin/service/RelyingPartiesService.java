@@ -31,7 +31,7 @@ public class RelyingPartiesService {
         return registerClient.createInstance(request);
     }
 
-    public PagedResponse<RegistrationSearchResult> search(SearchRelyingPartyResource searchResource) {
+    public PagedResponse<ServiceSearchResult> search(SearchRelyingPartyResource searchResource) {
         var services = registerClient.searchServices(searchResource);
         if (services.content().isEmpty()) {
             return new PagedResponse<>(List.of(), services.page());
@@ -179,19 +179,17 @@ public class RelyingPartiesService {
         throw new AdminServiceException("Register service REST client exception", e);
     }
 
-    private RegistrationSearchResult toSearchResult(
+    private ServiceSearchResult toSearchResult(
         V2RegisterClient.ServiceSearchResult service,
         Map<String, V2RegisterClient.Entitlement> entitlementCatalog) {
-        var roles = service.credentialIssuerUrls().stream()
-            .map(role -> {
-                var catalogEntry = entitlementCatalog.get(role.entitlement());
-                return new RelyingPartyEntitlementResource(
-                    role.entitlement(), catalogEntry == null ? role.entitlement() : catalogEntry.displayName(),
-                    role.credentialIssuerUrl());
+        var roles = service.entitlements().stream()
+            .map(entitlement -> {
+                var catalogEntry = entitlementCatalog.get(entitlement);
+                return catalogEntry == null ? entitlement : catalogEntry.displayName();
             })
             .toList();
 
-        return new RegistrationSearchResult(
+        return new ServiceSearchResult(
             service.partyId(), service.id(), service.orgno(), service.organizationName(),
             service.serviceTradeName(), roles, service.status(), service.partyRevoked());
     }

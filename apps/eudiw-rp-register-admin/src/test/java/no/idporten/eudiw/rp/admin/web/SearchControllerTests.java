@@ -6,9 +6,9 @@ import no.idporten.eudiw.rp.admin.testdata.ResourceGenerator;
 import no.idporten.eudiw.rp.admin.web.controllers.SearchController;
 import no.idporten.eudiw.rp.admin.web.form.SearchForm;
 import no.idporten.eudiw.rp.admin.web.resource.PagedResponse;
-import no.idporten.eudiw.rp.admin.web.resource.RegistrationSearchResult;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
+import no.idporten.eudiw.rp.admin.web.resource.ServiceSearchResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -67,29 +67,28 @@ public class SearchControllerTests {
                     SearchRelyingPartyResource searchResource = invocationOnMock.getArgument(0, SearchRelyingPartyResource.class);
 
                     var relyingPartyResource = ResourceGenerator.generateRelyingPartyResource();
-                    return new PagedResponse<>(List.of(new RegistrationSearchResult(
+                    return new PagedResponse<>(List.of(new ServiceSearchResult(
                         relyingPartyResource.relyingPartyId(), relyingPartyResource.relyingPartyServiceId(),
                         relyingPartyResource.orgno(), relyingPartyResource.orgName(),
-                        searchResource.getSearchTerm(), relyingPartyResource.relyingPartyEntitlements(),
+                        searchResource.getSearchTerm(), relyingPartyResource.relyingPartyEntitlements().stream()
+                            .map(RelyingPartyEntitlementResource::displayName).toList(),
                         ServiceStatus.ACTIVE, false)),
                         new PagedResponse.PageMetadata(25, 0, 1, 1));
                 });
         }
 
-        private void stubSearchResult(RegistrationSearchResult searchResult) {
+        private void stubSearchResult(ServiceSearchResult searchResult) {
             doReturn(new PagedResponse<>(List.of(searchResult), new PagedResponse.PageMetadata(25, 0, 1, 1)))
                 .when(mockRpService).search(any());
         }
 
-        private RegistrationSearchResult serviceSearchResult(ServiceStatus status, boolean partyRevoked) {
-            return new RegistrationSearchResult(
+        private ServiceSearchResult serviceSearchResult(ServiceStatus status, boolean relyingPartyRevoked) {
+            return new ServiceSearchResult(
                 new UUID(0, 4), new UUID(0, 3), "123456785", "Kommunen AS", "Innbyggjarportalen",
-                List.of(new RelyingPartyEntitlementResource("urn:issuer", "Utstedar", "https://issuer.test"),
-                    new RelyingPartyEntitlementResource("urn:provider", "Tenesteytar", null)),
-                status, partyRevoked);
+                List.of("Utstedar", "Tenesteytar"), status, relyingPartyRevoked);
         }
 
-        private String renderSearchResult(RegistrationSearchResult searchResult) throws Exception {
+        private String renderSearchResult(ServiceSearchResult searchResult) throws Exception {
             stubSearchResult(searchResult);
 
             return mockMvc.perform(get("/search"))

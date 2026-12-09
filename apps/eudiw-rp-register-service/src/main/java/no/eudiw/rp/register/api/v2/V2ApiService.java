@@ -48,6 +48,7 @@ import no.eudiw.rp.register.service.WalletRelyingPartyLookupService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -283,6 +284,19 @@ public class V2ApiService {
         Set<String> uniqueRequiredEntitlements =
             new HashSet<>(Objects.requireNonNullElse(requiredEntitlements, List.of()));
 
+        PageRequest servicePage = pageRequest(page, pageSize, sort, "serviceTradeName", Map.of(
+            "orgno", "walletRelyingParty.orgno",
+            "name", "serviceTradeName",
+            "serviceTradeName", "serviceTradeName",
+            "status", "status",
+            "createdMs", "createdMs", "lastUpdatedMs", "lastUpdatedMs"));
+
+        if ("status".equals(sort)) {
+            servicePage = servicePage.withSort(JpaSort.unsafe(
+                "(CASE WHEN party.revokedAt IS NOT NULL THEN 'revoked' ELSE service.status END)")
+                .and(Sort.by("id").ascending()));
+        }
+
         Page<WalletRelyingPartyService> relyingPartyServices =
             walletRelyingPartyServiceRepository.searchRelyingPartyServices(
                 relyingPartyId,
@@ -292,12 +306,7 @@ public class V2ApiService {
                 hideSyntheticOrgnos,
                 uniqueRequiredEntitlements,
                 uniqueRequiredEntitlements.size(),
-                pageRequest(page, pageSize, sort, "serviceTradeName", Map.of(
-                    "orgno", "walletRelyingParty.orgno",
-                    "name", "serviceTradeName",
-                    "serviceTradeName", "serviceTradeName",
-                    "status", "status",
-                    "createdMs", "createdMs", "lastUpdatedMs", "lastUpdatedMs")));
+                servicePage);
 
         return relyingPartyServices.map(RelyingPartyServiceResponse::from);
     }

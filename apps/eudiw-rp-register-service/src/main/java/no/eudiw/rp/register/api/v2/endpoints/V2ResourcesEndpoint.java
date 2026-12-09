@@ -203,8 +203,7 @@ public class V2ResourcesEndpoint {
 
     @Operation(
         summary = "Search RelyingPartyServices",
-        description = "Finds services by organization, party, name and role. Inactive services are excluded unless "
-            + "includeInactive is true."
+        description = "Find services by organization, party, name and role."
     )
     @GetMapping(path = "/services", produces = MediaType.APPLICATION_JSON_VALUE)
     public PagedModel<RelyingPartyServiceResponse> searchRelyingPartyServices(
@@ -214,18 +213,22 @@ public class V2ResourcesEndpoint {
         @Orgnr @RequestParam(required = false) String orgno,
         @Parameter(description = "Organization number, relying party name or service name")
         @RequestParam(required = false) String searchTerm,
-        @Parameter(description = "Include services of revoked parties and services that are not active")
-        @RequestParam(defaultValue = "false") boolean includeInactive,
+        @Parameter(description = "Include services of revoked parties and services that are not active. "
+            + "The default is true if partyId is set. Otherwise, the default is false.")
+        @RequestParam(required = false) Boolean includeInactive,
         @Parameter(description = "Exclude organizations with synthetic organization numbers")
         @RequestParam(defaultValue = "false") boolean hideSyntheticOrgnos,
         @RequestParam(required = false) List<@NotBlank String> requiredEntitlements,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "25") int pageSize,
-        @Parameter(description = "orgno, name, serviceTradeName (default), status, createdMs or lastUpdatedMs")
+        @Parameter(description = "orgno, name, serviceTradeName (default), status, createdMs or lastUpdatedMs. "
+            + "Status sorting uses revoked for services of revoked parties.")
         @RequestParam(required = false) String sort
     ) {
+        boolean includeInactiveServices = includeInactive != null ? includeInactive : relyingPartyId != null;
+
         return new PagedModel<>(v2ApiService.searchRelyingPartyServices(
-            relyingPartyId, orgno, searchTerm, includeInactive, hideSyntheticOrgnos,
+            relyingPartyId, orgno, searchTerm, includeInactiveServices, hideSyntheticOrgnos,
             requiredEntitlements, page, pageSize, sort));
     }
 
