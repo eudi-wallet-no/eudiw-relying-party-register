@@ -88,8 +88,6 @@ public class DetailedViewControllerTests {
                    .andExpect(status().isOk())
                    .andExpect(view().name("details_view"))
                    .andExpect(content().string(containsString("href=\"/search\"")))
-                   .andExpect(content().string(containsString(
-                       "Denne instansen har eigne roller og sertifikat.")))
                    .andExpect(content().string(containsString("Ikkje registrert.")))
                    .andExpect(model().attribute(
                        DetailedViewController.DETAILED_VIEW_DATA_ATTR, relyingPartyResource))
@@ -139,13 +137,33 @@ public class DetailedViewControllerTests {
         }
 
         @Test
-        @DisplayName("Should show full service information on the service overview")
-        void shouldShowFullServiceInformationOnTheServiceOverview() throws Exception {
+        @DisplayName("Should show service information under the correct tabs")
+        void shouldShowServiceInformationUnderTheCorrectTabs() throws Exception {
             var registration = arrangeHierarchy();
             var servicePath = servicePath(registration);
 
             var overview = html(servicePath);
+            int generalPanelStart = overview.indexOf("<div id=\"about\">");
+            int configurationPanelStart = overview.indexOf("<div id=\"configuration\">");
+            assertTrue(generalPanelStart >= 0 && configurationPanelStart > generalPanelStart);
+
+            var generalPanel = overview.substring(generalPanelStart, configurationPanelStart);
+            var configurationPanel = overview.substring(configurationPanelStart);
             assertAll(
+                () -> assertTrue(overview.contains("href=\"#about\"")),
+                () -> assertTrue(overview.contains(">Generelt</a>")),
+                () -> assertTrue(overview.contains("href=\"#configuration\"")),
+                () -> assertTrue(overview.contains(">Konfigurasjon</a>")),
+                () -> assertTrue(overview.contains("/css/simple_tabs-")),
+                () -> assertTrue(overview.contains("/js/simple_tabs-")),
+                () -> assertTrue(generalPanel.contains("Om tenesta")),
+                () -> assertTrue(generalPanel.contains("Instansar")),
+                () -> assertFalse(generalPanel.contains("Roller og utstedar-URL-ar")),
+                () -> assertFalse(generalPanel.contains("Føremål")),
+                () -> assertTrue(configurationPanel.contains("Roller og utstedar-URL-ar")),
+                () -> assertTrue(configurationPanel.contains("Føremål")),
+                () -> assertFalse(configurationPanel.contains("Om tenesta")),
+                () -> assertFalse(configurationPanel.contains("Instansar")),
                 () -> assertTrue(overview.contains("service-1")),
                 () -> assertTrue(overview.contains("en: Service description")),
                 () -> assertTrue(overview.contains(servicePath + "/purposes/create")),
@@ -157,6 +175,14 @@ public class DetailedViewControllerTests {
                 () -> assertFalse(overview.contains("Kvar instans har eigne roller og sertifikat.")),
                 () -> assertTrue(overview.contains(servicePath + "/edit")),
                 () -> assertTrue(overview.contains(servicePath + "/credential-issuer-urls/edit")));
+
+            var flashHtml = mockMvc.perform(get(servicePath).param("returnUrl", RETURN_URL)
+                    .flashAttr("intendedUseSuccess", "Føremålet er revokert."))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+            assertTrue(flashHtml.contains(
+                "class=\"ds-alert\" data-color=\"success\" role=\"status\">Føremålet er revokert.</p>"));
+            assertFalse(flashHtml.contains("data-color=\"info\""));
         }
 
         @Test
@@ -181,8 +207,7 @@ public class DetailedViewControllerTests {
                 () -> assertFalse(overview.contains(servicePath + "/purposes/" + activePurpose.id() + "/revoke")),
                 () -> assertFalse(overview.contains(servicePath + "/purposes/" + revokedPurpose.id() + "/revoke")),
                 () -> assertFalse(overview.contains("aria-label=\"Revoker føremålet Personal ID\"")),
-                () -> assertFalse(overview.contains("confirm-intended-use-revocation")),
-                () -> assertFalse(overview.contains("/js/confirm_revocation")));
+                () -> assertFalse(overview.contains("confirm-intended-use-revocation")));
         }
 
         @ParameterizedTest
@@ -203,7 +228,7 @@ public class DetailedViewControllerTests {
             when(mockRelyingPartiesService.getService(serviceId)).thenReturn(
                 new V2RegisterClient.ServiceSummary(serviceId, partyId, "Service name", null, null, List.of(),
                     partyRevoked, List.of(), null, null, List.of(), List.of(), List.of(), false,
-                    List.of(), List.of()));
+                    List.of(), List.of(), partyRevoked ? "active" : "suspended"));
 
             var overview = html(servicePath(registration));
 
@@ -291,7 +316,7 @@ public class DetailedViewControllerTests {
                     List.of(new RelyingPartyResource.ServiceReferenceDetails(
                         List.of(new RelyingPartyResource.IdentifierDetails("EUID", "NO-456")),
                         "service-2", "https://registry.example.test/wrp")),
-                    true))
+                    true, "active"))
                 .withIntendedUses(List.of(
                     new RelyingPartyResource.IntendedUseDetails(
                         UUID.randomUUID(),
@@ -317,7 +342,7 @@ public class DetailedViewControllerTests {
                 List.of(new RelyingPartyResource.ProvidedAttestationDetails("jwt", "attestation")),
                 true, List.of(), List.of(new RelyingPartyResource.ServiceReferenceDetails(
                     List.of(new RelyingPartyResource.IdentifierDetails("EUID", "NO-456")),
-                    "service-2", "https://registry.example.test/wrp")));
+                    "service-2", "https://registry.example.test/wrp")), "active");
             var relyingParty = relyingPartyResource.relyingParty();
             when(mockRelyingPartiesService.getRelyingPartyInformation(relyingPartyResource.relyingPartyId()))
                 .thenReturn(new V2RegisterClient.RelyingParty(

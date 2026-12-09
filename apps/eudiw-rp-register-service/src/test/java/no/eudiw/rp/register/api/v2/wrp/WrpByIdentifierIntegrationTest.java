@@ -1121,7 +1121,7 @@ class WrpByIdentifierIntegrationTest {
         WalletRelyingParty inactiveInstanceMatch =
             partyWithSearchData("Inactive instance entitlement", "urn:example:entitlement-inactive-instance", "Other");
         RelyingPartyInstance inactiveInstance = instanceWithEntitlements(entitlement);
-        inactiveInstance.setActive(false);
+        inactiveInstance.revoke();
         inactiveInstanceMatch.getServices().getFirst().setRelyingPartyInstances(List.of());
         inactiveInstanceMatch.getServices().getFirst().setEntitlements(List.of(entitlement));
         inactiveInstanceMatch.getServices().getFirst().setRelyingPartyInstances(List.of(inactiveInstance));
@@ -1588,7 +1588,7 @@ class WrpByIdentifierIntegrationTest {
         RelyingPartyInstance secondActiveInstance = instanceWithEntitlements(
             "urn:example:shared", "urn:example:second");
         RelyingPartyInstance inactiveInstance = instanceWithEntitlements("urn:example:inactive-only");
-        inactiveInstance.setActive(false);
+        inactiveInstance.revoke();
         service.setRelyingPartyInstances(List.of(
             firstActiveInstance, secondActiveInstance, inactiveInstance));
         walletRelyingPartyRepository.saveAndFlush(relyingParty);

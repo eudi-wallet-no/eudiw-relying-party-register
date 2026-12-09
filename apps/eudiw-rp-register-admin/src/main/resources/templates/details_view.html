@@ -20,15 +20,22 @@
 
             <div class="registration-title">
                 <h1 class="ds-heading break-word" data-size="xl">Instans</h1>
-                <span class="ds-tag"
-                      th:with="partyRevoked=${relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null}"
-                      th:attr="data-color=${partyRevoked or !relyingPartyResource.active ? 'danger' : 'success'}"
-                      th:text="${partyRevoked ? 'Revokert' : (relyingPartyResource.active ? 'Aktiv' : 'Inaktiv')}"></span>
+                <th:block th:with="partyRevoked=${relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null},
+                                   serviceRevoked=${relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.status == 'revoked'},
+                                   serviceSuspended=${relyingPartyResource.relyingPartyService != null and (relyingPartyResource.relyingPartyService.status == 'suspended' or !relyingPartyResource.relyingPartyService.active)}">
+                    <span th:replace="~{fragments/administration_fragments :: registration_status_tag(
+                        ${partyRevoked or !relyingPartyResource.active or serviceRevoked}, ${serviceSuspended})}"></span>
+                </th:block>
             </div>
-        </div>
-
-        <div class="ds-alert" data-color="info">
-            <p class="ds-paragraph" data-size="sm">Denne instansen har eigne roller og sertifikat.</p>
+            <th:block sec:authorize="hasRole('ADMIN')">
+                <div th:replace="~{fragments/revocation_fragments :: revoked_status_message(
+                    ${(relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null)
+                        or !relyingPartyResource.active
+                        or (relyingPartyResource.relyingPartyService != null and relyingPartyResource.relyingPartyService.status == 'revoked')},
+                    'Instansen er revokert.',
+                    ${revocationSuccess != null})}"></div>
+                <div th:replace="~{fragments/revocation_fragments :: success_flash_message(${revocationSuccess})}"></div>
+            </th:block>
         </div>
 
         <div class="overview-section">

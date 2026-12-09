@@ -126,7 +126,8 @@ public record RelyingPartyResource(
         @JsonProperty("isIntermediary") boolean isIntermediary,
         List<ServiceReferenceDetails> usesIntermediaries,
         List<ServiceReferenceDetails> servedWRPServices,
-        boolean active
+        boolean active,
+        String status
     ) { }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -257,7 +257,8 @@ class WalletRelyingPartySchemaTest {
             relatedRows.put(table, jdbc.queryForList("SELECT * FROM " + table + " ORDER BY id"));
         }
 
-        assertEquals(1, flyway.migrate().migrationsExecuted);
+        Flyway flywayTo45 = Flyway.configure().configuration(flyway.getConfiguration()).target("45").load();
+        assertEquals(1, flywayTo45.migrate().migrationsExecuted);
 
         assertEquals(servicesBefore, jdbc.queryForList("SELECT * FROM wallet_relying_party_service ORDER BY id"));
         for (String table : relatedTables) {
@@ -267,8 +268,84 @@ class WalletRelyingPartySchemaTest {
             SELECT COUNT(*) FROM information_schema.COLUMNS
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'wallet_relying_party_service' AND COLUMN_NAME = 'active'
             """, Integer.class));
-        flyway.validate();
-        assertEquals(0, flyway.migrate().migrationsExecuted);
+        flywayTo45.validate();
+        assertEquals(0, flywayTo45.migrate().migrationsExecuted);
+    }
+
+    @Test
+    @DisplayName("Should preserve instances and certificates without revoking previously inactive instances")
+    void shouldPreserveInstancesAndCertificatesWithoutRevokingPreviouslyInactiveInstances() {
+        flyway.clean();
+        Flyway.configure().configuration(flyway.getConfiguration()).target("45").load().migrate();
+        jdbc.update("""
+            INSERT INTO wallet_relying_party
+                (id, trade_name, orgno, is_psb, policy, identifier, postal_address, email, phone, info_uri, created_at)
+            VALUES ('party', 'Party', '123456780', TRUE, '[]', '[]', '[]', '[]', '[]', '[]', '2024-01-01')
+            """);
+        jdbc.update("""
+            INSERT INTO wallet_relying_party_service
+                (id, service_trade_name, wallet_relying_party_id, status, created_at, suspended_at)
+            VALUES ('service', 'Service', 'party', 'suspended', '2024-01-01', '2024-02-01')
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_instance (id, wallet_relying_party_service_id, active)
+            VALUES ('active-instance', 'service', TRUE), ('inactive-instance', 'service', FALSE)
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_certificates
+                (id, type, relying_party_instance_id, issuer, ca_id, certificate_pem, subject_dn, serial_no)
+            VALUES ('certificate', 'ACCESS', 'inactive-instance', 'issuer', 'ca', 'pem', 'subject', 'serial')
+            """);
+        var certificatesBefore = jdbc.queryForList("SELECT * FROM relying_party_certificates");
+
+        assertEquals(1, flyway.migrate().migrationsExecuted);
+
+        assertEquals(2, jdbc.queryForObject(
+            "SELECT COUNT(*) FROM relying_party_instance WHERE revoked_at IS NULL", Integer.class));
+        assertEquals("suspended", jdbc.queryForObject(
+            "SELECT status FROM wallet_relying_party_service WHERE id = 'service'", String.class));
+        assertEquals(certificatesBefore, jdbc.queryForList("SELECT * FROM relying_party_certificates"));
+        assertEquals(0, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'relying_party_instance' AND COLUMN_NAME = 'active'
+            """, Integer.class));
+    }
+
+    @Test
+    @DisplayName("Should leave an inactive instance under active ancestors not revoked after migration")
+    void shouldLeaveAnInactiveInstanceUnderActiveAncestorsNotRevokedAfterMigration() {
+        flyway.clean();
+        Flyway.configure().configuration(flyway.getConfiguration()).target("45").load().migrate();
+        jdbc.update("""
+            INSERT INTO wallet_relying_party
+                (id, trade_name, orgno, is_psb, policy, identifier, postal_address, email, phone, info_uri, created_at)
+            VALUES ('party', 'Party', '123456780', TRUE, '[]', '[]', '[]', '[]', '[]', '[]', '2024-01-01')
+            """);
+        jdbc.update("""
+            INSERT INTO wallet_relying_party_service
+                (id, service_trade_name, wallet_relying_party_id, status, created_at)
+            VALUES ('service', 'Service', 'party', 'active', '2024-01-01')
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_instance (id, wallet_relying_party_service_id, active)
+            VALUES ('instance', 'service', FALSE)
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_certificates
+                (id, type, relying_party_instance_id, issuer, ca_id, certificate_pem, subject_dn, serial_no)
+            VALUES ('certificate', 'ACCESS', 'instance', 'issuer', 'ca', 'pem', 'subject', 'serial')
+            """);
+        var certificatesBefore = jdbc.queryForList("SELECT * FROM relying_party_certificates");
+
+        assertEquals(1, flyway.migrate().migrationsExecuted);
+
+        assertNull(jdbc.queryForObject(
+            "SELECT revoked_at FROM relying_party_instance WHERE id = 'instance'", LocalDate.class));
+        assertNull(jdbc.queryForObject(
+            "SELECT revoked_at FROM wallet_relying_party WHERE id = 'party'", LocalDate.class));
+        assertEquals("active", jdbc.queryForObject(
+            "SELECT status FROM wallet_relying_party_service WHERE id = 'service'", String.class));
+        assertEquals(certificatesBefore, jdbc.queryForList("SELECT * FROM relying_party_certificates"));
     }
 
     @Test
@@ -748,6 +825,10 @@ class WalletRelyingPartySchemaTest {
         assertEquals(partiesBefore, jdbc.queryForList("SELECT * FROM wallet_relying_party"));
         assertEquals(instancesBefore, jdbc.queryForList("SELECT * FROM relying_party_instance"));
         assertEquals(intendedUsesBefore, jdbc.queryForList("SELECT * FROM wallet_relying_party_service_intended_use"));
+
+        jdbc.update("UPDATE wallet_relying_party SET active = TRUE");
+        jdbc.update("UPDATE wallet_relying_party_service SET active = TRUE");
+        flyway.migrate();
 
         var factory = new LocalContainerEntityManagerFactoryBean();
         factory.setDataSource(flyway.getConfiguration().getDataSource());

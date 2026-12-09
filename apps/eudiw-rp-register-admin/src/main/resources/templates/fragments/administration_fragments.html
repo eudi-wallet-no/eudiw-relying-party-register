@@ -15,7 +15,13 @@
     </div>
 </th:block>
 <span th:fragment="status_tag(label, color)" class="ds-tag" th:attr="data-color=${color}" th:text="${label}"></span>
-<div th:fragment="instance_table(instances, relyingPartyId, serviceId, returnUrl)" class="table-wrap"
+<span th:fragment="registration_status_tag(revoked, suspended)" class="ds-tag"
+      th:attr="data-color=${revoked ? 'danger' : (suspended ? 'warning' : 'success')}"
+      th:text="${revoked ? 'Revokert' : (suspended ? 'Suspendert' : 'Aktiv')}"></span>
+<div th:fragment="instance_table(instances, relyingPartyId, serviceId, returnUrl, serviceStatus, serviceActive, partyRevoked)"
+     th:with="serviceRevoked=${serviceStatus == 'revoked'},
+              serviceSuspended=${serviceStatus == 'suspended' or !serviceActive}"
+     class="table-wrap"
      role="region" aria-label="Instansar" tabindex="0">
     <table class="ds-table fixed-break-table overview-table" data-sticky-header="true">
         <caption class="ds-sr-only">Instansar</caption>
@@ -33,14 +39,17 @@
             <td><a class="ds-link"
                    th:href="@{/relying-parties/{relyingPartyId}/services/{serviceId}/instances/{instanceId}(relyingPartyId=${relyingPartyId},serviceId=${serviceId},instanceId=${instance.id},returnUrl=${returnUrl})}"
                    th:text="${instance.id}"></a></td>
-            <td><span th:replace="~{fragments/administration_fragments :: status_tag(${instance.active ? 'Aktiv' : 'Inaktiv'}, ${instance.active ? 'success' : 'danger'})}"></span></td>
+            <td th:with="instanceRevoked=${partyRevoked or serviceRevoked or !instance.active},
+                         instanceSuspended=${serviceSuspended and !instanceRevoked}">
+                <span th:replace="~{fragments/administration_fragments :: registration_status_tag(${instanceRevoked}, ${instanceSuspended})}"></span>
+            </td>
             <td th:text="${@timestampFormatter.formatEpochMillis(instance.createdMs)}"></td>
             <td th:text="${#lists.size(instance.relyingPartyEntitlements)}"></td>
         </tr>
         </tbody>
     </table>
 </div>
-<div th:fragment="service_table(services, relyingPartyId, returnUrl)" class="table-wrap"
+<div th:fragment="service_table(services, relyingPartyId, returnUrl, partyRevoked)" class="table-wrap"
      role="region" aria-label="Tenester" tabindex="0">
     <table class="ds-table fixed-break-table overview-table" data-sticky-header="true">
         <caption class="ds-sr-only">Tenester</caption>
@@ -58,7 +67,11 @@
                    th:href="@{/relying-parties/{relyingPartyId}/services/{serviceId}(relyingPartyId=${relyingPartyId},serviceId=${service.id},returnUrl=${returnUrl})}"
                    th:text="${service.serviceTradeName ?: service.id}"></a>
             </td>
-            <td><span th:replace="~{fragments/administration_fragments :: status_tag(${service.active ? 'Aktiv' : 'Inaktiv'}, ${service.active ? 'success' : 'danger'})}"></span></td>
+            <td>
+                <span th:replace="~{fragments/administration_fragments :: registration_status_tag(
+                    ${service.status == 'revoked' or partyRevoked},
+                    ${service.status == 'suspended' or !service.active})}"></span>
+            </td>
             <td th:text="${#lists.size(service.instanceIds)}"></td>
         </tr>
         </tbody>

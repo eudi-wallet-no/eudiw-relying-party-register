@@ -74,8 +74,12 @@ public class RelyingPartiesService {
         registerClient.revokeIntendedUse(serviceId, intendedUseId);
     }
 
-    public void updateInstanceStatus(UUID instanceId, boolean active) {
-        registerClient.updateInstanceStatus(instanceId, active);
+    public void revokeInstance(UUID instanceId) {
+        registerClient.revokeInstance(instanceId);
+    }
+
+    public void revokeService(UUID serviceId) {
+        registerClient.revokeService(serviceId);
     }
 
     public void revokeRelyingParty(UUID relyingPartyId) {

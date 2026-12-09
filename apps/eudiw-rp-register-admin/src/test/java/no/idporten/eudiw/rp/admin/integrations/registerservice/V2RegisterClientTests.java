@@ -6,8 +6,11 @@ import no.idporten.eudiw.rp.admin.web.form.IntendedUseMapper;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.config.RelyingPartiesServiceConfig;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.config.RelyingPartiesServiceProperties;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.config.V2CertificateClientConfig;
+import no.idporten.eudiw.rp.admin.service.exception.BadRequestException;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
+import no.idporten.eudiw.rp.admin.service.exception.RevocationUnconfirmedException;
+import no.idporten.eudiw.rp.admin.service.exception.UnauthorizedRequestException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEaaResource;
@@ -96,6 +99,66 @@ class V2RegisterClientTests {
 
     private static final UUID RELYING_PARTY_INSTANCE_ID = new UUID(0, 1);
     private static final String REGISTRATION_URL = "https://register.test/v2/registrations/" + RELYING_PARTY_INSTANCE_ID;
+
+    @Test
+    @DisplayName("Should report a bad request when instance revocation is rejected")
+    void shouldReportABadRequestWhenInstanceRevocationIsRejected() {
+        server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":\"bad_request\",\"error_description\":\"Invalid revocation\"}"));
+
+        assertThrows(BadRequestException.class, () -> client.revokeInstance(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
+    @DisplayName("Should report not found when service revocation is rejected")
+    void shouldReportNotFoundWhenServiceRevocationIsRejected() {
+        server.expect(requestTo("https://register.test/v2/services/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withStatus(HttpStatus.NOT_FOUND)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":\"not_found\",\"error_description\":\"Service not found\"}"));
+
+        assertThrows(NotFoundException.class, () -> client.revokeService(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
+    @DisplayName("Should report unauthorized when relying party revocation is rejected")
+    void shouldReportUnauthorizedWhenRelyingPartyRevocationIsRejected() {
+        server.expect(requestTo("https://register.test/v2/relying-parties/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+        assertThrows(UnauthorizedRequestException.class, () -> client.revokeRelyingParty(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
+    @DisplayName("Should report an unconfirmed revocation when the register returns a server error")
+    void shouldReportAnUnconfirmedRevocationWhenTheRegisterReturnsAServerError() {
+        server.expect(requestTo("https://register.test/v2/relying-parties/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withServerError()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":\"bad_request\",\"error_description\":\"Unexpected failure\"}"));
+
+        assertThrows(RevocationUnconfirmedException.class, () -> client.revokeRelyingParty(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
+    @DisplayName("Should report an unconfirmed revocation when the server error has no error code")
+    void shouldReportAnUnconfirmedRevocationWhenTheServerErrorHasNoErrorCode() {
+        server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withServerError().contentType(MediaType.APPLICATION_JSON).body("{}"));
+
+        assertThrows(RevocationUnconfirmedException.class, () -> client.revokeInstance(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
+    @DisplayName("Should report an unconfirmed revocation when the connection fails")
+    void shouldReportAnUnconfirmedRevocationWhenTheConnectionFails() {
+        server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withException(new IOException("Connection failed")));
+
+        assertThrows(RevocationUnconfirmedException.class, () -> client.revokeInstance(RELYING_PARTY_INSTANCE_ID));
+    }
 
     @Test
     @DisplayName("Should retrieve all service pages for the relying party")

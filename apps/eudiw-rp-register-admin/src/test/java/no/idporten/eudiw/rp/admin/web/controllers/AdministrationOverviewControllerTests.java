@@ -200,6 +200,6 @@ class AdministrationOverviewControllerTests {
                                                                   List<String> entitlements) {
         return new V2RegisterClient.ServiceSummary(
             serviceId, partyId, "Service", null, null, List.of(), true, instanceIds,
-            null, null, entitlements, List.of(), List.of(), false, List.of(), List.of());
+            null, null, entitlements, List.of(), List.of(), false, List.of(), List.of(), "active");
     }
 }

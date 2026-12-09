@@ -46,7 +46,7 @@ public class RelyingPartyInstanceRepositoryTest {
 
         relyingPartyInstances.forEach(rpi -> {
             if (rng.nextFloat() >= 0.8) {
-                rpi.setActive(false);
+                rpi.revoke();
             }
         });
         walletRelyingParties.forEach(le -> {
@@ -106,7 +106,7 @@ public class RelyingPartyInstanceRepositoryTest {
             new RelyingPartyEntitlement("second")
         ));
         RelyingPartyInstance inactiveInstance = EntityGenerator.generateRelyingParty();
-        inactiveInstance.setActive(false);
+        inactiveInstance.revoke();
         EntityGenerator.setRelyingPartyEntitlements(inactiveInstance, List.of(
             new RelyingPartyEntitlement("inactive")
         ));
@@ -226,7 +226,7 @@ public class RelyingPartyInstanceRepositoryTest {
         var relyingPartyService = inactiveInstance.getWalletRelyingPartyService();
         relyingPartyService.setServiceTradeName("Inactive " + searchTerm);
         switch (inactiveResource) {
-            case "RelyingPartyInstance" -> inactiveInstance.setActive(false);
+            case "RelyingPartyInstance" -> inactiveInstance.revoke();
             case "WalletRelyingPartyService" -> relyingPartyService.suspend();
             case "WalletRelyingParty" -> relyingPartyService.getWalletRelyingParty().revoke();
         }
@@ -280,13 +280,14 @@ public class RelyingPartyInstanceRepositoryTest {
             var service = instance.getWalletRelyingPartyService();
             service.setServiceTradeName(searchTerm);
             service.getWalletRelyingParty().setOrgno(orgno);
-            instance.setActive(!orgno.endsWith("2"));
+            if (orgno.endsWith("2") && !orgno.equals("900000002")) {
+                instance.revoke();
+            }
             EntityGenerator.setRelyingPartyEntitlements(instance, List.of(
                 new RelyingPartyEntitlement("urn:first"),
                 new RelyingPartyEntitlement("urn:second")));
 
             if (orgno.equals("900000002")) {
-                instance.setActive(true);
                 EntityGenerator.setRelyingPartyEntitlements(instance, List.of(new RelyingPartyEntitlement("urn:first")));
             }
 

@@ -2,11 +2,13 @@ package no.eudiw.rp.register.service;
 
 import no.eudiw.rp.register.api.v2.V2ApiService;
 import no.eudiw.rp.register.api.v2.endpoints.entities.CreateInstanceRequest;
+import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyInstanceRequest;
 import no.eudiw.rp.register.domain.Entitlement;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 import no.eudiw.rp.register.exception.BadRequestException;
+import no.eudiw.rp.register.exception.NotFoundException;
 import no.eudiw.rp.register.repository.EntitlementRepository;
 import no.eudiw.rp.register.repository.RelyingPartyInstanceRepository;
 import no.eudiw.rp.register.repository.WalletRelyingPartyRepository;
@@ -92,7 +94,11 @@ class RegistrationStatusConcurrencyTest {
                 var writeStarted = new CountDownLatch(1);
                 Future<?> activation = executor.submit(() -> {
                     writeStarted.countDown();
-                    assertThrows(BadRequestException.class, () -> activateChild(registration, write));
+                    if (write == HierarchyWrite.SERVICE_INSTANCE_CREATION) {
+                        assertThrows(NotFoundException.class, () -> activateChild(registration, write));
+                    } else {
+                        assertThrows(BadRequestException.class, () -> activateChild(registration, write));
+                    }
                 });
                 assertTrue(writeStarted.await(10, TimeUnit.SECONDS));
                 assertThrows(TimeoutException.class, () -> activation.get(500, TimeUnit.MILLISECONDS));
@@ -145,9 +151,43 @@ class RegistrationStatusConcurrencyTest {
         assertEquals(write == HierarchyWrite.INSTANCE_CREATION ? 2 : 1, serviceRepository.count());
     }
 
+    @Test
+    @DisplayName("Should reject an instance update after a concurrent party revocation")
+    void shouldRejectAnInstanceUpdateAfterAConcurrentPartyRevocation() throws Exception {
+        Registration registration = createRegistration(HierarchyWrite.INSTANCE_CREATION);
+        var revoked = new CountDownLatch(1);
+        var allowCommit = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            Future<?> revocation = executor.submit(() -> transaction().executeWithoutResult(status -> {
+                relyingPartyService.revokeRelyingParty(registration.partyId());
+                revoked.countDown();
+                await(allowCommit);
+            }));
+            try {
+                assertTrue(revoked.await(10, TimeUnit.SECONDS));
+                var updateStarted = new CountDownLatch(1);
+                Future<?> update = executor.submit(() -> {
+                    updateStarted.countDown();
+                    assertThrows(BadRequestException.class, () -> v2ApiService.updateRelyingPartyInstance(
+                        registration.instanceId(), new RelyingPartyInstanceRequest(List.of(), List.of())));
+                });
+                assertTrue(updateStarted.await(10, TimeUnit.SECONDS));
+                assertThrows(TimeoutException.class, () -> update.get(500, TimeUnit.MILLISECONDS));
+
+                allowCommit.countDown();
+                revocation.get(10, TimeUnit.SECONDS);
+                update.get(10, TimeUnit.SECONDS);
+            } finally {
+                allowCommit.countDown();
+            }
+        }
+
+        assertFalse(instanceRepository.findById(registration.instanceId()).orElseThrow().isActive());
+    }
+
     private Registration createRegistration(HierarchyWrite write) {
         var instance = new RelyingPartyInstance(List.of(), List.of(), List.of());
-        instance.setActive(false);
         var service = new WalletRelyingPartyService("Service", null, List.of(instance));
         service.setEntitlements(List.of(ENTITLEMENT));
         if (write == HierarchyWrite.SERVICE_ACTIVATION) {
@@ -161,14 +201,15 @@ class RegistrationStatusConcurrencyTest {
     private void activateChild(Registration registration, HierarchyWrite write) {
         switch (write) {
             case SERVICE_ACTIVATION -> relyingPartyService.activateRelyingPartyService(registration.serviceId());
-            case INSTANCE_ACTIVATION -> relyingPartyService.activateRelyingPartyInstance(registration.instanceId());
+            case SERVICE_INSTANCE_CREATION -> v2ApiService.createRelyingPartyInstance(
+                registration.serviceId(), new RelyingPartyInstanceRequest(List.of(), List.of()));
             case INSTANCE_CREATION -> v2ApiService.createInstance(new CreateInstanceRequest(
                 registration.orgno(), "New service", List.of(new CreateInstanceRequest.EntitlementRequest(ENTITLEMENT))));
         }
     }
 
     private void deactivateAncestor(Registration registration, HierarchyWrite write) {
-        if (write == HierarchyWrite.INSTANCE_ACTIVATION) {
+        if (write == HierarchyWrite.SERVICE_INSTANCE_CREATION) {
             relyingPartyService.deactivateRelyingPartyService(registration.serviceId());
         } else {
             relyingPartyService.revokeRelyingParty(registration.partyId());
@@ -177,14 +218,13 @@ class RegistrationStatusConcurrencyTest {
 
     private void assertChildrenAfterRevocation(Registration registration, HierarchyWrite write, boolean childWriteSucceeded) {
         var party = partyRepository.findById(registration.partyId()).orElseThrow();
-        if (write == HierarchyWrite.INSTANCE_ACTIVATION) {
+        if (write == HierarchyWrite.SERVICE_INSTANCE_CREATION) {
             assertNull(party.getRevokedAt());
-            assertFalse(instanceRepository.findById(registration.instanceId()).orElseThrow().isActive());
+            assertTrue(instanceRepository.findById(registration.instanceId()).orElseThrow().isActive());
         } else {
             assertNotNull(party.getRevokedAt());
             assertFalse(instanceRepository.findById(registration.instanceId()).orElseThrow().isActive());
-            assertEquals(write == HierarchyWrite.INSTANCE_CREATION || childWriteSucceeded,
-                serviceRepository.findById(registration.serviceId()).orElseThrow().isActive());
+            assertFalse(serviceRepository.findById(registration.serviceId()).orElseThrow().isActive());
         }
     }
 
@@ -209,7 +249,7 @@ class RegistrationStatusConcurrencyTest {
 
     private enum HierarchyWrite {
         SERVICE_ACTIVATION,
-        INSTANCE_ACTIVATION,
+        SERVICE_INSTANCE_CREATION,
         INSTANCE_CREATION
     }
 }

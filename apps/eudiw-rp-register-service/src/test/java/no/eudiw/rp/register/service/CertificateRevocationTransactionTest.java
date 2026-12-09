@@ -14,6 +14,7 @@ import no.eudiw.rp.register.repository.WalletRelyingPartyRepository;
 import no.eudiw.rp.register.testdata.CertificatesGenerator;
 import no.eudiw.rp.register.testdata.EntityGenerator;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.web.client.ResourceAccessException;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,6 +48,9 @@ class CertificateRevocationTransactionTest {
 
     @Autowired
     private WalletRelyingPartyRepository walletRelyingParties;
+
+    @Autowired
+    private RelyingPartyService relyingPartyService;
 
     @MockitoSpyBean
     private AccessCertificateRepository accessCertificates;
@@ -130,6 +139,41 @@ class CertificateRevocationTransactionTest {
         assertEquals(-1, storedStatus(issuer));
         var certificate = issuer ? issuerCertificate : accessCertificate;
         verify(client).revokeCertificate(certificate.getSerialNo(), 0, certificate.getCaId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("Should wait for an individual certificate revocation before revoking the instance")
+    void shouldWaitForAnIndividualCertificateRevocationBeforeRevokingTheInstance(boolean issuer) throws Exception {
+        var caCalled = new CountDownLatch(1);
+        var allowCaResponse = new CountDownLatch(1);
+        var firstCall = new AtomicBoolean(true);
+        when(client.revokeCertificate(anyString(), anyInt(), anyString())).thenAnswer(invocation -> {
+            if (firstCall.getAndSet(false)) {
+                caCalled.countDown();
+                assertTrue(allowCaResponse.await(10, TimeUnit.SECONDS));
+            }
+            return HttpStatus.NO_CONTENT;
+        });
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var individual = executor.submit(() -> revoke(issuer));
+            try {
+                assertTrue(caCalled.await(10, TimeUnit.SECONDS));
+                var cascade = executor.submit(() -> relyingPartyService.revokeRelyingPartyInstance(relyingParty.getId()));
+                assertThrows(TimeoutException.class, () -> cascade.get(500, TimeUnit.MILLISECONDS));
+
+                allowCaResponse.countDown();
+                individual.get(10, TimeUnit.SECONDS);
+                cascade.get(10, TimeUnit.SECONDS);
+            } finally {
+                allowCaResponse.countDown();
+            }
+        }
+
+        assertEquals(0, storedStatus(false));
+        assertEquals(0, storedStatus(true));
+        verify(client, times(2)).revokeCertificate(anyString(), anyInt(), anyString());
     }
 
     private void revoke(boolean issuer) {

@@ -149,7 +149,8 @@ public record RegistrationDetailsResponse(
         @JsonProperty("isIntermediary") boolean isIntermediary,
         List<ServiceReferenceResource> usesIntermediaries,
         List<ServiceReferenceResource> servedWRPServices,
-        boolean active
+        boolean active,
+        String status
     ) {
         private static RelyingPartyServiceDetails from(WalletRelyingPartyService relyingPartyService) {
             return new RelyingPartyServiceDetails(
@@ -164,7 +165,8 @@ public record RegistrationDetailsResponse(
                 relyingPartyService.isIntermediary(),
                 mapOrEmpty(relyingPartyService.getUsesIntermediaries(), ServiceReferenceResource::from),
                 mapOrEmpty(relyingPartyService.getServedWRPServices(), ServiceReferenceResource::from),
-                relyingPartyService.isActive());
+                relyingPartyService.isActive(),
+                relyingPartyService.getStatus());
         }
     }
 

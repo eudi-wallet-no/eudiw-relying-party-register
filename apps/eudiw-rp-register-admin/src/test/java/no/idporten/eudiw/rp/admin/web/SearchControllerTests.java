@@ -114,6 +114,7 @@ public class SearchControllerTests {
 
             String html = mockMvc.perform(request).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
+            assertThat(html).contains("Ta med revokerte brukarstader og tenester");
             assertThat(html).doesNotContain("name=\"_includeInactive\"");
             var checkbox = Pattern.compile("<input\\b[^>]*id=\"includeInactive\"[^>]*>").matcher(html);
             assertThat(checkbox.find()).isTrue();
