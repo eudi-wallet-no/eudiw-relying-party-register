@@ -10,7 +10,6 @@ import no.eudiw.rp.register.api.v2.resource.MultiLangStringResource;
 import no.eudiw.rp.register.api.v2.resource.PolicyResource;
 import no.eudiw.rp.register.domain.Credential;
 import no.eudiw.rp.register.domain.IntendedUse;
-import no.eudiw.rp.register.domain.Policy;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -32,13 +31,9 @@ public record CreateIntendedUseRequest(
     }
 
     public IntendedUse toDomain() {
-        return toDomain(LocalDate.now(ZoneOffset.UTC).toString());
-    }
-
-    public IntendedUse toDomain(String createdAt) {
         IntendedUse intendedUse = new IntendedUse(
             UUID.randomUUID().toString(),
-            createdAt,
+            LocalDate.now(ZoneOffset.UTC).toString(),
             null,
             purpose.stream().map(item -> item.toDomain()).toList(),
             privacyPolicy.stream().map(item -> item.toDomain()).toList()

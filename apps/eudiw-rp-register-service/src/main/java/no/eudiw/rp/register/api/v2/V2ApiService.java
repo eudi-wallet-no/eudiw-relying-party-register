@@ -8,7 +8,6 @@ import no.eudiw.rp.register.api.v2.endpoints.entities.CreateIntendedUseRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.CreateInstanceRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.CreateRelyingPartyRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.EntitlementsResponse;
-import no.eudiw.rp.register.api.v2.endpoints.entities.IntendedUseReplacementResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.IntendedUseResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.IssuerCertificateRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RegistrationDetailsResponse;
@@ -52,8 +51,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -489,32 +486,6 @@ public class V2ApiService {
         return IntendedUseResponse.from(intendedUse);
     }
 
-    public IntendedUseReplacementResponse replaceIntendedUse(
-        UUID relyingPartyServiceId,
-        UUID previousIntendedUseId,
-        CreateIntendedUseRequest request
-    ) {
-        WalletRelyingPartyService relyingPartyService =
-            findActiveRelyingPartyServiceForUpdate(relyingPartyServiceId);
-        IntendedUse previousIntendedUse = relyingPartyService.getIntendedUses().stream()
-            .filter(candidate -> previousIntendedUseId.equals(candidate.getId()))
-            .findFirst()
-            .orElseThrow(() -> new NotFoundException("IntendedUse not found"));
-
-        if (previousIntendedUse.getRevokedAt() != null) {
-            throw new BadRequestException("IntendedUse is already revoked");
-        }
-
-        String now = LocalDate.now(ZoneOffset.UTC).toString();
-        IntendedUse currentIntendedUse = request.toDomain(now);
-        previousIntendedUse.setRevokedAt(now);
-        currentIntendedUse.setWalletRelyingPartyService(relyingPartyService);
-        relyingPartyService.getIntendedUses().add(currentIntendedUse);
-        walletRelyingPartyServiceRepository.flush();
-
-        return IntendedUseReplacementResponse.from(previousIntendedUse, currentIntendedUse);
-    }
-
     public IntendedUseResponse revokeIntendedUse(UUID relyingPartyServiceId, UUID intendedUseId) {
         // Revocation stays possible for an intended use under a revoked relying party or service, as
         // it is for a service or an instance. This closes one that is still active under them.
@@ -529,7 +500,7 @@ public class V2ApiService {
             throw new BadRequestException("IntendedUse is already revoked");
         }
 
-        intendedUse.setRevokedAt(LocalDate.now(ZoneOffset.UTC).toString());
+        intendedUse.revoke();
         walletRelyingPartyServiceRepository.flush();
 
         return IntendedUseResponse.from(intendedUse);

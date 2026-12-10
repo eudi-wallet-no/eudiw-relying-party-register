@@ -197,7 +197,8 @@ public class DetailedViewControllerTests {
             var overview = html(servicePath);
 
             assertAll(
-                () -> assertTrue(overview.contains("Personal ID")),
+                () -> assertTrue(overview.contains("Verify identity")),
+                () -> assertFalse(overview.contains("Personal ID")),
                 () -> assertTrue(overview.contains("Aktiv")),
                 () -> assertFalse(overview.contains("en: Verify identity")),
                 () -> assertFalse(overview.contains("https://example.test/intended-privacy")),
@@ -207,7 +208,7 @@ public class DetailedViewControllerTests {
                 () -> assertTrue(overview.contains("/purposes/" + activePurpose.id())),
                 () -> assertFalse(overview.contains(servicePath + "/purposes/" + activePurpose.id() + "/revoke")),
                 () -> assertFalse(overview.contains(servicePath + "/purposes/" + revokedPurpose.id() + "/revoke")),
-                () -> assertFalse(overview.contains("aria-label=\"Revoker føremålet Personal ID\"")),
+                () -> assertFalse(overview.contains("aria-label=\"Revoker føremålet Verify identity\"")),
                 () -> assertFalse(overview.contains("confirm-intended-use-revocation")));
         }
 
@@ -233,7 +234,7 @@ public class DetailedViewControllerTests {
 
             var overview = html(servicePath(registration));
 
-            assertTrue(overview.contains("Personal ID"));
+            assertTrue(overview.contains("Verify identity"));
             assertFalse(overview.contains("confirm-intended-use-revocation"));
         }
 
