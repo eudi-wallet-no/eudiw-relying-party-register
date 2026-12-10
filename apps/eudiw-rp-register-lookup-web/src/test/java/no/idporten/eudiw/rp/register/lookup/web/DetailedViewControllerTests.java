@@ -113,7 +113,7 @@ public class DetailedViewControllerTests {
             assertTrue(purposeSection.contains("lang=\"nb\">Kontrollere alder</h3>"));
             assertTrue(purposeSection.contains("lang=\"en\">en: Check age</p>"));
             assertTrue(purposeSection.contains(">Personvernerklæring<"));
-            assertTrue(purposeSection.contains("title=\"https://example.test/personvern\""));
+            assertFalse(purposeSection.contains("href=\"https://example.test/personvern\""));
             assertTrue(purposeSection.contains(">https://example.test/personvern<"));
             assertTrue(cards[1].contains("class=\"ds-tag\"")
                            && cards[1].contains("data-color=\"success\">Aktiv</span>"));
@@ -121,7 +121,8 @@ public class DetailedViewControllerTests {
                            && cards[2].contains("data-color=\"danger\">Revokert</span>"));
             assertTrue(cards[2].contains("datetime=\"2025-03-01\">2025-03-01</time>"));
             assertTrue(purposeSection.contains("lang=\"nb\">Marknadsføring</h3>"));
-            assertTrue(purposeSection.contains("href=\"https://example.test/tidlegare-personvern\""));
+            assertTrue(purposeSection.contains(">https://example.test/tidlegare-personvern<"));
+            assertFalse(purposeSection.contains("href=\"https://example.test/tidlegare-personvern\""));
             assertTrue(purposeSection.contains(">Tidlegare aldersbevis<"));
             assertTrue(purposeSection.contains(">Bevis og opplysningar</h4>")
                            && purposeSection.contains(">Format</dt>")
@@ -133,6 +134,24 @@ public class DetailedViewControllerTests {
             assertTrue(purposeSection.contains(">dc+sd-jwt<")
                            && purposeSection.contains(">urn:eudi:pid:1<")
                            && purposeSection.contains(">given_name<"));
+        }
+
+        @Test
+        @DisplayName("Should show a script policy URI as text without a clickable link")
+        void shouldShowAScriptPolicyUriAsTextWithoutAClickableLink() throws Exception {
+            String policyUri = "javascript:alert(1)";
+            RelyingPartyResource relyingParty = ResourceGenerator.generateRelyingPartyResource()
+                .withIntendedUses(List.of(new IntendedUseResource(
+                    null,
+                    List.of(new MultiLangStringResource("nb", "Kontrollere alder")),
+                    List.of(new PolicyResource(PRIVACY_STATEMENT_TYPE, policyUri)),
+                    List.of())));
+
+            String purposeSection = purposeSectionOf(renderedDetailsView(relyingParty));
+
+            assertTrue(purposeSection.contains(">Personvernerklæring<"));
+            assertTrue(purposeSection.contains(">" + policyUri + "<"));
+            assertFalse(purposeSection.contains("<a "));
         }
 
         @Test

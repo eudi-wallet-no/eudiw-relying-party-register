@@ -138,10 +138,7 @@
                         </div>
                         <div th:unless="${#lists.isEmpty(intendedUse.privacyPolicy)}" class="lookup-intended-use__policies">
                             <div th:each="policy : ${intendedUse.privacyPolicy}">
-                                <a class="ds-link"
-                                   th:href="${policy.policyUri}"
-                                   th:text="${policy.label()}"
-                                   th:title="${policy.policyUri}"></a>
+                                <span th:text="${policy.label()}"></span>
                                 <span class="lookup-details__namespace lookup-intended-use__uri" th:text="${policy.policyUri}"></span>
                             </div>
                         </div>
