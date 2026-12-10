@@ -149,6 +149,81 @@ class WalletRelyingPartySchemaTest {
     }
 
     @Test
+    @DisplayName("Should remove legacy EAA data and preserve other registration data")
+    void shouldRemoveLegacyEaaDataAndPreserveOtherRegistrationData() {
+        flyway.clean();
+        Flyway.configure().configuration(flyway.getConfiguration()).target("46").load().migrate();
+        jdbc.update("""
+            INSERT INTO wallet_relying_party
+                (id, trade_name, orgno, is_psb, policy, identifier, postal_address, email, phone, info_uri, created_at)
+            VALUES ('party', 'Party', '123456780', TRUE, '[]', '[]', '[]', '[]', '[]', '[]', '2024-01-01')
+            """);
+        jdbc.update("""
+            INSERT INTO wallet_relying_party_service
+                (id, service_trade_name, wallet_relying_party_id, status, created_at, suspended_at)
+            VALUES ('service', 'Service', 'party', 'suspended', '2024-01-01', '2024-02-01')
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_instance (id, wallet_relying_party_service_id, revoked_at)
+            VALUES ('instance', 'service', '2024-03-01')
+            """);
+        jdbc.update("""
+            INSERT INTO wallet_relying_party_service_entitlement (id, wallet_relying_party_service_id, entitlement)
+            VALUES ('role', 'service', 'urn:test:issuer')
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_entitlement (id, relying_party_instance_id, service_entitlement_id)
+            VALUES ('role', 'instance', 'role')
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_eaa (id, relying_party_instance_id, namespace, intent)
+            VALUES ('eaa', 'instance', 'legacy-namespace', 'legacy-purpose')
+            """);
+        jdbc.update("""
+            INSERT INTO relying_party_certificates
+                (id, type, relying_party_instance_id, entitlement_id, issuer, ca_id, certificate_pem, subject_dn, serial_no)
+            VALUES ('issuer-certificate', 'ISSUER', 'instance', 'role', 'issuer', 'ca', 'pem', 'subject', 'issuer-serial'),
+                   ('access-certificate', 'ACCESS', 'instance', NULL, 'issuer', 'ca', 'pem', 'subject', 'access-serial')
+            """);
+        jdbc.update("""
+            INSERT INTO wallet_relying_party_service_intended_use
+                (id, wallet_relying_party_service_id, purpose, privacy_policy, revoked_at)
+            VALUES ('intended-use', 'service', '[]', '[]', '2024-02-01')
+            """);
+        jdbc.update("""
+            INSERT INTO wallet_relying_party_service_intended_use_credential (id, intended_use_id, format, meta, claims)
+            VALUES ('credential', 'intended-use', 'format', '{}', '[]')
+            """);
+
+        List<String> retainedTables = List.of(
+            "wallet_relying_party", "wallet_relying_party_service", "relying_party_instance",
+            "wallet_relying_party_service_entitlement", "relying_party_entitlement", "relying_party_certificates",
+            "wallet_relying_party_service_intended_use", "wallet_relying_party_service_intended_use_credential");
+        Map<String, List<Map<String, Object>>> retainedRows = new LinkedHashMap<>();
+
+        for (String table : retainedTables) {
+            retainedRows.put(table, jdbc.queryForList("SELECT * FROM " + table + " ORDER BY id"));
+        }
+
+        var removeEaaMigration = Flyway.configure().configuration(flyway.getConfiguration()).target("47").load();
+        assertEquals(1, removeEaaMigration.migrate().migrationsExecuted);
+
+        assertEquals(0, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'relying_party_eaa'
+            """, Integer.class));
+        assertEquals(0, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND (TABLE_NAME = 'relying_party_eaa' OR REFERENCED_TABLE_NAME = 'relying_party_eaa')
+            """, Integer.class));
+
+        for (String table : retainedTables) {
+            assertEquals(retainedRows.get(table), jdbc.queryForList("SELECT * FROM " + table + " ORDER BY id"), table);
+        }
+    }
+
+    @Test
     @DisplayName("Should remove the WRP active column and index while preserving registrations")
     void shouldRemoveTheWrpActiveColumnAndIndexWhilePreservingRegistrations() {
         flyway.clean();
@@ -399,6 +474,10 @@ class WalletRelyingPartySchemaTest {
                 VALUES (?, ?, ?)
                 """, service, service, service);
             jdbc.update("""
+                INSERT INTO relying_party_eaa (id, relying_party_instance_id, namespace, intent)
+                VALUES (?, ?, 'namespace', 'intent')
+                """, service, service);
+            jdbc.update("""
                 INSERT INTO relying_party_certificates
                     (id, type, relying_party_instance_id, entitlement_id, issuer, ca_id, certificate_pem,
                      subject_dn, serial_no)
@@ -429,7 +508,7 @@ class WalletRelyingPartySchemaTest {
         List<String> tables = List.of(
             "wallet_relying_party", "legal_person", "wallet_relying_party_service",
             "relying_party_instance", "wallet_relying_party_service_entitlement", "relying_party_entitlement",
-            "relying_party_certificates", "wallet_relying_party_service_intended_use",
+            "relying_party_eaa", "relying_party_certificates", "wallet_relying_party_service_intended_use",
             "wallet_relying_party_service_intended_use_credential", "wallet_relying_party_service_provided_attestation");
         Map<String, List<Map<String, Object>>> retainedRows = new LinkedHashMap<>();
         for (String table : tables) {

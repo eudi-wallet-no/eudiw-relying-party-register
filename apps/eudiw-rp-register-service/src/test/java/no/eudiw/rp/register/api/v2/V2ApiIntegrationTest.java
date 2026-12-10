@@ -134,6 +134,7 @@ class V2ApiIntegrationTest {
     private CertificateServiceClient certificateServiceClient;
 
     private Entitlement testEntitlement;
+    private Entitlement secondTestEntitlement;
 
     @BeforeEach
     void clearRegistrations() {
@@ -142,11 +143,20 @@ class V2ApiIntegrationTest {
     }
 
     @AfterEach
-    void removeTestEntitlement() {
+    void removeTestEntitlements() {
+        if (testEntitlement == null && secondTestEntitlement == null) {
+            return;
+        }
+
+        relyingPartyInstanceRepository.deleteAll();
+        relyingPartyRepository.deleteAll();
+
         if (testEntitlement != null) {
-            relyingPartyInstanceRepository.deleteAll();
-            relyingPartyRepository.deleteAll();
             entitlementRepository.delete(testEntitlement);
+        }
+
+        if (secondTestEntitlement != null) {
+            entitlementRepository.delete(secondTestEntitlement);
         }
     }
 
@@ -1211,7 +1221,7 @@ class V2ApiIntegrationTest {
         String firstRole = "urn:test:issuer:" + UUID.randomUUID();
         String secondRole = "urn:test:issuer:" + UUID.randomUUID();
         testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(firstRole, true, "Issuer", "test-ca"));
-        entitlementRepository.saveAndFlush(new Entitlement(secondRole, true, "Issuer", "test-ca"));
+        secondTestEntitlement = entitlementRepository.saveAndFlush(new Entitlement(secondRole, true, "Issuer", "test-ca"));
         String firstUrl = "https://issuer.example.test/Issuer";
         String secondUrl = "https://second.example.test/Issuer";
         String roles = """
