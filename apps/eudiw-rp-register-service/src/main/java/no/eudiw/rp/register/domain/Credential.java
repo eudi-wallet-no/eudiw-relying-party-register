@@ -63,15 +63,15 @@ public class Credential extends BaseEntity {
         return copyClaims(claims);
     }
 
-    public void setCredentialData(String format, Map<String, Object> meta, List<Map<String, Object>> claims) {
+    void setIntendedUse(IntendedUse intendedUse) {
+        this.intendedUse = intendedUse;
+    }
+
+    private void setCredentialData(String format, Map<String, Object> meta, List<Map<String, Object>> claims) {
         validateCredentialData(format, meta, claims);
         this.format = format;
         this.meta = copyMap(meta);
         this.claims = copyClaims(claims);
-    }
-
-    void setIntendedUse(IntendedUse intendedUse) {
-        this.intendedUse = intendedUse;
     }
 
     private static void validateDisplayName(String displayName) {
@@ -105,7 +105,7 @@ public class Credential extends BaseEntity {
         if (hasVctValues == hasDoctype || meta.size() != 1) {
             throw new IllegalArgumentException("Credential meta must contain exactly one of vct_values or doctype");
         }
-        if (hasVctValues && !allTextual(meta.get("vct_values"), true)) {
+        if (hasVctValues && !allTextual(meta.get("vct_values"))) {
             throw new IllegalArgumentException("Credential meta vct_values must be an array of strings");
         }
         if (hasDoctype && (!(meta.get("doctype") instanceof String doctype) || doctype.isBlank())) {
@@ -113,11 +113,11 @@ public class Credential extends BaseEntity {
         }
     }
 
-    private static boolean allTextual(Object values, boolean requireNonEmpty) {
+    private static boolean allTextual(Object values) {
         if (!(values instanceof List<?> valueList)) {
             return false;
         }
-        if (requireNonEmpty && valueList.isEmpty()) {
+        if (valueList.isEmpty()) {
             return false;
         }
         for (Object value : valueList) {

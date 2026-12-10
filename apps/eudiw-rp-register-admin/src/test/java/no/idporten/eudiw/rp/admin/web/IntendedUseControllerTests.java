@@ -216,7 +216,8 @@ class IntendedUseControllerTests {
         private final UUID intendedUseId = new UUID(0, 2170);
         private final RelyingPartyResource.IntendedUseDetails intendedUse =
             new RelyingPartyResource.IntendedUseDetails(intendedUseId, "urn:test:age-verification",
-                "2026-01-01", null, List.of(), List.of(),
+                "2026-01-01", null,
+                List.of(new RelyingPartyResource.MultiLangStringDetails("en", "Verify age")), List.of(),
                 List.of(new RelyingPartyResource.CredentialDetails("dc+sd-jwt", Map.of(), List.of(), "Test")));
 
         @BeforeEach
@@ -238,7 +239,7 @@ class IntendedUseControllerTests {
             mockMvc.perform(request).andExpectAll(status().is3xxRedirection(),
                 redirectedUrl("/relying-parties/" + registration.relyingPartyId() + "/services/"
                     + registration.relyingPartyServiceId() + "?returnUrl=%2Fsearch%3Forgno%3D" + registration.orgno()),
-                flash().attribute("intendedUseSuccess", "Føremålet «Test» er revokert."));
+                flash().attribute("intendedUseSuccess", "Føremålet «Verify age» er revokert."));
             verify(relyingPartiesService).revokeIntendedUse(registration.relyingPartyServiceId(), intendedUseId);
         }
 

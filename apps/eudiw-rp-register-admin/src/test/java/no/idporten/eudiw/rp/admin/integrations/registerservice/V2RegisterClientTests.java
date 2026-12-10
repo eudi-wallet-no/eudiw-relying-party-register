@@ -679,7 +679,8 @@ class V2RegisterClientTests {
         form.setPrivacyPolicyUri("https://example.org/privacy");
         form.getCredentials().add(new IntendedUseForm.Credential(
             "Norsk ID-bevis", "urn:example:norsk-id",
-            "[\"items\",0,null,2147483648,9223372036854775808,\" name \u2028 \"]\n[\"age\"]"));
+            "[\"items\",0,null,2147483648,9223372036854775808,\" name \u2028 \"]\n[\"age\"]",
+            "dc+sd-jwt", null));
         form.getCredentials().add(new IntendedUseForm.Credential(
             "Driving licence",
             null,

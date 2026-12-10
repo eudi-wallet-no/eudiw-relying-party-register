@@ -16,7 +16,6 @@ import no.eudiw.rp.register.api.v2.endpoints.entities.CreateIntendedUseRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.CreateInstanceRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.CreateRelyingPartyRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.EntitlementsResponse;
-import no.eudiw.rp.register.api.v2.endpoints.entities.IntendedUseReplacementResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.IntendedUseResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyInformationRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.IssuerCertificateRequest;
@@ -72,7 +71,6 @@ public class V2ResourcesEndpoint {
     private static final String AUDIT_RELYING_PARTY_INSTANCE_UPDATED = "V2-RELYING-PARTY-INSTANCE-UPDATED";
     private static final String AUDIT_INTENDED_USE_CREATED = "V2-INTENDED-USE-CREATED";
     private static final String AUDIT_INTENDED_USE_REVOKED = "V2-INTENDED-USE-REVOKED";
-    private static final String AUDIT_INTENDED_USE_REPLACED = "V2-INTENDED-USE-REPLACED";
     private static final String AUDIT_ACCESS_CERTIFICATE_CREATED = "V2-ACCESS-CERTIFICATE-CREATED";
     private static final String AUDIT_ISSUER_CERTIFICATE_CREATED = "V2-ISSUER-CERTIFICATE-CREATED";
     private static final String AUDIT_ACCESS_CERTIFICATE_REVOKED = "V2-ACCESS-CERTIFICATE-REVOKED";
@@ -388,20 +386,6 @@ public class V2ResourcesEndpoint {
         @Valid @RequestBody CreateIntendedUseRequest request
     ) {
         return ResponseEntity.ok(v2ApiService.createIntendedUse(relyingPartyServiceId, request));
-    }
-
-    @Operation(summary = "Replace an IntendedUse snapshot")
-    @Audit(auditId = AUDIT_INTENDED_USE_REPLACED)
-    @PostMapping(path = "/services/{serviceId}/intended-uses/{id}/replace",
-        consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<IntendedUseReplacementResponse> replaceIntendedUse(
-        @Parameter(description = "Owning RelyingPartyService identifier")
-        @PathVariable("serviceId") UUID relyingPartyServiceId,
-        @Parameter(description = "IntendedUse identifier to replace")
-        @PathVariable UUID id,
-        @Valid @RequestBody CreateIntendedUseRequest request
-    ) {
-        return ResponseEntity.ok(v2ApiService.replaceIntendedUse(relyingPartyServiceId, id, request));
     }
 
     @Operation(summary = "Revoke an IntendedUse snapshot")
