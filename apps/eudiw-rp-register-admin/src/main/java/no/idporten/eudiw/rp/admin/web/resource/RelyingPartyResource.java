@@ -70,9 +70,6 @@ public record RelyingPartyResource(
     UUID relyingPartyServiceId
 ) {
 
-    /**
-     * The registration is revoked. The top-level {@code revokedAt} is the relying-party instance's revocation date.
-     */
     public boolean revoked() {
         return revokedAt != null;
     }
