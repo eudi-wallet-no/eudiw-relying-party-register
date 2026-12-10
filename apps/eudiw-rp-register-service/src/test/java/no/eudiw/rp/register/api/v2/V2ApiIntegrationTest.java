@@ -96,7 +96,7 @@ class V2ApiIntegrationTest {
          "isIntermediary":false}
         """;
     private static final String RELYING_PARTY_INSTANCE = """
-        {"relyingPartyEntitlements":[],"relyingPartyEaas":[]}
+        {"relyingPartyEntitlements":[]}
         """;
     private static final String PRIVACY_STATEMENT_TYPE = "http://data.europa.eu/eudi/policy/privacy-statement";
     private static final String INTENDED_USE = """
@@ -164,13 +164,22 @@ class V2ApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("Should return 404 for the removed EAA instance route")
+    void shouldReturnNotFoundForRemovedEaaInstanceRoute() throws Exception {
+        String path = "/v2/instances/" + UUID.randomUUID() + "/eaas";
+
+        request(patch(path)).andExpect(status().isNotFound())
+            .andExpect(result -> assertInstanceOf(NoResourceFoundException.class, result.getResolvedException()));
+    }
+
+    @Test
     @DisplayName("Should return issuer URLs with batched queries for instance search")
     void shouldReturnIssuerUrlsWithBatchedQueriesForInstanceSearch() throws Exception {
         String role = " urn:example:Issuer ";
         List<WalletRelyingPartyService> services = new ArrayList<>();
         for (int index = 0; index < 100; index++) {
             var instance = EntityGenerator.generateRelyingPartyInstance(
-                "Batch service " + index, List.of(new RelyingPartyEntitlement(role)), List.of(), List.of());
+                "Batch service " + index, List.of(new RelyingPartyEntitlement(role)), List.of());
             var service = instance.getWalletRelyingPartyService();
 
             if (index % 2 == 0) {
@@ -320,7 +329,6 @@ class V2ApiIntegrationTest {
             () -> assertEquals("Test service", firstInstance.get("serviceTradeName").asString()),
             () -> assertEquals(entitlement,
                 firstInstance.at("/relyingPartyEntitlements/0/entitlement").asString()),
-            () -> assertTrue(firstInstance.get("relyingPartyEaas").isEmpty()),
             () -> assertNotEquals(firstInstance.get("id"), secondInstance.get("id")),
             () -> assertEquals(1, relyingPartyRepository.count()),
             () -> assertEquals(2, relyingPartyServiceRepository.count()),
@@ -837,8 +845,6 @@ class V2ApiIntegrationTest {
         request(patch(registration.relyingPartyServicePath() + "/credential-issuer-urls"), "[]")
             .andExpect(status().isBadRequest());
         request(put(registration.relyingPartyInstancePath()), RELYING_PARTY_INSTANCE).andExpect(status().isBadRequest());
-        request(patch(registration.relyingPartyInstancePath() + "/eaas"), "{\"relyingPartyEaas\":[]}")
-            .andExpect(status().isBadRequest());
         request(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}")
             .andExpect(status().isBadRequest());
 
@@ -875,8 +881,6 @@ class V2ApiIntegrationTest {
         request(patch(registration.relyingPartyServicePath() + "/credential-issuer-urls"), "[]")
             .andExpect(status().isBadRequest());
         request(put(registration.relyingPartyInstancePath()), RELYING_PARTY_INSTANCE).andExpect(status().isBadRequest());
-        request(patch(registration.relyingPartyInstancePath() + "/eaas"), "{\"relyingPartyEaas\":[]}")
-            .andExpect(status().isBadRequest());
         request(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}")
             .andExpect(status().isBadRequest());
 
@@ -894,15 +898,19 @@ class V2ApiIntegrationTest {
         JsonNode before = read(get(registration.relyingPartyInstancePath()));
 
         request(put(registration.relyingPartyInstancePath()), RELYING_PARTY_INSTANCE).andExpect(status().isBadRequest());
-        request(patch(registration.relyingPartyInstancePath() + "/eaas"), "{\"relyingPartyEaas\":[]}")
-            .andExpect(status().isBadRequest());
         request(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}")
             .andExpect(status().isBadRequest());
-        read(patch(siblingPath + "/eaas"),
-            "{\"relyingPartyEaas\":[{\"namespace\":\"example\",\"intent\":\"read\"}]}");
+        String siblingRole = "urn:test:sibling-role:" + UUID.randomUUID();
+        String siblingUrl = "https://sibling.example.test/Issuer";
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(siblingRole, true, "Issuer", "test-ca"));
+        registerServiceEntitlements(registration, siblingRole);
+        setServiceIssuerUrl(registration, siblingRole, siblingUrl);
+        read(patch(siblingPath + "/entitlements"),
+            "{\"relyingPartyEntitlements\":[{\"entitlement\":\"" + siblingRole + "\","
+                + "\"credentialIssuerUrl\":\"" + siblingUrl + "\"}]}");
 
         assertEquals(before, read(get(registration.relyingPartyInstancePath())));
-        assertEquals("read", read(get(siblingPath)).at("/relyingPartyEaas/0/intent").asString());
+        assertEquals(siblingUrl, read(get(siblingPath)).at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
     }
 
     @Test
@@ -912,9 +920,7 @@ class V2ApiIntegrationTest {
         read(put(registration.relyingPartyPath()), RELYING_PARTY);
         read(put(registration.relyingPartyPath()), RELYING_PARTY.replace("Legal name", "Changed legal name"));
         read(put(registration.relyingPartyServicePath()), RELYING_PARTY_SERVICE.replace("service-1", "service-2"));
-        read(put(registration.relyingPartyInstancePath()), """
-            {"relyingPartyEntitlements":[],"relyingPartyEaas":[{"namespace":"example","intent":"read"}]}
-            """);
+        read(put(registration.relyingPartyInstancePath()), RELYING_PARTY_INSTANCE);
 
         JsonNode relyingParty = read(get(registration.relyingPartyPath()));
         JsonNode relyingPartyService = read(get(registration.relyingPartyServicePath()));
@@ -926,7 +932,7 @@ class V2ApiIntegrationTest {
         assertEquals(registration.relyingPartyInstanceId(), relyingPartyService.at("/instanceIds/0").asString());
         assertEquals(intendedUse.get("id"), relyingPartyService.at("/intendedUseIds/0"));
         assertFalse(relyingPartyService.has("activeIntendedUseCount"));
-        assertEquals("read", relyingPartyInstance.at("/relyingPartyEaas/0/intent").asString());
+        assertTrue(relyingPartyInstance.get("relyingPartyEntitlements").isEmpty());
         assertEquals(registration.relyingPartyId(), relyingPartyInstance.get("partyId").asString());
         assertEquals(registration.relyingPartyServiceId(), relyingPartyInstance.get("serviceId").asString());
 
@@ -938,7 +944,7 @@ class V2ApiIntegrationTest {
         request(put(registration.relyingPartyInstancePath()), RELYING_PARTY_INSTANCE).andExpect(status().isBadRequest());
         assertEquals("contact@example.test", read(get(registration.relyingPartyPath())).at("/email/0").asString());
         assertEquals("service-2", read(get(registration.relyingPartyServicePath())).get("serviceIdentifier").asString());
-        assertEquals("read", read(get(registration.relyingPartyInstancePath())).at("/relyingPartyEaas/0/intent").asString());
+        assertTrue(read(get(registration.relyingPartyInstancePath())).get("relyingPartyEntitlements").isEmpty());
         assertFalse(read(get(registration.relyingPartyPath())).get("revokedAt").isNull());
         assertFalse(read(get(registration.relyingPartyServicePath())).get("active").asBoolean());
         assertFalse(read(get(registration.relyingPartyInstancePath())).get("active").asBoolean());
@@ -1054,10 +1060,11 @@ class V2ApiIntegrationTest {
             RELYING_PARTY_SERVICE.replace("https://example.test/support", "invalid URI"))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error_description").isNotEmpty());
         for (String content : List.of(
-            "{\"relyingPartyEntitlements\":null,\"relyingPartyEaas\":[]}",
-            "{\"relyingPartyEntitlements\":[{\"entitlement\":\"unknown\"},{\"entitlement\":\"unknown\"}],\"relyingPartyEaas\":[]}",
-            "{\"relyingPartyEntitlements\":[{\"entitlement\":\"unknown\"}],\"relyingPartyEaas\":[]}",
-            "{\"relyingPartyEntitlements\":[],\"relyingPartyEaas\":[],\"active\":false}")) {
+            "{\"relyingPartyEntitlements\":null}",
+            "{\"relyingPartyEntitlements\":[{\"entitlement\":\"unknown\"},{\"entitlement\":\"unknown\"}]}",
+            "{\"relyingPartyEntitlements\":[{\"entitlement\":\"unknown\"}]}",
+            "{\"relyingPartyEntitlements\":[],\"active\":false}",
+            "{\"relyingPartyEntitlements\":[],\"relyingPartyEaas\":[]}")) {
             request(put(registration.relyingPartyInstancePath()), content).andExpect(status().isBadRequest());
         }
         assertEquals(before, List.of(read(get(registration.relyingPartyPath())),
@@ -1198,47 +1205,58 @@ class V2ApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should change instance roles and EAA data without changing the other list")
-    void shouldChangeInstanceRolesAndEaasWithoutChangingOtherList() throws Exception {
+    @DisplayName("Should change instance entitlements without changing other instance data")
+    void shouldChangeInstanceEntitlementsWithoutChangingOtherData() throws Exception {
         Registration registration = createRegistration();
-        String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
+        String firstRole = "urn:test:issuer:" + UUID.randomUUID();
+        String secondRole = "urn:test:issuer:" + UUID.randomUUID();
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(firstRole, true, "Issuer", "test-ca"));
+        entitlementRepository.saveAndFlush(new Entitlement(secondRole, true, "Issuer", "test-ca"));
+        String firstUrl = "https://issuer.example.test/Issuer";
+        String secondUrl = "https://second.example.test/Issuer";
         String roles = """
-            {"relyingPartyEntitlements":[{"entitlement":"%s","credentialIssuerUrl":"https://issuer.example.test/Issuer"}]}
-            """.formatted(entitlementValue);
-        String eaas = """
-            {"relyingPartyEaas":[{"namespace":"example","intent":"read"}]}
+            {"relyingPartyEntitlements":[{"entitlement":"%s","credentialIssuerUrl":"%s"}]}
             """;
         String instancePath = registration.relyingPartyInstancePath();
-        registerServiceEntitlements(registration, entitlementValue);
-        setServiceIssuerUrl(registration, entitlementValue, "https://issuer.example.test/Issuer");
-        JsonNode registered = read(patch(instancePath + "/entitlements"), roles);
+        registerServiceEntitlements(registration, firstRole, secondRole);
+        setServiceIssuerUrl(registration, firstRole, firstUrl);
+        setServiceIssuerUrl(registration, secondRole, secondUrl);
+        read(post(registration.relyingPartyServicePath() + "/instances"),
+            roles.formatted(secondRole, secondUrl));
+        JsonNode registered = read(patch(instancePath + "/entitlements"), roles.formatted(firstRole, firstUrl));
+        assertEquals(firstUrl, registered.at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
 
-        JsonNode updatedEaas = read(patch(instancePath + "/eaas"), eaas);
-        assertEquals(registered.get("relyingPartyEntitlements"), updatedEaas.get("relyingPartyEntitlements"));
-        assertEquals("example", updatedEaas.at("/relyingPartyEaas/0/namespace").asString());
-        assertEquals("read", updatedEaas.at("/relyingPartyEaas/0/intent").asString());
+        String changedUrl = "https://changed.example.test/Issuer";
+        setServiceIssuerUrl(registration, firstRole, changedUrl);
+        JsonNode updated = read(patch(instancePath + "/entitlements"), roles.formatted(firstRole, changedUrl));
+        assertEquals(changedUrl, updated.at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
 
-        setServiceIssuerUrl(registration, entitlementValue, "https://changed.example.test/Issuer");
-        JsonNode updatedRoles = read(patch(instancePath + "/entitlements"),
-            roles.replace("https://issuer.example.test/Issuer", "https://changed.example.test/Issuer"));
-        assertEquals(updatedEaas.get("relyingPartyEaas"), updatedRoles.get("relyingPartyEaas"));
         JsonNode persisted = read(get(instancePath));
-        assertEquals("https://changed.example.test/Issuer", persisted.at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
-        assertEquals(updatedEaas.get("relyingPartyEaas"), persisted.get("relyingPartyEaas"));
+        assertEquals(firstRole, persisted.at("/relyingPartyEntitlements/0/entitlement").asString());
+        assertEquals(changedUrl, persisted.at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
         JsonNode details = read(get("/v2/registrations/" + registration.relyingPartyInstanceId()));
-        assertEquals(entitlementValue, details.at("/relyingPartyEntitlements/0/entitlement").asString());
-        assertEquals("https://changed.example.test/Issuer",
-            details.at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
-        assertEquals(persisted.get("relyingPartyEaas"), details.get("relyingPartyEaas"));
+        assertEquals(firstRole, details.at("/relyingPartyEntitlements/0/entitlement").asString());
+        assertEquals(changedUrl, details.at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
 
-        read(patch(instancePath + "/eaas"), "{\"relyingPartyEaas\":[]}");
-        assertTrue(read(get(instancePath)).get("relyingPartyEaas").isEmpty());
-        assertEquals(updatedRoles.get("relyingPartyEntitlements"), read(get(instancePath)).get("relyingPartyEntitlements"));
-        read(patch(instancePath + "/eaas"), eaas);
+        String siblingPath = siblingInstancePath(registration);
+        assertEquals(secondRole, read(get(siblingPath)).at("/relyingPartyEntitlements/0/entitlement").asString());
+        assertEquals(secondUrl, read(get(siblingPath)).at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
+
         read(patch(instancePath + "/entitlements"), "{\"relyingPartyEntitlements\":[]}");
         assertTrue(read(get(instancePath)).get("relyingPartyEntitlements").isEmpty());
-        assertEquals(updatedEaas.get("relyingPartyEaas"), read(get(instancePath)).get("relyingPartyEaas"));
+        assertEquals(secondRole, read(get(siblingPath)).at("/relyingPartyEntitlements/0/entitlement").asString());
+        assertEquals(secondUrl, read(get(siblingPath)).at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
+        request(get(registration.relyingPartyServicePath()))
+            .andExpect(jsonPath("$.entitlements.length()").value(2));
+    }
+
+    private String siblingInstancePath(Registration registration) throws Exception {
+        for (JsonNode instanceId : read(get(registration.relyingPartyServicePath())).get("instanceIds")) {
+            if (!instanceId.asString().equals(registration.relyingPartyInstanceId())) {
+                return "/v2/instances/" + instanceId.asString();
+            }
+        }
+        throw new IllegalStateException("No sibling instance found");
     }
 
     @Test
@@ -1258,79 +1276,68 @@ class V2ApiIntegrationTest {
         entitlementRepository.saveAndFlush(testEntitlement);
 
         read(patch(instancePath + "/entitlements"), roles);
-        read(patch(instancePath + "/eaas"), "{\"relyingPartyEaas\":[{\"namespace\":\"example\",\"intent\":\"read\"}]}");
         request(patch(instancePath + "/entitlements"),
             roles.replace("https://issuer.example.test", "https://changed.example.test"))
             .andExpect(status().isBadRequest());
 
         JsonNode persisted = read(get(instancePath));
         assertEquals("https://issuer.example.test", persisted.at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
-        assertEquals("example", persisted.at("/relyingPartyEaas/0/namespace").asString());
+        assertEquals(entitlementValue, persisted.at("/relyingPartyEntitlements/0/entitlement").asString());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"eaas", "entitlements"})
+    @Test
     @DisplayName("Should reject missing or null instance lists without deleting data")
-    void shouldRejectMissingOrNullInstanceListsWithoutDeletingData(String resource) throws Exception {
+    void shouldRejectMissingOrNullInstanceListsWithoutDeletingData() throws Exception {
         Registration registration = createRegistration();
-        read(patch(registration.relyingPartyInstancePath() + "/eaas"),
-            "{\"relyingPartyEaas\":[{\"namespace\":\"example\",\"intent\":\"read\"}]}");
+        String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
+        registerServiceEntitlements(registration, entitlementValue);
+        setServiceIssuerUrl(registration, entitlementValue, "https://issuer.example.test/Issuer");
+        read(patch(registration.relyingPartyInstancePath() + "/entitlements"),
+            "{\"relyingPartyEntitlements\":[{\"entitlement\":\"" + entitlementValue + "\"}]}");
         JsonNode before = read(get(registration.relyingPartyInstancePath()));
-        String field = resource.equals("eaas") ? "relyingPartyEaas" : "relyingPartyEntitlements";
 
-        for (String content : List.of("{}", "{\"" + field + "\":null}", "{\"" + field + "\":[null]}")) {
-            request(patch(registration.relyingPartyInstancePath() + "/" + resource), content)
+        for (String content : List.of("{}", "{\"relyingPartyEntitlements\":null}", "{\"relyingPartyEntitlements\":[null]}")) {
+            request(patch(registration.relyingPartyInstancePath() + "/entitlements"), content)
                 .andExpect(status().isBadRequest());
         }
         assertEquals(before, read(get(registration.relyingPartyInstancePath())));
     }
 
     @Test
-    @DisplayName("Should reject EAA entries without a namespace or intent")
-    void shouldRejectEaaEntriesWithoutNamespaceOrIntent() throws Exception {
-        Registration registration = createRegistration();
-        JsonNode before = read(get(registration.relyingPartyInstancePath()));
-
-        request(patch(registration.relyingPartyInstancePath() + "/eaas"),
-            "{\"relyingPartyEaas\":[{\"namespace\":\" \",\"intent\":\"read\"}]}")
-            .andExpect(status().isBadRequest());
-        request(patch(registration.relyingPartyInstancePath() + "/eaas"),
-            "{\"relyingPartyEaas\":[{\"namespace\":\"example\",\"intent\":\" \"}]}")
-            .andExpect(status().isBadRequest());
-        assertEquals(before, read(get(registration.relyingPartyInstancePath())));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"eaas", "entitlements"})
     @DisplayName("Should reject instance changes without authentication and changes for a missing instance")
-    void shouldRejectInstanceChangesWithoutAuthenticationAndChangesForMissingInstance(String resource) throws Exception {
+    void shouldRejectInstanceChangesWithoutAuthenticationAndChangesForMissingInstance() throws Exception {
         Registration registration = createRegistration();
-        String content = resource.equals("eaas") ? "{\"relyingPartyEaas\":[]}" : "{\"relyingPartyEntitlements\":[]}";
+        String content = "{\"relyingPartyEntitlements\":[]}";
+        String path = registration.relyingPartyInstancePath() + "/entitlements";
         JsonNode before = read(get(registration.relyingPartyInstancePath()));
 
-        mockMvc.perform(patch(registration.relyingPartyInstancePath() + "/" + resource)
+        mockMvc.perform(patch(path)
             .contentType(MediaType.APPLICATION_JSON).content(content)).andExpect(status().isUnauthorized());
-        mockMvc.perform(patch(registration.relyingPartyInstancePath() + "/" + resource)
+        mockMvc.perform(patch(path)
             .header("X-API-KEY", "invalid-api-key").contentType(MediaType.APPLICATION_JSON).content(content))
             .andExpect(status().isUnauthorized());
-        request(patch("/v2/instances/" + UUID.randomUUID() + "/" + resource), content)
+        request(patch("/v2/instances/" + UUID.randomUUID() + "/entitlements"), content)
             .andExpect(status().isNotFound());
         assertEquals(before, read(get(registration.relyingPartyInstancePath())));
     }
 
     @Test
-    @DisplayName("Should edit instance roles and EAA entries under a suspended service")
-    void shouldEditInstanceRolesAndEaasUnderASuspendedService() throws Exception {
+    @DisplayName("Should edit instance entitlements under a suspended service")
+    void shouldEditInstanceEntitlementsUnderASuspendedService() throws Exception {
         Registration registration = createRegistration();
+        String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
+        registerServiceEntitlements(registration, entitlementValue);
+        setServiceIssuerUrl(registration, entitlementValue, "https://issuer.example.test/Issuer");
         request(patch(registration.relyingPartyServicePath() + "/deactivate"))
             .andExpect(status().isNoContent());
-        read(patch(registration.relyingPartyInstancePath() + "/eaas"),
-            "{\"relyingPartyEaas\":[{\"namespace\":\"example\",\"intent\":\"read\"}]}");
-        read(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}");
+        read(patch(registration.relyingPartyInstancePath() + "/entitlements"),
+            "{\"relyingPartyEntitlements\":[{\"entitlement\":\"" + entitlementValue + "\"}]}");
 
         JsonNode instance = read(get(registration.relyingPartyInstancePath()));
         assertTrue(instance.get("active").asBoolean());
-        assertEquals("example", instance.at("/relyingPartyEaas/0/namespace").asString());
+        assertEquals(entitlementValue, instance.at("/relyingPartyEntitlements/0/entitlement").asString());
         assertFalse(read(get(registration.relyingPartyServicePath())).get("active").asBoolean());
     }
 
@@ -1344,8 +1351,7 @@ class V2ApiIntegrationTest {
         registerServiceEntitlements(registration, entitlementValue);
         setServiceIssuerUrl(registration, entitlementValue, "https://issuer.example.test/original");
         String content = objectMapper.writeValueAsString(Map.of(
-            "relyingPartyEntitlements", List.of(Map.of("entitlement", entitlementValue, "credentialIssuerUrl", issuerUrl)),
-            "relyingPartyEaas", List.of()));
+            "relyingPartyEntitlements", List.of(Map.of("entitlement", entitlementValue, "credentialIssuerUrl", issuerUrl))));
         JsonNode before = read(get(registration.relyingPartyInstancePath()));
 
         request(post(registration.relyingPartyServicePath() + "/instances"), content)
@@ -1372,8 +1378,7 @@ class V2ApiIntegrationTest {
         String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
         testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
         String content = """
-            {"relyingPartyEntitlements":[{"entitlement":"%s","credentialIssuerUrl":"https://issuer.example.test/Issuer"}],
-             "relyingPartyEaas":[]}
+            {"relyingPartyEntitlements":[{"entitlement":"%s","credentialIssuerUrl":"https://issuer.example.test/Issuer"}]}
             """.formatted(entitlementValue);
 
         registerServiceEntitlements(registration, entitlementValue);
@@ -1396,7 +1401,7 @@ class V2ApiIntegrationTest {
     void shouldReturnPreviouslyStoredHttpIssuerUrls() throws Exception {
         String role = "urn:test:issuer:" + UUID.randomUUID();
         var instance = EntityGenerator.generateRelyingPartyInstance(
-            "Legacy issuer", List.of(new RelyingPartyEntitlement(role)), List.of(), List.of());
+            "Legacy issuer", List.of(new RelyingPartyEntitlement(role)), List.of());
         var service = instance.getWalletRelyingPartyService();
         service.setCredentialIssuerUrl(role, "http://issuer.example.test");
         relyingPartyRepository.saveAndFlush(new WalletRelyingParty(
@@ -1408,8 +1413,8 @@ class V2ApiIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    @DisplayName("Should preserve certificates and their entitlement when EAA entries or issuer URLs change")
-    void shouldPreserveCertificatesAndTheirEntitlementWhenEaasOrIssuerUrlsChange(boolean revoked) throws Exception {
+    @DisplayName("Should preserve certificates and their entitlement when issuer URLs change")
+    void shouldPreserveCertificatesAndTheirEntitlementWhenIssuerUrlsChange(boolean revoked) throws Exception {
         Registration registration = createRegistration();
         String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
         testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
@@ -1435,8 +1440,7 @@ class V2ApiIntegrationTest {
         assertEquals(1, issuerCertificates.get("certificates").size());
         assertEquals(1, accessCertificates.get("certificates").size());
         String content = """
-            {"relyingPartyEntitlements":[{"entitlement":"%s","credentialIssuerUrl":"https://issuer.example.test"}],
-             "relyingPartyEaas":[{"namespace":"example","intent":"read"}]}
+            {"relyingPartyEntitlements":[{"entitlement":"%s","credentialIssuerUrl":"https://issuer.example.test"}]}
             """.formatted(entitlementValue);
 
         read(put(registration.relyingPartyInstancePath()), content);
@@ -1448,8 +1452,6 @@ class V2ApiIntegrationTest {
             content.replace("https://issuer.example.test", "https://changed.example.test"));
         assertEquals("https://changed.example.test",
             changed.get("relyingPartyEntitlements").get(0).get("credentialIssuerUrl").asText());
-        read(patch(registration.relyingPartyInstancePath() + "/eaas"),
-            "{\"relyingPartyEaas\":[{\"namespace\":\"changed\",\"intent\":\"verify\"}]}");
         String roles = """
             {"relyingPartyEntitlements":[{"entitlement":"%s","credentialIssuerUrl":"https://separate.example.test"}]}
             """.formatted(entitlementValue);
@@ -1462,8 +1464,7 @@ class V2ApiIntegrationTest {
             roles.replace("\"https://separate.example.test\"", "null"));
 
         JsonNode persisted = read(get(registration.relyingPartyInstancePath()));
-        assertEquals("changed", persisted.at("/relyingPartyEaas/0/namespace").asString());
-        assertEquals("verify", persisted.at("/relyingPartyEaas/0/intent").asString());
+        assertEquals(entitlementValue, persisted.at("/relyingPartyEntitlements/0/entitlement").asString());
         assertTrue(persisted.at("/relyingPartyEntitlements/0/credentialIssuerUrl").isNull());
         var persistedInstance = relyingPartyInstanceRepository.findById(instance.getId()).orElseThrow();
         var persistedEntitlement = persistedInstance.getRelyingPartyEntitlement(entitlementValue).orElseThrow();
@@ -1489,7 +1490,7 @@ class V2ApiIntegrationTest {
             testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlement, true, "Issuer", "test-ca"));
             registerServiceEntitlements(registration, entitlement);
             read(put(registration.relyingPartyInstancePath()), """
-                {"relyingPartyEntitlements":[{"entitlement":"%s"}],"relyingPartyEaas":[]}
+                {"relyingPartyEntitlements":[{"entitlement":"%s"}]}
                 """.formatted(entitlement));
             String csr = PKCS10CertificationRequestConverter.convert(CertificatesGenerator.generatePKCS10Csr());
             content = objectMapper.writeValueAsString(resource.endsWith("issuer")
@@ -1780,8 +1781,7 @@ class V2ApiIntegrationTest {
 
         String path = registration.relyingPartyInstancePath();
         String update = """
-            {"relyingPartyEntitlements":[{"entitlement":"%s"%s}],
-             "relyingPartyEaas":[{"namespace":"changed","intent":"verify"}]}
+            {"relyingPartyEntitlements":[{"entitlement":"%s"%s}]}
             """;
         JsonNode before = read(get(path));
 
@@ -1822,8 +1822,7 @@ class V2ApiIntegrationTest {
             "[{\"entitlement\":\"" + entitlement + " \",\"credentialIssuerUrl\":\"https://space.example.test/Issuer\"}]")
             .andExpect(status().isBadRequest());
         read(patch(registration.relyingPartyInstancePath() + "/entitlements"), roles);
-        JsonNode second = read(post(registration.relyingPartyServicePath() + "/instances"),
-            roles.replace("}]}", "}],\"relyingPartyEaas\":[{\"namespace\":\"separate\",\"intent\":\"read\"}]}"));
+        JsonNode second = read(post(registration.relyingPartyServicePath() + "/instances"), roles);
         String secondPath = "/v2/instances/" + second.get("id").asString();
         assertEquals(issuerUrl, second.at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
         JsonNode registry = read(get("/v2/credential-issuers"));
@@ -1832,7 +1831,7 @@ class V2ApiIntegrationTest {
         assertFalse(registry.toString().contains("space.example.test"));
         request(post(registration.relyingPartyServicePath() + "/instances"),
             "{\"relyingPartyEntitlements\":[{\"entitlement\":\"" + entitlement
-                + "\",\"credentialIssuerUrl\":\"https://stale.example.test\"}],\"relyingPartyEaas\":[]}")
+                + "\",\"credentialIssuerUrl\":\"https://stale.example.test\"}]}")
             .andExpect(status().isBadRequest());
         assertEquals(2, read(get(registration.relyingPartyServicePath())).get("instanceIds").size());
         request(patch(registration.relyingPartyInstancePath() + "/revoke")).andExpect(status().isNoContent());
@@ -1842,7 +1841,6 @@ class V2ApiIntegrationTest {
         setServiceIssuerUrl(registration, entitlement, "https://changed.example.test/Issuer");
         assertEquals("https://changed.example.test/Issuer", read(get(secondPath))
             .at("/relyingPartyEntitlements/0/credentialIssuerUrl").asString());
-        assertEquals("separate", read(get(secondPath)).at("/relyingPartyEaas/0/namespace").asString());
 
         Registration otherService = createRegistration();
         registerServiceEntitlements(otherService, entitlement);
@@ -1911,11 +1909,10 @@ class V2ApiIntegrationTest {
         JsonNode instanceBefore = read(get(registration.relyingPartyInstancePath()));
         assertTrue(serviceBefore.get("entitlements").isEmpty());
         String roles = "{\"relyingPartyEntitlements\":[{\"entitlement\":\"" + role + "\"}]}";
-        String choices = "{\"relyingPartyEntitlements\":[{\"entitlement\":\"" + role + "\"}],\"relyingPartyEaas\":[]}";
 
         for (var write : List.of(post(registration.relyingPartyServicePath() + "/instances"),
             put(registration.relyingPartyInstancePath()))) {
-            request(write, choices).andExpect(status().isBadRequest())
+            request(write, roles).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error_description", org.hamcrest.Matchers.containsString("role is not on the service")));
         }
         request(patch(registration.relyingPartyInstancePath() + "/entitlements"), roles)

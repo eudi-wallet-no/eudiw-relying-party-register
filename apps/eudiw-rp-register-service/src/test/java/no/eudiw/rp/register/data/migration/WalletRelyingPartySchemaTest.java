@@ -298,7 +298,7 @@ class WalletRelyingPartySchemaTest {
             """);
         var certificatesBefore = jdbc.queryForList("SELECT * FROM relying_party_certificates");
 
-        assertEquals(1, flyway.migrate().migrationsExecuted);
+        assertEquals(2, flyway.migrate().migrationsExecuted);
 
         assertEquals(2, jdbc.queryForObject(
             "SELECT COUNT(*) FROM relying_party_instance WHERE revoked_at IS NULL", Integer.class));
@@ -337,7 +337,7 @@ class WalletRelyingPartySchemaTest {
             """);
         var certificatesBefore = jdbc.queryForList("SELECT * FROM relying_party_certificates");
 
-        assertEquals(1, flyway.migrate().migrationsExecuted);
+        assertEquals(2, flyway.migrate().migrationsExecuted);
 
         assertNull(jdbc.queryForObject(
             "SELECT revoked_at FROM relying_party_instance WHERE id = 'instance'", LocalDate.class));
@@ -399,10 +399,6 @@ class WalletRelyingPartySchemaTest {
                 VALUES (?, ?, ?)
                 """, service, service, service);
             jdbc.update("""
-                INSERT INTO relying_party_eaa (id, relying_party_instance_id, namespace, intent)
-                VALUES (?, ?, 'namespace', 'intent')
-                """, service, service);
-            jdbc.update("""
                 INSERT INTO relying_party_certificates
                     (id, type, relying_party_instance_id, entitlement_id, issuer, ca_id, certificate_pem,
                      subject_dn, serial_no)
@@ -433,7 +429,7 @@ class WalletRelyingPartySchemaTest {
         List<String> tables = List.of(
             "wallet_relying_party", "legal_person", "wallet_relying_party_service",
             "relying_party_instance", "wallet_relying_party_service_entitlement", "relying_party_entitlement",
-            "relying_party_eaa", "relying_party_certificates", "wallet_relying_party_service_intended_use",
+            "relying_party_certificates", "wallet_relying_party_service_intended_use",
             "wallet_relying_party_service_intended_use_credential", "wallet_relying_party_service_provided_attestation");
         Map<String, List<Map<String, Object>>> retainedRows = new LinkedHashMap<>();
         for (String table : tables) {

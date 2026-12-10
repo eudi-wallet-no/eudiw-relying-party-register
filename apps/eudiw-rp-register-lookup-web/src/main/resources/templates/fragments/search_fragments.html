@@ -96,8 +96,7 @@
     </dialog>
 </form>
 
-<div th:fragment="results_table_fragment(credentialsByType)">
-    <!--/*@thymesVar id="credentialsByType" type="java.util.Map<String, no.idporten.eudiw.rp.register.lookup.web.resource.credentials.CredentialResource>"*/-->
+<div th:fragment="results_table_fragment">
     <div th:with="resultsPage=${resultsPageAttr},
                   activeFilters=${#lists.size(searchFormAttr.getRequiredEntitlements()) + (searchFormAttr.hideSyntheticOrgnos ? 1 : 0)},
                   currentOrdering=${orderingAttr},
@@ -132,7 +131,6 @@
                         </a>
                     </th>
                     <th>Roller</th>
-                    <th>Bevistypar</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -153,22 +151,6 @@
                         <ul class="lookup-results__list">
                             <li th:each="e : ${rp.relyingPartyEntitlements()}"
                                 th:text="${e.displayName}"></li>
-                        </ul>
-                    </td>
-                    <td>
-                        <ul class="lookup-results__list">
-                            <li th:each="eaa : ${rp.relyingPartyEaas()}"
-                                th:with="credential=${credentialsByType.get(eaa.namespace)}">
-                                <a th:if="${credential != null}"
-                                   th:href="@{/credential
-                                                (issuer=${credential.getIssuer()},
-                                                 config-id=${credential.getConfigurationId()})}"
-                                   class="ds-link"
-                                   th:text="${credential.getCredentialTypeDisplayName('no')}"
-                                   th:title="${credential.getCredentialTypeDescription('no')}">
-                                </a>
-                                <span th:unless="${credential != null}" th:text="${eaa.namespace}"></span>
-                            </li>
                         </ul>
                     </td>
                 </tr>

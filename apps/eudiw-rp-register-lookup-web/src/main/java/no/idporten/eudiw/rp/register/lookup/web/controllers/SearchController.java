@@ -4,12 +4,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import no.idporten.eudiw.rp.register.lookup.service.RelyingPartiesService;
-import no.idporten.eudiw.rp.register.lookup.service.credentialsservice.CredentialsService;
 import no.idporten.eudiw.rp.register.lookup.web.form.SearchForm;
 import no.idporten.eudiw.rp.register.lookup.web.resource.PagedResponse;
 import no.idporten.eudiw.rp.register.lookup.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.SearchRelyingPartyResource;
-import no.idporten.eudiw.rp.register.lookup.web.resource.credentials.CredentialResource;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,9 +16,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 @Slf4j
@@ -30,7 +25,6 @@ public class SearchController {
 
     public static final String searchFormAttrId = "searchFormAttr";
     public static final String resultsPageAttrId = "resultsPageAttr";
-    public static final String credentialsByTypeAttrId = "credentialsByTypeAttr";
     public static final String numPagesAttrId = "numPagesAttr";
     public static final String currentPageNumAttrId = "currentPageNumAttr";
     public static final String totalElementsAttrId = "totalElementsAttr";
@@ -38,7 +32,6 @@ public class SearchController {
     public static final String paginationWindowAttrId = "paginationWindowAttr";
 
     private final RelyingPartiesService relyingPartiesService;
-    private final CredentialsService credentialsService;
 
     @GetMapping("/relying-parties")
     public ModelAndView searchGet(
@@ -48,7 +41,6 @@ public class SearchController {
         @RequestParam(value = "sort", defaultValue = SearchRelyingPartyResource.DEFAULT_ORDERING) String ordering) {
 
         ModelAndView mav = new ModelAndView("search_view", searchFormAttrId, searchForm);
-        mav.addObject(credentialsByTypeAttrId, credentialsByType());
 
         if (bindingResult.hasErrors()) {
             mav.addObject(resultsPageAttrId, List.of());
@@ -89,15 +81,5 @@ public class SearchController {
                      : numPages - windowSize + 1;
         int hi = lo + windowSize;
         return IntStream.range(lo, hi).toArray();
-    }
-
-    private Map<String, CredentialResource> credentialsByType() {
-        return credentialsService.getAvailableCredentials()
-                                 .credentials()
-                                 .stream()
-                                 .collect(Collectors.toMap(
-                                     CredentialResource::getCredentialType,
-                                     Function.identity(),
-                                     (first, _) -> first));
     }
 }

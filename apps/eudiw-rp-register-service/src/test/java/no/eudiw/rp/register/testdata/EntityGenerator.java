@@ -3,7 +3,6 @@ package no.eudiw.rp.register.testdata;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import no.eudiw.rp.register.domain.certificates.AccessCertificate;
-import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEaa;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEntitlement;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 
@@ -47,7 +46,6 @@ public class EntityGenerator extends TestDataGenerator {
         RelyingPartyInstance instance = generateRelyingPartyInstance(
             generateName(),
             sampleRelyingPartyEntitlements(),
-            generateListBy(EntityGenerator::generateEaa),
             // NOTE: certificates are very expensive to generate, so no
             // certificates by default.
             new ArrayList<>()
@@ -72,10 +70,9 @@ public class EntityGenerator extends TestDataGenerator {
     public static RelyingPartyInstance generateRelyingPartyInstance(
         String tradeName,
         List<RelyingPartyEntitlement> entitlements,
-        List<RelyingPartyEaa> eaas,
         List<AccessCertificate> certificates
     ) {
-        RelyingPartyInstance instance = new RelyingPartyInstance(entitlements, eaas, certificates);
+        RelyingPartyInstance instance = new RelyingPartyInstance(entitlements, certificates);
         new WalletRelyingPartyService(tradeName, null, List.of(instance));
         return instance;
     }
@@ -97,10 +94,6 @@ public class EntityGenerator extends TestDataGenerator {
             .toList();
     }
 
-    public static RelyingPartyEaa generateEaa() {
-        return new RelyingPartyEaa("namespace-" + generateName(),
-                                   "intent-" + generateName());
-    }
     public static AccessCertificate generateCertificate() {
         try {
             return new AccessCertificate("access", CertificatesGenerator.generateX509Certificate(), null);

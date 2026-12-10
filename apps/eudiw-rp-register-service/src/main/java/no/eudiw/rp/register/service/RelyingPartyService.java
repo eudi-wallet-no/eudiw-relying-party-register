@@ -5,7 +5,6 @@ import no.eudiw.rp.register.domain.Entitlement;
 import no.eudiw.rp.register.domain.IntendedUse;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
-import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEaa;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEntitlement;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 import no.eudiw.rp.register.repository.EntitlementRepository;
@@ -44,11 +43,10 @@ public class RelyingPartyService {
     public RelyingPartyInstance createRelyingParty(
         String orgno,
         String serviceTradeName,
-        List<RelyingPartyEntitlement> entitlements,
-        List<RelyingPartyEaa> eaas
+        List<RelyingPartyEntitlement> entitlements
     ) {
-        if (entitlements == null || eaas == null) {
-            throw new BadRequestException("Entitlements and EAAs should be empty if none exists");
+        if (entitlements == null) {
+            throw new BadRequestException("Entitlements must be an empty list when none exist");
         }
         entitlementCheck(entitlements);
 
@@ -61,7 +59,7 @@ public class RelyingPartyService {
         }
 
         RelyingPartyInstance relyingPartyInstance =
-            new RelyingPartyInstance(entitlements, eaas, new ArrayList<>());
+            new RelyingPartyInstance(entitlements, new ArrayList<>());
         WalletRelyingPartyService walletService =
             new WalletRelyingPartyService(serviceTradeName, walletRelyingParty, List.of(relyingPartyInstance));
 

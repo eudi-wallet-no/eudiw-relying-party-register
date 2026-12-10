@@ -35,14 +35,6 @@ public class ResourceGenerator extends TestDataGenerator {
             EXAMPLE_ENTITLEMENTS.get(rng.nextInt(0, EXAMPLE_ENTITLEMENTS.size())));
     }
 
-    public static RelyingPartyEaaResource generateRelyingPartyEaaResource() {
-        return new RelyingPartyEaaResource(
-            generateRandomString(5, 20),
-            generateRandomString(5, 20)
-        );
-    }
-
-
     public static RelyingPartyResource generateRelyingPartyResource() {
         long timeNow = Instant.now().toEpochMilli();
         return new RelyingPartyResource(
@@ -52,7 +44,6 @@ public class ResourceGenerator extends TestDataGenerator {
             generateName(),
             generateBoolean(),
             generateListBy(ResourceGenerator::generateRelyingPartyEntitlementResource),
-            generateListBy(ResourceGenerator::generateRelyingPartyEaaResource),
             timeNow,
             timeNow,
             UUID.randomUUID(),

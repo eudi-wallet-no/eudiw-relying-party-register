@@ -36,9 +36,6 @@ public record RelyingPartyResource(
     @JsonProperty(value = "relying_party_entitlements", required = true)
     List<RelyingPartyEntitlementResource> relyingPartyEntitlements,
 
-    @JsonProperty(value = "relying_party_eaas", required = true)
-    List<RelyingPartyEaaResource> relyingPartyEaas,
-
     @JsonProperty(value = "access_certificates", required = true)
     List<RelyingPartyCertificateResource> accessCertificates,
 

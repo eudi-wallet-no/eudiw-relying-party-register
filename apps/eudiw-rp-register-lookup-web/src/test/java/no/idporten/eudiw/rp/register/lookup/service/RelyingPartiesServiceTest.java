@@ -265,7 +265,6 @@ public class RelyingPartiesServiceTest {
                   "relyingPartyEntitlements": [
                     {"entitlement": "https://uri.etsi.org/19475/Entitlement/Service_Provider"}
                   ],
-                  "relyingPartyEaas": [{"namespace": "test-namespace", "intent": "test-intent"}],
                   "createdMs": 1736899200000,
                   "lastUpdatedMs": 1736899200000,
                   "%s": "%s"

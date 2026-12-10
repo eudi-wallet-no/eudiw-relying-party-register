@@ -1579,7 +1579,7 @@ class WrpByIdentifierIntegrationTest {
         RelyingPartyInstance firstActiveInstance = new RelyingPartyInstance(List.of(
             new RelyingPartyEntitlement("urn:example:shared"),
             new RelyingPartyEntitlement("urn:example:first")
-        ), List.of(), List.of());
+        ), List.of());
         WalletRelyingPartyService service = new WalletRelyingPartyService("Service", relyingParty, List.of(firstActiveInstance));
         relyingParty.getServices().add(service);
         service.setEntitlements(List.of("urn:example:shared", "urn:example:first", "urn:example:second",
@@ -1836,7 +1836,6 @@ class WrpByIdentifierIntegrationTest {
     private RelyingPartyInstance instanceWithEntitlements(String... entitlements) {
         return new RelyingPartyInstance(
             Arrays.stream(entitlements).map(RelyingPartyEntitlement::new).toList(),
-            List.of(),
             List.of()
         );
     }

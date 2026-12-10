@@ -69,7 +69,7 @@ class CertificateRevocationTransactionTest {
     void setUp() {
         walletRelyingParties.deleteAll();
         var entitlement = new RelyingPartyEntitlement("test-entitlement");
-        relyingParty = EntityGenerator.generateRelyingPartyInstance("Trade name", List.of(entitlement), List.of(), List.of());
+        relyingParty = EntityGenerator.generateRelyingPartyInstance("Trade name", List.of(entitlement), List.of());
         accessCertificate = new AccessCertificate(
             "access-ca", CertificatesGenerator.generateX509Certificate(), relyingParty);
         issuerCertificate = new IssuerCertificate(

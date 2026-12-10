@@ -87,7 +87,7 @@ class V2IssuerCertificateIntegrationTest {
         String entitlement, String expectedCaId
     ) throws Exception {
         var instance = new RelyingPartyInstance(
-            List.of(new RelyingPartyEntitlement(entitlement)), List.of(), List.of());
+            List.of(new RelyingPartyEntitlement(entitlement)), List.of());
         var service = new WalletRelyingPartyService("Service", null, List.of(instance));
         service.setEntitlements(List.of(entitlement));
         var party = walletRelyingPartyRepository.saveAndFlush(new WalletRelyingParty(
@@ -136,7 +136,7 @@ class V2IssuerCertificateIntegrationTest {
     ) throws Exception {
         var entitlement = entitlementRepository.saveAndFlush(new Entitlement(ENTITLEMENT, true, "Issuer", CA_ID));
         var instance = new RelyingPartyInstance(
-            List.of(new RelyingPartyEntitlement(ENTITLEMENT)), List.of(), List.of());
+            List.of(new RelyingPartyEntitlement(ENTITLEMENT)), List.of());
         var service = new WalletRelyingPartyService("Service", null, List.of(instance));
         service.setEntitlements(List.of(ENTITLEMENT));
         var party = walletRelyingPartyRepository.saveAndFlush(new WalletRelyingParty(

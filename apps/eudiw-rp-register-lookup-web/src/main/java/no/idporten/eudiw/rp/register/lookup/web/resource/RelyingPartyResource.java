@@ -31,9 +31,6 @@ public record RelyingPartyResource(
     @JsonProperty(value = "relyingPartyEntitlements", required = true)
     List<RelyingPartyEntitlementResource> relyingPartyEntitlements,
 
-    @JsonProperty(value = "relyingPartyEaas", required = true)
-    List<RelyingPartyEaaResource> relyingPartyEaas,
-
     @JsonProperty(value = "createdMs", required = true)
     long createdMs,
 

@@ -221,7 +221,7 @@ class V2RegistrationStatusIntegrationTest {
             mockMvc.perform(post("/v2/services/{id}/instances", serviceId)
                     .header(API_KEY_HEADER, API_KEY)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"relyingPartyEntitlements\":[],\"relyingPartyEaas\":[]}"))
+                    .content("{\"relyingPartyEntitlements\":[]}"))
                 .andExpect(status().isNotFound());
         }
     }
@@ -476,11 +476,11 @@ class V2RegistrationStatusIntegrationTest {
 
     private Registration createRegistration() {
         var entitlement = new RelyingPartyEntitlement("urn:test:issuer:" + UUID.randomUUID());
-        var relyingPartyInstance = new RelyingPartyInstance(List.of(entitlement), List.of(), List.of());
-        var siblingRelyingPartyInstance = new RelyingPartyInstance(List.of(), List.of(), List.of());
+        var relyingPartyInstance = new RelyingPartyInstance(List.of(entitlement), List.of());
+        var siblingRelyingPartyInstance = new RelyingPartyInstance(List.of(), List.of());
         var walletRelyingPartyService = new WalletRelyingPartyService(
             "Service", null, List.of(relyingPartyInstance, siblingRelyingPartyInstance));
-        var otherRelyingPartyInstance = new RelyingPartyInstance(List.of(), List.of(), List.of());
+        var otherRelyingPartyInstance = new RelyingPartyInstance(List.of(), List.of());
         var otherWalletRelyingPartyService = new WalletRelyingPartyService(
             "Other service", null, List.of(otherRelyingPartyInstance));
         var walletRelyingParty = new WalletRelyingParty(

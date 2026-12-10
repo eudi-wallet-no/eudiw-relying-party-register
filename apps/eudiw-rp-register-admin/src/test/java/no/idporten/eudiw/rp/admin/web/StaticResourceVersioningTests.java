@@ -32,7 +32,7 @@ class StaticResourceVersioningTests {
     @ValueSource(strings = {
         "/designsystemet/components.css", "/designsystemet/digdir.css", "/css/styles.css", "/css/simple_tabs.css",
         "/css/search_noscript.css",
-        "/js/header.js", "/js/search.js", "/js/simple_tabs.js", "/js/confirm_revocation.js", "/js/dynamic_form_fields.js",
+        "/js/header.js", "/js/search.js", "/js/simple_tabs.js", "/js/confirm_revocation.js",
         "/inter/InterVariable.woff2", "/favicon.ico"
     })
     void servesContentHashedResourcesWithoutAuthentication(String path) throws Exception {
