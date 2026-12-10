@@ -4,10 +4,10 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import no.idporten.eudiw.rp.register.lookup.web.resource.credentials.CredentialResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.credentials.Display;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record IntendedUseCredentialResource(
@@ -26,7 +26,7 @@ public record IntendedUseCredentialResource(
     private static final String VCT_VALUES_META_KEY = "vct_values";
     private static final String DOCTYPE_META_KEY = "doctype";
     private static final String CLAIM_PATH_KEY = "path";
-    private static final String PATH_SEPARATOR = ".";
+    private static final ObjectMapper CLAIM_PATH_MAPPER = new ObjectMapper();
 
     public List<String> credentialTypes() {
         if (meta == null) {
@@ -72,9 +72,7 @@ public record IntendedUseCredentialResource(
     private String attributeName(Map<String, Object> claim) {
         Object path = claim.get(CLAIM_PATH_KEY);
         if (path instanceof List<?> parts) {
-            return parts.stream()
-                        .map(String::valueOf)
-                        .collect(Collectors.joining(PATH_SEPARATOR));
+            return CLAIM_PATH_MAPPER.writeValueAsString(parts);
         }
 
         return String.valueOf(claim);

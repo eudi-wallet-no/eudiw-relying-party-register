@@ -128,12 +128,18 @@ public class DetailedViewControllerTests {
                            && purposeSection.contains(">Format</dt>")
                            && purposeSection.contains(">Attributt</dt>"));
             assertTrue(purposeSection.contains(">Aldersbevis<"));
+            assertTrue(purposeSection.contains(">[&quot;address.street&quot;]<"),
+                "A single path segment containing a dot must remain distinct from nested segments");
             assertTrue(purposeSection.contains(">mso_mdoc<")
                            && purposeSection.contains(">eu.europa.ec.eudi.pid.1<")
-                           && purposeSection.contains(">age_over_18<"));
+                           && purposeSection.contains(">[&quot;age_over_18&quot;]<"));
             assertTrue(purposeSection.contains(">dc+sd-jwt<")
                            && purposeSection.contains(">urn:eudi:pid:1<")
-                           && purposeSection.contains(">given_name<"));
+                           && purposeSection.contains(">[&quot;given_name&quot;]<"));
+            assertTrue(purposeSection.contains(">[&quot;address&quot;,&quot;street&quot;]<"));
+            assertTrue(purposeSection.contains(">[&quot;addresses&quot;,null,0]<"));
+            assertTrue(purposeSection.contains(">[&quot;addresses&quot;,&quot;null&quot;,&quot;0&quot;]<"));
+            assertTrue(purposeSection.contains(">[&quot;&lt;tag&gt;\\&quot;\\\\\\n&quot;]<"));
         }
 
         @Test
@@ -191,7 +197,8 @@ public class DetailedViewControllerTests {
             assertTrue(purposeSection.indexOf(">urn:eudi:pid:1<") < purposeSection.indexOf(">urn:eudi:pid:2<"));
             assertTrue(purposeSection.indexOf(">urn:eudi:pid:2<") < purposeSection.indexOf(">urn:eudi:pid:3<"));
             assertEquals(1, purposeSection.split(">dc\\+sd-jwt<", -1).length - 1);
-            assertEquals(1, purposeSection.split(">given_name<", -1).length - 1);
+            assertEquals(1, purposeSection.split(
+                java.util.regex.Pattern.quote(">[&quot;given_name&quot;]<"), -1).length - 1);
         }
 
         @Test
@@ -271,7 +278,13 @@ public class DetailedViewControllerTests {
                     new IntendedUseCredentialResource(
                         "dc+sd-jwt",
                         Map.of("vct_values", List.of("urn:eudi:pid:1")),
-                        List.of(Map.of("path", List.of("given_name"))),
+                        List.of(
+                            Map.of("path", List.of("given_name")),
+                            Map.of("path", List.of("address.street")),
+                            Map.of("path", List.of("address", "street")),
+                            Map.of("path", java.util.Arrays.asList("addresses", null, 0)),
+                            Map.of("path", List.of("addresses", "null", "0")),
+                            Map.of("path", List.of("<tag>\"\\\n"))),
                         null)));
         }
 
