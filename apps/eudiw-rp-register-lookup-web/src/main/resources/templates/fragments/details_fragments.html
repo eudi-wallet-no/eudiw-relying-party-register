@@ -2,7 +2,8 @@
     <!--/*@thymesVar id="rp" type="no.idporten.eudiw.rp.register.lookup.web.resource.RelyingPartyResource"*/-->
     <!--/*@thymesVar id="credentialsByType" type="java.util.Map<String, no.idporten.eudiw.rp.register.lookup.web.resource.credentials.CredentialResource>"*/-->
     <div class="lookup-details">
-    <div class="lookup-details__summary">
+    <div class="lookup-details__summary lookup-stack">
+        <h2 class="ds-heading" data-size="md">Om brukarstaden</h2>
         <div class="table-wrapper">
             <table class="ds-table lookup-table--full-width" data-border="true">
                 <tbody>
@@ -36,7 +37,7 @@
     </div>
 
     <div class="lookup-details__sections">
-        <h2 class="ds-heading" data-size="md">Roller og bevistypar</h2>
+        <h2 class="ds-heading" data-size="md">Roller, bevistypar og føremål</h2>
 
         <details class="ds-details" data-variant="default">
             <summary th:text="|Roller (${#lists.size(rp.relyingPartyEntitlements)})|">Roller</summary>
@@ -90,6 +91,95 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+        </details>
+
+        <details id="intended-use-information" class="ds-details">
+            <summary th:text="${rp.intendedUses == null
+                                 ? 'Føremål'
+                                 : 'Føremål (' + #lists.size(rp.intendedUses) + ')'}">Føremål</summary>
+            <div class="lookup-intended-uses">
+                <p th:if="${rp.intendedUses == null}" class="ds-paragraph">
+                    <em>Føremåla kunne ikkje hentast no. Prøv å lasta sida på nytt.</em>
+                </p>
+                <p th:if="${rp.intendedUses != null and #lists.isEmpty(rp.intendedUses)}" class="ds-paragraph">
+                    <em>Brukarstaden har ikkje registrert noko føremål for bruken av opplysningane dine.</em>
+                </p>
+                <th:block th:if="${rp.intendedUses != null}">
+                    <div th:each="intendedUse : ${rp.intendedUses}" class="ds-card lookup-intended-use" data-color="neutral">
+                        <div class="lookup-intended-use__purpose">
+                            <div class="lookup-intended-use__header">
+                                <div th:unless="${#lists.isEmpty(intendedUse.purpose)}"
+                                     class="lookup-intended-use__heading">
+                                    <h3 class="ds-heading lookup-intended-use__title" data-size="xs"
+                                        th:lang="${intendedUse.purpose[0].lang}"
+                                        th:text="${intendedUse.purpose[0].content}"></h3>
+                                    <span class="lookup-intended-use__language"
+                                          th:text="${intendedUse.purpose[0].lang}"></span>
+                                </div>
+                                <div class="lookup-intended-use__status">
+                                    <span class="ds-tag"
+                                          th:attr="data-color=${intendedUse.active() ? 'success' : 'danger'}"
+                                          th:text="${intendedUse.active() ? 'Aktiv' : 'Revokert'}"></span>
+                                    <time th:unless="${intendedUse.active()}"
+                                          class="lookup-intended-use__date"
+                                          th:datetime="${intendedUse.revokedAt}"
+                                          th:text="${intendedUse.revokedAt}"></time>
+                                </div>
+                            </div>
+                            <div th:if="${not #lists.isEmpty(intendedUse.purpose) and #lists.size(intendedUse.purpose) > 1}"
+                                 class="lookup-intended-use__translations">
+                                <p th:each="purpose, purposeStatus : ${intendedUse.purpose}"
+                                   th:unless="${purposeStatus.first}"
+                                   class="ds-paragraph"
+                                   th:lang="${purpose.lang}"
+                                   th:text="|${purpose.lang}: ${purpose.content}|"></p>
+                            </div>
+                        </div>
+                        <div th:unless="${#lists.isEmpty(intendedUse.privacyPolicy)}" class="lookup-intended-use__policies">
+                            <div th:each="policy : ${intendedUse.privacyPolicy}">
+                                <a class="ds-link"
+                                   th:href="${policy.policyUri}"
+                                   th:text="${policy.label()}"
+                                   th:title="${policy.policyUri}"></a>
+                                <span class="lookup-details__namespace lookup-intended-use__uri" th:text="${policy.policyUri}"></span>
+                            </div>
+                        </div>
+                        <section th:unless="${#lists.isEmpty(intendedUse.credentials)}"
+                                 class="lookup-intended-use__evidence">
+                            <h4 class="ds-heading" data-size="2xs">Bevis og opplysningar</h4>
+                            <ul class="lookup-intended-use__credentials">
+                                <li th:each="credential : ${intendedUse.credentials}"
+                                    class="lookup-intended-use__credential"
+                                    th:with="catalogCredential=${credentialsByType.get(credential.credentialType())},
+                                             credentialName=${credential.displayName(catalogCredential, 'no')}">
+                                    <div class="lookup-intended-use__credential-heading">
+                                        <h5 class="ds-heading" data-size="2xs" th:text="${credentialName}"></h5>
+                                        <p th:if="${credentialName != credential.credentialType()}"
+                                           class="ds-paragraph lookup-details__namespace"
+                                           data-size="sm"
+                                           th:text="${credential.credentialType()}"></p>
+                                    </div>
+                                    <dl class="lookup-intended-use__credential-fields">
+                                        <div>
+                                            <dt>Format</dt>
+                                            <dd th:text="${credential.format}"></dd>
+                                        </div>
+                                        <div>
+                                            <dt>Attributt</dt>
+                                            <dd>
+                                                <ul class="lookup-results__list">
+                                                    <li th:each="attribute : ${credential.attributeNames()}"
+                                                        th:text="${attribute}"></li>
+                                                </ul>
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </li>
+                            </ul>
+                        </section>
+                    </div>
+                </th:block>
             </div>
         </details>
     </div>

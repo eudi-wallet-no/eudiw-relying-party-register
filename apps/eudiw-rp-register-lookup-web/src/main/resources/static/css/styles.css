@@ -23,7 +23,6 @@ body {
     flex-direction: column;
 }
 
-/* Lik container-bredde for header, content og footer – som i index.html / bevisporten */
 .page-container {
     width: 100%;
     max-width: 1280px;
@@ -37,7 +36,6 @@ body {
     }
 }
 
-/* Header – sticky 75px som i index.html: gap var(--ds-size-8), li margin-left var(--ds-size-7), logo var(--ds-size-10) */
 header {
     position: sticky;
     top: 0;
@@ -112,8 +110,7 @@ header {
 }
 
 .header__nav-link {
-    /* Referanse: svarte lenker, enkel hover med border-bottom 3px – ikke ds-link underline */
-    --dsc-link-color: var(--ds-color-neutral-text-default);
+        --dsc-link-color: var(--ds-color-neutral-text-default);
     --dsc-link-color--hover: var(--ds-color-neutral-text-default);
     --dsc-link-color--visited: var(--ds-color-neutral-text-default);
     --dsc-link-color--active: var(--ds-color-neutral-text-default);
@@ -220,7 +217,6 @@ header {
     }
 }
 
-/* Hovudinnhald – same max-bredde som header/footer, spacing som i index.html section */
 main {
     width: 100%;
     max-width: 1280px;
@@ -256,7 +252,6 @@ main > * {
     }
 }
 
-/* Kort-container – gap var(--ds-size-8) som composite__grid i referansen */
 .flex-container {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
@@ -283,7 +278,6 @@ main > * {
     }
 }
 
-/* Skjema-grupper */
 .form-container {
     display: flex;
     flex-direction: column;
@@ -322,7 +316,6 @@ main > nav + h1 {
     --dsc-table-padding: var(--ds-size-3) var(--ds-size-4);
 }
 
-/* Header-rad fortsatt trang – gi lik men luftigere padding rundt skrift (forrige 2/3 var kneftet) */
 .ds-table > thead > tr > :is(th, td),
 .ds-table > * > tr > th[scope="col"] {
     padding: var(--ds-size-4) var(--ds-size-4) !important;
@@ -342,13 +335,10 @@ main > nav + h1 {
     outline: none;
 }
 
-/* Accordion/detaljer: DS har padding var(--ds-size-5) (~20px) – opplevdes kneftet etter fjerning av dobbel wrapper.
-   Øk til var(--ds-size-6) for luftig topp/bunn i tråd med composite-eksempelet, behold gap innad. */
 .ds-details > :not(summary, u-summary) {
     padding: var(--ds-size-6) !important;
 }
 
-/* Footer – mørk øy data-color-scheme="dark" som i index.html:1573, gap var(--ds-size-8) */
 footer {
     width: 100%;
     margin-top: auto;
@@ -546,8 +536,6 @@ main:focus-visible {
     text-decoration: none;
 }
 
-/* Kortet skal ha ein myk, nøytral kant i staden for den svarte standardkanten.
-   Gjeld både ytterkanten og skiljet mellom innhald og bunnlenke. */
 .index-card {
     --dsc-card-block-border-color: var(--ds-color-neutral-border-subtle);
     border-color: var(--ds-color-neutral-border-subtle);
@@ -631,6 +619,10 @@ main:focus-visible {
     max-width: 720px;
 }
 
+.lookup-details__title {
+    overflow-wrap: anywhere;
+}
+
 .lookup-details__summary,
 .credential-details__summary {
     margin-block-end: var(--ds-size-8);
@@ -657,6 +649,136 @@ main:focus-visible {
     display: flex;
     flex-wrap: wrap;
     gap: var(--ds-size-3);
+}
+
+.lookup-intended-uses,
+.lookup-intended-use.ds-card,
+.lookup-intended-use__purpose,
+.lookup-intended-use__translations,
+.lookup-intended-use__policies,
+.lookup-intended-use__evidence,
+.lookup-intended-use__credentials,
+.lookup-intended-use__credential {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ds-details > .lookup-intended-uses {
+    padding: var(--ds-size-6) !important;
+    gap: var(--ds-size-8);
+}
+
+.lookup-intended-use.ds-card {
+    --dsc-card-content-margin-block: 0;
+    --dsc-card-padding: var(--ds-size-6);
+    gap: var(--ds-size-4);
+}
+
+.lookup-intended-use__evidence {
+    margin-block-start: var(--ds-size-2);
+}
+
+.lookup-intended-use__purpose,
+.lookup-intended-use__evidence,
+.lookup-intended-use__credential,
+.lookup-intended-use__translations,
+.lookup-intended-use__policies {
+    gap: var(--ds-size-2);
+}
+
+.lookup-intended-use :is(h3, h4, h5, p, dl),
+.lookup-intended-use__credentials {
+    margin: 0;
+}
+
+.lookup-intended-use__title {
+    min-width: 0;
+    text-wrap: pretty;
+}
+
+.lookup-intended-use__header,
+.lookup-intended-use__heading,
+.lookup-intended-use__policies > div,
+.lookup-intended-use__credential-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    min-width: 0;
+    gap: var(--ds-size-2);
+    overflow-wrap: anywhere;
+}
+
+.lookup-intended-use__header {
+    justify-content: space-between;
+}
+
+.lookup-intended-use__heading {
+    max-width: 100%;
+}
+
+.lookup-intended-use__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-size-2);
+}
+
+.lookup-intended-use__date,
+.lookup-intended-use__language,
+.lookup-intended-use__uri {
+    color: var(--ds-color-neutral-text-subtle);
+    font-size: var(--ds-font-size-minus-1);
+}
+
+.lookup-intended-use__credentials {
+    list-style: none;
+    padding: 0;
+    gap: var(--ds-size-4);
+}
+
+.lookup-intended-use__credential + .lookup-intended-use__credential {
+    border-block-start: var(--ds-border-width-default) solid var(--ds-color-neutral-border-subtle);
+    padding-block-start: var(--ds-size-4);
+}
+
+.lookup-intended-use__credential-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--ds-size-4);
+}
+
+.lookup-intended-use__credential-fields > div {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    min-width: 0;
+    gap: var(--ds-size-2);
+}
+
+.lookup-intended-use__credential-fields dt {
+    font-weight: var(--ds-font-weight-medium);
+}
+
+.lookup-intended-use__credential-fields dd {
+    margin: 0;
+}
+
+@media (max-width: 640px) {
+    .lookup-intended-use__credential-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    .ds-details > .lookup-intended-uses {
+        padding: var(--ds-size-4) !important;
+    }
+
+    .lookup-intended-use.ds-card {
+        --dsc-card-padding: var(--ds-size-4);
+    }
 }
 
 .lookup-details__credential-link,

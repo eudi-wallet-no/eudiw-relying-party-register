@@ -37,7 +37,8 @@ public class DetailedViewController {
     @GetMapping("/details/{id}")
     public ModelAndView detailsGet(
         @PathVariable("id") @Valid UUID id) {
-        RelyingPartyResource relyingPartyResource = relyingPartiesService.get(id);
+        RelyingPartyResource relyingParty = relyingPartiesService.get(id);
+        RelyingPartyResource relyingPartyResource = relyingPartiesService.withIntendedUses(relyingParty);
 
         Map<String, CredentialResource> credentialsByType =
             credentialsService.getAvailableCredentials()

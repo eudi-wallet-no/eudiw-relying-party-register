@@ -9,6 +9,8 @@ import no.idporten.eudiw.rp.register.lookup.web.resource.RelyingPartyEntitlement
 import no.idporten.eudiw.rp.register.lookup.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.entitlement.EntitlementResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.entitlement.EntitlementsResource;
+import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.IntendedUseResource;
+import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.MultiLangStringResource;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -35,6 +37,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 @SpringBootTest
@@ -146,6 +149,160 @@ public class RelyingPartiesServiceTest {
 
         assertNotNull(request, "Expected request to " + path + " with " + queryParameter + "=" + queryValue);
         return request;
+    }
+
+    private RecordedRequest takeRequest(String path) throws InterruptedException {
+        RecordedRequest request;
+        do {
+            request = mockWebServer.takeRequest(5, TimeUnit.SECONDS);
+        } while (request != null && !path.equals(request.getRequestUrl().encodedPath()));
+
+        assertNotNull(request, "Expected request to " + path);
+        return request;
+    }
+
+    @Nested
+    @DisplayName("when reading the intended uses of the register service")
+    class IntendedUseLookupTests {
+
+        private static final String ENTITLEMENTS_RESPONSE_JSON = """
+            {
+              "entitlements": []
+            }
+            """;
+
+        @Test
+        @DisplayName("Should fetch the intended use with the service ID of the instance response")
+        void shouldFetchTheIntendedUseWithTheServiceIdOfTheInstanceResponse() throws Exception {
+            UUID serviceId = UUID.randomUUID();
+            enqueueJsonResponse(instancesResponseJson(serviceId));
+            enqueueJsonResponse(ENTITLEMENTS_RESPONSE_JSON);
+            enqueueJsonResponse(intendedUsesResponseJson(intendedUseJson(serviceId, "Kontrollere alder", null)));
+
+            List<RelyingPartyResource> searchResult = lookupService
+                .searchWithEntitlementDisplayNames(SearchForm.empty().toResource())
+                .content();
+
+            RelyingPartyResource relyingParty = lookupService.withIntendedUses(searchResult.getFirst());
+
+            IntendedUseResource intendedUse = relyingParty.intendedUses().getFirst();
+            assertEquals(List.of(new MultiLangStringResource("nb", "Kontrollere alder")), intendedUse.purpose());
+            assertEquals("https://example.test/personvern", intendedUse.privacyPolicy().getFirst().policyUri());
+            assertEquals("Aldersbevis", intendedUse.credentials().getFirst().displayName());
+            assertEquals("GET", takeRequest("/v2/services/" + serviceId + "/intended-uses").getMethod());
+        }
+
+        @Test
+        @DisplayName("Should fetch the intended use with the service ID of the registration response")
+        void shouldFetchTheIntendedUseWithTheServiceIdOfTheRegistrationResponse() throws Exception {
+            UUID id = UUID.randomUUID();
+            UUID serviceId = UUID.randomUUID();
+            enqueueJsonResponse(relyingPartyJson(id, serviceId, "relyingPartyServiceId"));
+            enqueueJsonResponse(intendedUsesResponseJson(
+                intendedUseJson(serviceId, "Kontrollere alder", null),
+                intendedUseJson(serviceId, "Marknadsføring", "2025-03-01")));
+
+            RelyingPartyResource relyingParty = lookupService.withIntendedUses(lookupService.get(id));
+
+            assertEquals(2, relyingParty.intendedUses().size());
+            assertEquals("2025-03-01", relyingParty.intendedUses().getLast().revokedAt());
+            assertEquals(List.of(new MultiLangStringResource("nb", "Kontrollere alder")),
+                relyingParty.intendedUses().getFirst().purpose());
+            assertEquals("GET", takeRequest("/v2/services/" + serviceId + "/intended-uses").getMethod());
+        }
+
+        @Test
+        @DisplayName("Should leave intended uses unavailable when fetching them from the register fails")
+        void shouldLeaveIntendedUsesUnavailableWhenFetchingThemFromTheRegisterFails() throws Exception {
+            UUID serviceId = UUID.randomUUID();
+            enqueueJsonResponse(instancesResponseJson(serviceId));
+            enqueueJsonResponse(ENTITLEMENTS_RESPONSE_JSON);
+            enqueueRegisterErrorResponse();
+
+            List<RelyingPartyResource> searchResult = lookupService
+                .searchWithEntitlementDisplayNames(SearchForm.empty().toResource())
+                .content();
+
+            RelyingPartyResource relyingParty = lookupService.withIntendedUses(searchResult.getFirst());
+
+            assertNull(relyingParty.intendedUses(),
+                "A failed read must stay apart from a service without an intended use");
+        }
+
+        private void enqueueJsonResponse(String body) {
+            mockWebServer.enqueue(new MockResponse()
+                .setResponseCode(200)
+                .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .setBody(body));
+        }
+
+        private void enqueueRegisterErrorResponse() {
+            mockWebServer.enqueue(new MockResponse()
+                .setResponseCode(500)
+                .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .setBody("""
+                    {"error": "server_error", "error_description": "Something went wrong"}
+                    """));
+        }
+
+        private static String instancesResponseJson(UUID serviceId) {
+            return """
+                {
+                  "content": [%s],
+                  "page": {"size": 1, "number": 0, "totalElements": 1, "totalPages": 1}
+                }
+                """.formatted(relyingPartyJson(UUID.randomUUID(), serviceId, "serviceId"));
+        }
+
+        private static String relyingPartyJson(UUID id, UUID serviceId, String serviceIdField) {
+            return """
+                {
+                  "id": "%s",
+                  "orgno": "999888777",
+                  "organizationName": "Testorganisasjonen AS",
+                  "serviceTradeName": "Testtenesta",
+                  "isPSB": true,
+                  "relyingPartyEntitlements": [
+                    {"entitlement": "https://uri.etsi.org/19475/Entitlement/Service_Provider"}
+                  ],
+                  "relyingPartyEaas": [{"namespace": "test-namespace", "intent": "test-intent"}],
+                  "createdMs": 1736899200000,
+                  "lastUpdatedMs": 1736899200000,
+                  "%s": "%s"
+                }
+                """.formatted(id, serviceIdField, serviceId);
+        }
+
+        private static String intendedUseJson(UUID serviceId, String purpose, String revokedAt) {
+            return """
+                {
+                  "id": "2f1c8a0e-3d5b-4b3a-9a8e-6c1f0b7d9e21",
+                  "serviceId": "%s",
+                  "intendedUseIdentifier": "urn:no:eudiw:test",
+                  "createdAt": "2025-01-15",
+                  "revokedAt": %s,
+                  "purpose": [{"lang": "nb", "content": "%s"}],
+                  "privacyPolicy": [
+                    {
+                      "type": "http://data.europa.eu/eudi/policy/privacy-statement",
+                      "policyURI": "https://example.test/personvern"
+                    }
+                  ],
+                  "credentials": [
+                    {
+                      "format": "mso_mdoc",
+                      "meta": {"doctype": "eu.europa.ec.eudi.pid.1"},
+                      "claims": [{"path": ["age_over_18"]}],
+                      "displayName": "Aldersbevis"
+                    }
+                  ]
+                }
+                """.formatted(serviceId, revokedAt == null ? "null" : "\"" + revokedAt + "\"", purpose);
+        }
+
+        private static String intendedUsesResponseJson(String... intendedUses) {
+            return "[" + String.join(",", intendedUses) + "]";
+        }
     }
 
     @Nested
