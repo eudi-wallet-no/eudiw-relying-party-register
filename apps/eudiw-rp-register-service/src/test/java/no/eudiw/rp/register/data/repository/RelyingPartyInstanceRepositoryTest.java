@@ -2,6 +2,7 @@ package no.eudiw.rp.register.data.repository;
 
 import no.eudiw.rp.register.domain.BaseEntity;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
+import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEntitlement;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 import no.eudiw.rp.register.repository.RegistrationSummaryRow;
@@ -16,9 +17,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -34,6 +38,9 @@ public class RelyingPartyInstanceRepositoryTest {
 
     @Autowired
     private WalletRelyingPartyRepository walletRelyingPartyRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private static final Random rng = new Random();
 
@@ -111,7 +118,6 @@ public class RelyingPartyInstanceRepositoryTest {
             new RelyingPartyEntitlement("inactive")
         ));
         RelyingPartyInstance inactiveServiceInstance = EntityGenerator.generateRelyingParty();
-        inactiveServiceInstance.getWalletRelyingPartyService().suspend();
         EntityGenerator.setRelyingPartyEntitlements(inactiveServiceInstance, List.of(
             new RelyingPartyEntitlement("inactive-service")
         ));
@@ -128,6 +134,7 @@ public class RelyingPartyInstanceRepositoryTest {
         repository.saveAndFlush(inactiveInstance);
         inactiveServiceInstance.getWalletRelyingPartyService().setCredentialIssuerUrl("inactive-service", inactiveServiceIssuerUrl);
         repository.saveAndFlush(inactiveServiceInstance);
+        suspendService(inactiveServiceInstance.getWalletRelyingPartyService());
         inactivePartyInstance.getWalletRelyingPartyService().setCredentialIssuerUrl("inactive-party", inactivePartyIssuerUrl);
         repository.saveAndFlush(inactivePartyInstance);
 
@@ -225,13 +232,17 @@ public class RelyingPartyInstanceRepositoryTest {
         RelyingPartyInstance inactiveInstance = EntityGenerator.generateRelyingParty();
         var relyingPartyService = inactiveInstance.getWalletRelyingPartyService();
         relyingPartyService.setServiceTradeName("Inactive " + searchTerm);
+        boolean serviceIsSuspended = false;
         switch (inactiveResource) {
             case "RelyingPartyInstance" -> inactiveInstance.revoke();
-            case "WalletRelyingPartyService" -> relyingPartyService.suspend();
+            case "WalletRelyingPartyService" -> serviceIsSuspended = true;
             case "WalletRelyingParty" -> relyingPartyService.getWalletRelyingParty().revoke();
         }
         repository.saveAndFlush(activeInstance);
         repository.saveAndFlush(inactiveInstance);
+        if (serviceIsSuspended) {
+            suspendService(relyingPartyService);
+        }
         var page = PageRequest.of(0, 25, Sort.by("createdMs", "id"));
 
         var activeResults = repository.searchRelyingPartyInstances(null, null, searchTerm, false, false, Set.of(), 0, page);
@@ -307,5 +318,14 @@ public class RelyingPartyInstanceRepositoryTest {
         }
 
         assertEquals(expected, actual);
+    }
+
+    private void suspendService(WalletRelyingPartyService service) {
+        jdbcTemplate.update(
+            "UPDATE wallet_relying_party_service SET status = ?, suspended_at = ? WHERE id = ?",
+            WalletRelyingPartyService.STATUS_SUSPENDED,
+            java.sql.Date.valueOf(LocalDate.now(ZoneOffset.UTC)),
+            service.getId()
+        );
     }
 }

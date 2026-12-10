@@ -136,8 +136,8 @@ class AdministrationOverviewControllerTests {
         var partyId = UUID.randomUUID();
         var registration = ResourceGenerator.generateRelyingPartyResource().withRelyingPartyId(partyId);
         var serviceId = UUID.randomUUID();
-        var first = new V2RegisterClient.InstanceSummary(UUID.randomUUID(), serviceId, true, 1, List.of());
-        var second = new V2RegisterClient.InstanceSummary(UUID.randomUUID(), serviceId, false, 2, List.of());
+        var first = new V2RegisterClient.InstanceSummary(UUID.randomUUID(), serviceId, null, 1, List.of());
+        var second = new V2RegisterClient.InstanceSummary(UUID.randomUUID(), serviceId, "2026-01-01", 2, List.of());
         registerParty(registration);
         when(service.getService(serviceId)).thenReturn(
             serviceSummary(serviceId, partyId, List.of(first.id(), second.id()), List.of()));
@@ -170,24 +170,6 @@ class AdministrationOverviewControllerTests {
         assertEquals(List.of(firstActive, secondActive, revoked), result.getModel().get("purposes"));
     }
 
-    @Test
-    @DisplayName("Should enable purpose revocation for an active service without instances")
-    void shouldEnablePurposeRevocationForActiveServiceWithoutInstances() {
-        var partyId = UUID.randomUUID();
-        var registration = ResourceGenerator.generateRelyingPartyResource().withRelyingPartyId(partyId);
-        var serviceId = UUID.randomUUID();
-        var purposeId = UUID.randomUUID();
-        var relyingParty = registerParty(registration);
-        when(service.getService(serviceId)).thenReturn(serviceSummary(serviceId, partyId, List.of(), List.of()));
-        when(service.getIntendedUses(serviceId)).thenReturn(List.of(new RelyingPartyResource.IntendedUseDetails(
-            purposeId, "active-purpose", null, null, List.of(), List.of(), List.of())));
-
-        var result = controller.service(relyingParty.id(), serviceId, "/search");
-
-        assertTrue(Boolean.TRUE.equals(result.getModel().get("canRevokeIntendedUse")));
-        verify(service, never()).get(any());
-    }
-
     private V2RegisterClient.RelyingParty registerParty(RelyingPartyResource registration) {
         var relyingParty = new V2RegisterClient.RelyingParty(
             registration.relyingPartyId(), registration.orgno(), null, null, registration.publicSector(),
@@ -199,8 +181,13 @@ class AdministrationOverviewControllerTests {
 
     private static V2RegisterClient.ServiceSummary serviceSummary(UUID serviceId, UUID partyId, List<UUID> instanceIds,
                                                                   List<String> entitlements) {
+        return serviceSummary(serviceId, partyId, instanceIds, entitlements, ServiceStatus.ACTIVE);
+    }
+
+    private static V2RegisterClient.ServiceSummary serviceSummary(UUID serviceId, UUID partyId, List<UUID> instanceIds,
+                                                                  List<String> entitlements, ServiceStatus status) {
         return new V2RegisterClient.ServiceSummary(
-            serviceId, partyId, "Service", null, null, List.of(), true, instanceIds,
-            null, null, entitlements, List.of(), List.of(), false, List.of(), List.of(), ServiceStatus.ACTIVE);
+            serviceId, partyId, "Service", null, null, List.of(), instanceIds,
+            null, null, entitlements, List.of(), List.of(), false, List.of(), List.of(), status);
     }
 }

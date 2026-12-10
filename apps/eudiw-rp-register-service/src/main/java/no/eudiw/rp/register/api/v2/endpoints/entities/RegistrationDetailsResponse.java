@@ -41,7 +41,7 @@ public record RegistrationDetailsResponse(
     List<CertificateResponse> issuerCertificates,
     long createdMs,
     long lastUpdatedMs,
-    boolean active,
+    LocalDate revokedAt,
     RelyingPartyDetails relyingParty,
     RelyingPartyServiceDetails relyingPartyService
 ) {
@@ -83,7 +83,7 @@ public record RegistrationDetailsResponse(
                 .toList(),
             relyingPartyInstance.getCreatedMs(),
             relyingPartyInstance.getLastUpdatedMs(),
-            relyingPartyInstance.isActive(),
+            relyingPartyInstance.getRevokedAt(),
             RelyingPartyDetails.from(relyingParty, registryProperties, supervisoryAuthorityProperties),
             RelyingPartyServiceDetails.from(relyingPartyService));
     }
@@ -149,7 +149,6 @@ public record RegistrationDetailsResponse(
         @JsonProperty("isIntermediary") boolean isIntermediary,
         List<ServiceReferenceResource> usesIntermediaries,
         List<ServiceReferenceResource> servedWRPServices,
-        boolean active,
         String status
     ) {
         private static RelyingPartyServiceDetails from(WalletRelyingPartyService relyingPartyService) {
@@ -165,7 +164,6 @@ public record RegistrationDetailsResponse(
                 relyingPartyService.isIntermediary(),
                 mapOrEmpty(relyingPartyService.getUsesIntermediaries(), ServiceReferenceResource::from),
                 mapOrEmpty(relyingPartyService.getServedWRPServices(), ServiceReferenceResource::from),
-                relyingPartyService.isActive(),
                 relyingPartyService.getStatus());
         }
     }

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -95,25 +96,25 @@ class V2RegistrationStatusIntegrationTest {
             .thenReturn(HttpStatus.NO_CONTENT);
     }
 
-    @Test
-    @DisplayName("Should preserve instance and certificate status when a service is suspended and activated")
-    void shouldPreserveInstanceAndCertificateStatusWhenAServiceIsSuspendedAndActivated() throws Exception {
+    @ParameterizedTest
+    @CsvSource({
+        "deactivate, Service suspension is not supported yet",
+        "activate, Service activation is not supported yet"
+    })
+    @DisplayName("Should reject suspension and activation of a service as not supported")
+    void shouldRejectServiceSuspensionAndActivationAsNotSupported(String operation, String errorDescription)
+        throws Exception {
         Registration registration = createRegistration();
+        UUID serviceId = registration.walletRelyingPartyService().getId();
 
-        changeRegistrationStatus("/v2/services/%s/deactivate".formatted(registration.walletRelyingPartyService().getId()));
+        mockMvc.perform(patch("/v2/services/%s/%s".formatted(serviceId, operation)).header(API_KEY_HEADER, API_KEY))
+            .andExpect(status().isNotImplemented())
+            .andExpect(jsonPath("$.error").value("server_error"))
+            .andExpect(jsonPath("$.error_description").value(errorDescription));
 
-        assertRegistrationStatus(registration, true, false, true, true, true, true);
-        var suspendedService = walletRelyingPartyServiceRepository
-            .findById(registration.walletRelyingPartyService().getId()).orElseThrow();
-        assertEquals(WalletRelyingPartyService.STATUS_SUSPENDED, suspendedService.getStatus());
-        assertEquals(LocalDate.now(ZoneOffset.UTC), suspendedService.getSuspendedAt());
-        changeRegistrationStatus("/v2/services/%s/activate".formatted(registration.walletRelyingPartyService().getId()));
-
-        assertRegistrationStatus(registration, true, true, true, true, true, true);
-        var reactivatedService = walletRelyingPartyServiceRepository.findById(suspendedService.getId()).orElseThrow();
-        assertEquals(WalletRelyingPartyService.STATUS_ACTIVE, reactivatedService.getStatus());
-        assertNull(reactivatedService.getSuspendedAt());
-
+        var service = walletRelyingPartyServiceRepository.findById(serviceId).orElseThrow();
+        assertEquals(WalletRelyingPartyService.STATUS_ACTIVE, service.getStatus());
+        assertNull(service.getSuspendedAt());
         verifyNoInteractions(certificateServiceClient);
     }
 
@@ -146,36 +147,18 @@ class V2RegistrationStatusIntegrationTest {
             .andExpect(status().isNotFound());
     }
 
-    @Test
-    void cannotReactivateChildWhileAnyAncestorIsInactive() throws Exception {
-        Registration registration = createRegistration();
-        changeRegistrationStatus("/v2/services/%s/deactivate".formatted(registration.walletRelyingPartyService().getId()));
-        changeRegistrationStatus("/v2/relying-parties/%s/revoke".formatted(registration.walletRelyingParty().getId()));
-
-        mockMvc.perform(patch("/v2/services/%s/activate".formatted(registration.walletRelyingPartyService().getId()))
-                .header(API_KEY_HEADER, API_KEY))
-            .andExpect(status().isBadRequest());
-        assertFalse(isWalletRelyingPartyServiceActive(registration));
-
-        mockMvc.perform(patch("/v2/instances/%s/activate".formatted(registration.relyingPartyInstance().getId()))
-                .header(API_KEY_HEADER, API_KEY))
-            .andExpect(status().isNotFound());
-
-        assertFalse(isWalletRelyingPartyActive(registration));
-        assertFalse(isWalletRelyingPartyServiceActive(registration));
-        assertFalse(isRelyingPartyInstanceActive(registration));
-    }
-
     @ParameterizedTest
     @EnumSource(RegistrationLevel.class)
+    @DisplayName("Should reject certificate issuance when any registration level is inactive")
     void rejectsCertificateIssuanceWhenAnyRegistrationLevelIsInactive(RegistrationLevel level) throws Exception {
         Registration registration = createRegistration();
-        String path = switch (level) {
-            case WALLET_RELYING_PARTY -> "/v2/relying-parties/%s/revoke".formatted(registration.walletRelyingParty().getId());
-            case WALLET_RELYING_PARTY_SERVICE -> "/v2/services/%s/deactivate".formatted(registration.walletRelyingPartyService().getId());
-            case RELYING_PARTY_INSTANCE -> "/v2/instances/%s/revoke".formatted(registration.relyingPartyInstance().getId());
-        };
-        changeRegistrationStatus(path);
+        switch (level) {
+            case WALLET_RELYING_PARTY -> changeRegistrationStatus(
+                "/v2/relying-parties/%s/revoke".formatted(registration.walletRelyingParty().getId()));
+            case WALLET_RELYING_PARTY_SERVICE -> suspendService(registration.walletRelyingPartyService().getId());
+            case RELYING_PARTY_INSTANCE -> changeRegistrationStatus(
+                "/v2/instances/%s/revoke".formatted(registration.relyingPartyInstance().getId()));
+        }
 
         clearInvocations(certificateServiceClient);
         assertCertificateRequestsRejected(registration);
@@ -203,10 +186,12 @@ class V2RegistrationStatusIntegrationTest {
 
         mockMvc.perform(get("/v2/services/{id}", serviceId).header(API_KEY_HEADER, API_KEY))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.active").value(active));
+            .andExpect(jsonPath("$.status").value(serviceStatus))
+            .andExpect(jsonPath("$.active").doesNotExist());
         mockMvc.perform(get("/v2/registrations/{id}", instanceId).header(API_KEY_HEADER, API_KEY))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.relyingPartyService.active").value(active));
+            .andExpect(jsonPath("$.relyingPartyService.status").value(serviceStatus))
+            .andExpect(jsonPath("$.relyingPartyService.active").doesNotExist());
         assertEquals(active, walletRelyingPartyServiceRepository.findActiveById(serviceId).isPresent());
         assertEquals(active, relyingPartyInstanceRepository.findActiveRegistrationById(instanceId).isPresent());
         assertEquals(active, relyingPartyInstanceRepository.findActiveCredentialIssuerUrls().contains(issuerUrl));
@@ -224,6 +209,30 @@ class V2RegistrationStatusIntegrationTest {
                     .content("{\"relyingPartyEntitlements\":[],\"relyingPartyEaas\":[]}"))
                 .andExpect(status().isNotFound());
         }
+    }
+
+    @Test
+    @DisplayName("Should expose the revocation date of the instance instead of the active field")
+    void shouldExposeTheRevocationDateOfTheInstanceInsteadOfTheActiveField() throws Exception {
+        Registration registration = createRegistration();
+        UUID instanceId = registration.relyingPartyInstance().getId();
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+
+        mockMvc.perform(get("/v2/instances/{id}", instanceId).header(API_KEY_HEADER, API_KEY))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.revokedAt").doesNotExist())
+            .andExpect(jsonPath("$.active").doesNotExist());
+
+        changeRegistrationStatus("/v2/instances/%s/revoke".formatted(instanceId));
+
+        mockMvc.perform(get("/v2/instances/{id}", instanceId).header(API_KEY_HEADER, API_KEY))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.revokedAt").value(today.toString()))
+            .andExpect(jsonPath("$.active").doesNotExist());
+        mockMvc.perform(get("/v2/registrations/{id}", instanceId).header(API_KEY_HEADER, API_KEY))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.revokedAt").value(today.toString()))
+            .andExpect(jsonPath("$.active").doesNotExist());
     }
 
     @ParameterizedTest
@@ -268,6 +277,26 @@ class V2RegistrationStatusIntegrationTest {
             level == RegistrationLevel.RELYING_PARTY_INSTANCE,
             level != RegistrationLevel.WALLET_RELYING_PARTY,
             level != RegistrationLevel.WALLET_RELYING_PARTY);
+    }
+
+    @Test
+    @DisplayName("Should revoke a suspended service and its instances and certificates")
+    void shouldRevokeASuspendedServiceAndItsInstancesAndCertificates() throws Exception {
+        Registration registration = createRegistration();
+        UUID serviceId = registration.walletRelyingPartyService().getId();
+        suspendService(serviceId);
+
+        changeRegistrationStatus("/v2/services/%s/revoke".formatted(serviceId));
+
+        var revokedService = walletRelyingPartyServiceRepository.findById(serviceId).orElseThrow();
+        assertEquals(WalletRelyingPartyService.STATUS_REVOKED, revokedService.getStatus());
+        assertEquals(LocalDate.now(ZoneOffset.UTC), revokedService.getRevokedAt());
+        assertRegistrationStatus(registration, true, false, false, false, true, true);
+        assertEquals(0, accessCertificateRepository.findById(registration.accessCertificate().getId())
+            .orElseThrow().getRevocationStatus());
+        assertEquals(0, issuerCertificateRepository.findById(registration.issuerCertificate().getId())
+            .orElseThrow().getRevocationStatus());
+        verify(certificateServiceClient, times(2)).revokeCertificate(anyString(), anyInt(), anyString());
     }
 
     @Test
@@ -323,7 +352,7 @@ class V2RegistrationStatusIntegrationTest {
     @DisplayName("Should read and revoke both certificate types through V2 when the entire hierarchy is inactive")
     void shouldReadAndRevokeCertificatesThroughV2ForInactiveRegistration() throws Exception {
         Registration registration = createRegistration();
-        changeRegistrationStatus("/v2/services/%s/deactivate".formatted(registration.walletRelyingPartyService().getId()));
+        suspendService(registration.walletRelyingPartyService().getId());
         assertRegistrationStatus(registration, true, false, true, true, true, true);
 
         for (String certificateType : List.of("access", "issuer")) {
@@ -405,6 +434,12 @@ class V2RegistrationStatusIntegrationTest {
     private void changeRegistrationStatus(String path) throws Exception {
         mockMvc.perform(patch(path).header(API_KEY_HEADER, API_KEY))
             .andExpect(status().isNoContent());
+    }
+
+    private void suspendService(UUID serviceId) {
+        jdbcTemplate.update(
+            "UPDATE wallet_relying_party_service SET status = ?, suspended_at = ? WHERE id = ?",
+            WalletRelyingPartyService.STATUS_SUSPENDED, LocalDate.now(ZoneOffset.UTC), serviceId.toString());
     }
 
     private void assertCertificateRequestsRejected(Registration registration) throws Exception {
