@@ -181,12 +181,14 @@ public record RelyingPartyResource(
 
         @JsonIgnore
         public String getDisplayLabel() {
-            String credentialNames = credentials == null ? "" : credentials.stream()
-                .map(CredentialDetails::displayName)
-                .filter(name -> name != null && !name.isBlank())
+            String purposeTexts = purpose == null ? "" : purpose.stream()
+                .map(MultiLangStringDetails::content)
+                .filter(content -> content != null && !content.isBlank())
+                .map(String::strip)
+                .distinct()
                 .collect(Collectors.joining(", "));
 
-            return credentialNames.isEmpty() ? intendedUseIdentifier : credentialNames;
+            return purposeTexts.isEmpty() ? intendedUseIdentifier : purposeTexts;
         }
     }
 

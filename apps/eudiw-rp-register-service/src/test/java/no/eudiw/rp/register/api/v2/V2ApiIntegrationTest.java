@@ -660,8 +660,8 @@ class V2ApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should preserve multiple privacy statements when creating and replacing an intended use")
-    void shouldPreserveMultiplePrivacyStatementsWhenCreatingAndReplacingAnIntendedUse() throws Exception {
+    @DisplayName("Should preserve multiple privacy statements when revoking and creating an intended use")
+    void shouldPreserveMultiplePrivacyStatementsWhenRevokingAndCreatingAnIntendedUse() throws Exception {
         Registration registration = createRegistration();
         String policies = """
             [{"type":"http://data.europa.eu/eudi/policy/privacy-statement","policyURI":"https://example.test/privacy"},
@@ -676,10 +676,11 @@ class V2ApiIntegrationTest {
         assertEquals(expectedPolicies, created.get("privacyPolicy"));
         assertEquals(expectedPolicies, read(get(registration.intendedUsesPath())).get(0).get("privacyPolicy"));
 
-        String replacePath = registration.intendedUsesPath() + "/" + created.get("id").asString() + "/replace";
-        JsonNode replacement = read(post(replacePath), requestBody);
-        assertEquals(expectedPolicies, replacement.at("/current/privacyPolicy"));
-        assertEquals(expectedPolicies, replacement.at("/revoked/privacyPolicy"));
+        String revokePath = registration.intendedUsesPath() + "/" + created.get("id").asString() + "/revoke";
+        JsonNode revoked = read(patch(revokePath));
+        JsonNode current = read(post(registration.intendedUsesPath()), requestBody);
+        assertEquals(expectedPolicies, current.get("privacyPolicy"));
+        assertEquals(expectedPolicies, revoked.get("privacyPolicy"));
         JsonNode stored = read(get(registration.intendedUsesPath()));
         assertEquals(2, stored.size());
         stored.forEach(intendedUse -> assertEquals(expectedPolicies, intendedUse.get("privacyPolicy")));
@@ -692,8 +693,8 @@ class V2ApiIntegrationTest {
         "http://data.europa.eu/eudi/policy/privacy-policy",
         "https://data.europa.eu/eudi/policy/privacy-statement"
     })
-    @DisplayName("Should reject other policy types without storing or replacing an intended use")
-    void shouldRejectOtherPolicyTypesWithoutStoringOrReplacingAnIntendedUse(String invalidType) throws Exception {
+    @DisplayName("Should reject other policy types and keep the old intended use revoked when creation fails")
+    void shouldRejectOtherPolicyTypesAndKeepTheOldIntendedUseRevokedWhenCreationFails(String invalidType) throws Exception {
         Registration registration = createRegistration();
         String invalidRequest = INTENDED_USE.replace(PRIVACY_STATEMENT_TYPE, invalidType);
         request(post(registration.intendedUsesPath()), invalidRequest)
@@ -703,19 +704,22 @@ class V2ApiIntegrationTest {
         assertTrue(read(get(registration.intendedUsesPath())).isEmpty());
 
         JsonNode original = read(post(registration.intendedUsesPath()), INTENDED_USE);
-        String replacePath = registration.intendedUsesPath() + "/" + original.get("id").asString() + "/replace";
-        request(post(replacePath), invalidRequest)
+        String revokePath = registration.intendedUsesPath() + "/" + original.get("id").asString() + "/revoke";
+        JsonNode revoked = read(patch(revokePath));
+        assertFalse(revoked.get("revokedAt").isNull());
+
+        request(post(registration.intendedUsesPath()), invalidRequest)
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error_description", org.hamcrest.Matchers.containsString(
                 "invalid_privacy_policy_type; allowed values: " + PRIVACY_STATEMENT_TYPE)));
         JsonNode stored = read(get(registration.intendedUsesPath()));
         assertEquals(1, stored.size());
-        assertEquals(original, stored.get(0));
+        assertEquals(revoked, stored.get(0));
     }
 
     @Test
-    @DisplayName("Should reject a mixed policy list without storing or replacing an intended use")
-    void shouldRejectAMixedPolicyListWithoutStoringOrReplacingAnIntendedUse() throws Exception {
+    @DisplayName("Should reject a mixed policy list without changing existing intended uses")
+    void shouldRejectAMixedPolicyListWithoutChangingExistingIntendedUses() throws Exception {
         Registration registration = createRegistration();
         String invalidRequest = INTENDED_USE.replace(
             "\"policyURI\":\"https://example.test/privacy\"}]",
@@ -725,8 +729,7 @@ class V2ApiIntegrationTest {
         assertTrue(read(get(registration.intendedUsesPath())).isEmpty());
 
         JsonNode original = read(post(registration.intendedUsesPath()), INTENDED_USE);
-        String replacePath = registration.intendedUsesPath() + "/" + original.get("id").asString() + "/replace";
-        request(post(replacePath), invalidRequest).andExpect(status().isBadRequest());
+        request(post(registration.intendedUsesPath()), invalidRequest).andExpect(status().isBadRequest());
         JsonNode stored = read(get(registration.intendedUsesPath()));
         assertEquals(1, stored.size());
         assertEquals(original, stored.get(0));
@@ -1200,30 +1203,46 @@ class V2ApiIntegrationTest {
     }
 
     @Test
-    void intendedUseReplacementKeepsHistoryAndRejectsWrongServiceOrRevokedSnapshots() throws Exception {
+    @DisplayName("Should keep the revoked intended use when creating a new intended use with a new identifier")
+    void shouldKeepTheRevokedIntendedUseWhenCreatingANewIntendedUseWithANewIdentifier() throws Exception {
         Registration registration = createRegistration();
         JsonNode original = read(post(registration.intendedUsesPath()), INTENDED_USE);
         String originalPath = registration.intendedUsesPath() + "/" + original.get("id").asString();
         String otherServiceId = read(post(registration.relyingPartyPath() + "/services"), RELYING_PARTY_SERVICE)
             .get("id").asString();
-        request(post("/v2/services/" + otherServiceId + "/intended-uses/" + original.get("id").asString() + "/replace"),
-            INTENDED_USE).andExpect(status().isNotFound());
+        request(patch("/v2/services/" + otherServiceId + "/intended-uses/" + original.get("id").asString() + "/revoke"))
+            .andExpect(status().isNotFound());
         assertEquals(original, read(get(registration.intendedUsesPath())).get(0));
 
-        JsonNode replacement = read(post(originalPath + "/replace"), INTENDED_USE.replace("given_name", "family_name"));
-        String currentId = replacement.at("/current/id").asString();
-        assertNotEquals(original.get("id").asString(), currentId);
-        assertEquals(original.get("credentials"), replacement.get("revoked").get("credentials"));
-        assertEquals(replacement.at("/current/createdAt"), replacement.at("/revoked/revokedAt"));
-        request(post(originalPath + "/replace"), INTENDED_USE).andExpect(status().isBadRequest());
-        read(patch(registration.intendedUsesPath() + "/" + currentId + "/revoke"));
+        JsonNode revoked = read(patch(originalPath + "/revoke"));
+        JsonNode current = read(post(registration.intendedUsesPath()), INTENDED_USE.replace("given_name", "family_name"));
+
+        assertNotEquals(original.get("id"), current.get("id"));
+        assertNotEquals(original.get("intendedUseIdentifier"), current.get("intendedUseIdentifier"));
+        assertFalse(revoked.get("revokedAt").isNull());
+        assertTrue(current.get("revokedAt").isNull());
+        assertEquals(original.get("credentials"), revoked.get("credentials"));
+        assertEquals("family_name", current.at("/credentials/0/claims/0/path/0").asString());
+
         JsonNode history = read(get(registration.intendedUsesPath()));
         assertEquals(2, history.size());
-        for (JsonNode snapshot : history) {
-            assertFalse(snapshot.get("revokedAt").isNull());
-            String claim = snapshot.at("/credentials/0/claims/0/path/0").asString();
-            assertEquals(snapshot.get("id").equals(original.get("id")) ? "given_name" : "family_name", claim);
+        for (JsonNode intendedUse : history) {
+            assertEquals(intendedUse.get("id").equals(original.get("id")) ? revoked : current, intendedUse);
         }
+    }
+
+    @Test
+    @DisplayName("Should leave existing intended uses unchanged when calling the removed replace endpoint")
+    void shouldLeaveExistingIntendedUsesUnchangedWhenCallingTheRemovedReplaceEndpoint() throws Exception {
+        Registration registration = createRegistration();
+        JsonNode original = read(post(registration.intendedUsesPath()), INTENDED_USE);
+        String replacePath = registration.intendedUsesPath() + "/" + original.get("id").asString() + "/replace";
+
+        request(post(replacePath), INTENDED_USE).andExpect(status().isNotFound());
+
+        JsonNode stored = read(get(registration.intendedUsesPath()));
+        assertEquals(1, stored.size());
+        assertEquals(original, stored.get(0));
     }
 
     @Test
