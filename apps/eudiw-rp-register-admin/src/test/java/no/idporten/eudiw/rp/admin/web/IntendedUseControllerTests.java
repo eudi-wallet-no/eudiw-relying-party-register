@@ -127,7 +127,6 @@ class IntendedUseControllerTests {
             MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)).param("returnUrl", returnUrl))
                 .andExpectAll(status().isOk(),
                     view().name("intended_use_detail_view"),
-                    model().attribute("canRevokeIntendedUse", true),
                     model().attribute("searchUrlAttr", returnUrl))
                 .andReturn();
             String html = result.getResponse().getContentAsString();
@@ -165,8 +164,8 @@ class IntendedUseControllerTests {
 
         @ParameterizedTest
         @CsvSource({"2026-01-01,ACTIVE", ",REVOKED"})
-        @DisplayName("Should hide the revocation action when the relying party or service is revoked")
-        void shouldHideTheRevocationActionWhenTheRelyingPartyOrServiceIsRevoked(
+        @DisplayName("Should offer revocation for an active purpose under a revoked relying party or service")
+        void shouldOfferRevocationForAnActivePurposeUnderARevokedRelyingPartyOrService(
             String revokedAt, ServiceStatus serviceStatus
         ) throws Exception {
             UUID intendedUseId = UUID.randomUUID();
@@ -177,12 +176,11 @@ class IntendedUseControllerTests {
                 .andReturn();
             String html = result.getResponse().getContentAsString();
 
-            assertFalse(html.contains("Revoker føremålet"));
             assertAll(
-                () -> assertTrue(html.contains(
-                    "Brukarstaden eller tenesta er revokert. Du kan ikkje revokera føremålet.")),
-                () -> assertTrue(html.contains(
-                    "Bruk lenkjene øvst på sida for å sjå statusen deira.")));
+                () -> assertTrue(html.contains("Revokasjon av føremålet")),
+                () -> assertTrue(html.contains("Revoker føremålet")),
+                () -> assertTrue(html.contains(revokePath(intendedUseId))),
+                () -> assertFalse(html.contains("Du kan ikkje revokera føremålet")));
         }
 
         @Test
@@ -192,8 +190,7 @@ class IntendedUseControllerTests {
             setParents(null, ServiceStatus.SUSPENDED, List.of(intendedUse(intendedUseId, null)));
 
             MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)))
-                .andExpectAll(status().isOk(),
-                    model().attribute("canRevokeIntendedUse", true))
+                .andExpect(status().isOk())
                 .andReturn();
             String html = result.getResponse().getContentAsString();
 
@@ -281,12 +278,15 @@ class IntendedUseControllerTests {
 
         @ParameterizedTest
         @CsvSource({"2026-01-02,ACTIVE", ",REVOKED"})
-        @DisplayName("Should reject revocation when the WRP or WRPS is revoked")
-        void shouldRejectRevocationWhenTheWrpOrWrpsIsRevoked(String revokedAt, ServiceStatus serviceStatus) throws Exception {
+        @DisplayName("Should revoke an IntendedUse that is still active under a revoked relying party or service")
+        void shouldRevokeAnIntendedUseThatIsStillActiveUnderARevokedRelyingPartyOrService(
+            String revokedAt, ServiceStatus serviceStatus
+        ) throws Exception {
             setParents(revokedAt, serviceStatus, List.of(intendedUse));
 
-            mockMvc.perform(revokeRequest()).andExpectAll(status().isBadRequest(), view().name("error/bad_request"));
-            verify(relyingPartiesService, never()).revokeIntendedUse(any(), any());
+            mockMvc.perform(revokeRequest()).andExpectAll(status().is3xxRedirection(),
+                flash().attribute("intendedUseSuccess", "Føremålet «Test» er revokert."));
+            verify(relyingPartiesService).revokeIntendedUse(registration.relyingPartyServiceId(), intendedUseId);
         }
 
         @Test

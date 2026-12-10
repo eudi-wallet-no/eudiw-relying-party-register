@@ -74,7 +74,6 @@ public class IntendedUseController {
             "relyingPartyId", relyingPartyId,
             "serviceId", serviceId,
             "searchUrlAttr", DetailedViewController.validSearchUrl(returnUrl),
-            "canRevokeIntendedUse", !relyingParty.revoked() && !service.revoked(),
             "breadcrumbs", AdministrationNavigation.breadcrumbs(
                 userAuthorityService.userHasAdminAuthority(), relyingParty, returnUrl,
                 serviceBreadcrumb, purposeBreadcrumb)));
@@ -163,19 +162,17 @@ public class IntendedUseController {
         @RequestParam(defaultValue = "/search") String returnUrl,
         @AuditIgnore RedirectAttributes redirectAttributes
     ) {
-        var context = AdministrationAccess.authorizedServiceContext(
+        AdministrationAccess.authorizedServiceContext(
             relyingPartiesService, userAuthorityService, relyingPartyId, serviceId);
-        var relyingParty = context.relyingParty();
-        var service = context.service();
+
         var intendedUse = relyingPartiesService.getIntendedUses(serviceId).stream()
             .filter(candidate -> intendedUseId.equals(candidate.id()))
             .findFirst()
             .orElseThrow(() -> new NotFoundException("IntendedUse not found for this service"));
 
-        if (relyingParty.revoked() || service.revoked()) {
-            throw new BadRequestException("An IntendedUse cannot be revoked when the WRP or WRPS is revoked");
-        }
-
+        // Revocation cascades, so an intended use is normally revoked together with its relying party or
+        // service. It can still be active under a revoked party or service, and revocation must remain
+        // possible then, because it closes the intended use. A repeated revocation is rejected.
         try {
             relyingPartiesService.revokeIntendedUse(serviceId, intendedUse.id());
         } catch (ResourceAccessException exception) {

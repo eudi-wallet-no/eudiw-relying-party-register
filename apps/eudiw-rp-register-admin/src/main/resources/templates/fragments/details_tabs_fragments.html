@@ -443,8 +443,8 @@
     </table>
 </div>
 
-<form th:fragment="intended_use_revocation(relyingPartyId, serviceId, intendedUse, canRevoke, buttonSize)" method="post" class="confirm-intended-use-revocation"
-      th:if="${canRevoke and !intendedUse.revoked}"
+<form th:fragment="intended_use_revocation(relyingPartyId, serviceId, intendedUse, buttonSize)" method="post" class="confirm-intended-use-revocation"
+      th:if="${!intendedUse.revoked}"
       th:action="@{/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/{intendedUseId}/revoke(relyingPartyId=${relyingPartyId},serviceId=${serviceId},intendedUseId=${intendedUse.id})}"
       th:attr="data-intended-use-name=${intendedUse.displayLabel ?: intendedUse.id}">
     <input type="hidden" name="returnUrl" th:value="${searchUrlAttr ?: '/search'}">

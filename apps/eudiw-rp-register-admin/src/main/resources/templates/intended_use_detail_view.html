@@ -36,12 +36,8 @@
                 <p class="ds-paragraph">
                     Føremålet gjeld alle instansane til tenesta. Når du revokerer det, kan ingen av dei bruke det.
                 </p>
-                <p th:if="${!canRevokeIntendedUse}" class="ds-paragraph">
-                    Brukarstaden eller tenesta er revokert. Du kan ikkje revokera føremålet.
-                    Bruk lenkjene øvst på sida for å sjå statusen deira.
-                </p>
                 <form th:replace="~{fragments/details_tabs_fragments :: intended_use_revocation(
-                    ${relyingPartyId}, ${serviceId}, ${intendedUse}, ${canRevokeIntendedUse}, 'md')}"></form>
+                    ${relyingPartyId}, ${serviceId}, ${intendedUse}, 'md')}"></form>
             </div>
         </section>
     </div>

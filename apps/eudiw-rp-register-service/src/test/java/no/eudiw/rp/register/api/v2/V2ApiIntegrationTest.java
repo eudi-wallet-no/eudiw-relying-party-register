@@ -1148,16 +1148,20 @@ class V2ApiIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"relying-parties", "services"})
-    @DisplayName("Should reject intended use revocation when the relying party or service is revoked")
-    void shouldRejectIntendedUseRevocationWhenTheRelyingPartyOrServiceIsRevoked(String level) throws Exception {
+    @DisplayName("Should revoke an IntendedUse that is still active under a revoked relying party or service")
+    void shouldRevokeAnIntendedUseThatIsStillActiveUnderARevokedRelyingPartyOrService(String level) throws Exception {
         Registration registration = createRegistration();
         JsonNode intendedUse = read(post(registration.intendedUsesPath()), INTENDED_USE);
         String ancestorPath = level.equals("relying-parties")
             ? registration.relyingPartyPath() : registration.relyingPartyServicePath();
         request(patch(ancestorPath + "/revoke")).andExpect(status().isNoContent());
+        clearIntendedUseRevocation(registration, intendedUse.get("id").asString());
 
-        request(patch(registration.intendedUsesPath() + "/" + intendedUse.get("id").asString() + "/revoke"))
-            .andExpect(status().isBadRequest());
+        JsonNode revoked = read(
+            patch(registration.intendedUsesPath() + "/" + intendedUse.get("id").asString() + "/revoke"));
+
+        assertEquals(intendedUse.get("id"), revoked.get("id"));
+        assertFalse(revoked.get("revokedAt").isNull());
     }
 
     @Test
@@ -2125,6 +2129,13 @@ class V2ApiIntegrationTest {
         jdbcTemplate.update(
             "UPDATE wallet_relying_party_service SET status = ?, suspended_at = ? WHERE id = ?",
             WalletRelyingPartyService.STATUS_SUSPENDED, LocalDate.now(ZoneOffset.UTC), registration.relyingPartyServiceId());
+    }
+
+    private void clearIntendedUseRevocation(Registration registration, String intendedUseId) {
+        jdbcTemplate.update(
+            "UPDATE wallet_relying_party_service_intended_use SET revoked_at = NULL "
+                + "WHERE id = ? AND wallet_relying_party_service_id = ?",
+            intendedUseId, registration.relyingPartyServiceId());
     }
 
     private Registration createRegistration() throws Exception {
