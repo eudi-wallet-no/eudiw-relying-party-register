@@ -350,6 +350,12 @@ trustlist-service:
           trusted-entity-information:
             te-name: KANTEGA AS
             te-trade-name: "NTRNO-985815534"
+            te-address:
+              postal-address:
+                street-address: Kirkegata 5
+                postal-code: "0153"
+                locality: Oslo
+                country: "NO"
             information-uri:
               a: https://kantega.id/lommebok/vilkar
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO
@@ -372,4 +378,3 @@ trustlist-service:
                 service-digital-identity:
                   certs:
                     - MIIDJTCCAsugAwIBAgIUNPF9xL2rxOuyK6SQ+bNjliSq6f0wCgYIKoZIzj0EAwIwXzELMAkGA1UEBhMCTk8xEzARBgNVBAoMCktBTlRFR0EgQVMxGDAWBgNVBGEMD05UUk5PLTk4NTgxNTUzNDEhMB8GA1UEAwwYS2FudGVnYSBMb21tZWJvayBDQSBURVNUMB4XDTI2MTEyNjE1MDQyOVoXDTI3MTEyNjE1MDQyOVowaDELMAkGA1UEBhMCTk8xEzARBgNVBAoMCktBTlRFR0EgQVMxKjAoBgNVBAMMIUthbnRlZ2EgTG9tbWVib2sgU3RhdHVzbGlzdGUgVEVTVDEYMBYGA1UEYQwPTlRSTk8tOTg1ODE1NTM0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEoKxwVZ/BJljx27+KmKx9qmXF3itxN+7sCd16MW2E/7xLd3qF9AmaubBIYueYzGWNcD5PsRFP4pbvTDRlK5B/JKOCAVowggFWMA4GA1UdDwEB/wQEAwIHgDAdBgNVHQ4EFgQU3fnL7Fat0mu2Xbjr4kL5QtMnSBIwHwYDVR0jBBgwFoAUJXD5XJ0FVnlzOa+9eTWj9kb616IwIwYIKwYBBQUHAQMEFzAVMBMGBgQAjkYBBjAJBgcEAIvsTgECMBgGA1UdIAQRMA8wDQYLKwYBBAGEkSwBAQEwgcQGCCsGAQUFBwEBBIG3MIG0MD4GCCsGAQUFBzAChjJodHRwOi8vd2FsbGV0LXBraS5kZXYua2FudGVnYS5pZC9rYW50ZWdhL2NhLWcxLmNlcjA/BggrBgEFBQcwAoYzaHR0cHM6Ly93YWxsZXQtcGtpLmRldi5rYW50ZWdhLmlkL2thbnRlZ2EvY2EtZzEuY2VyMDEGCCsGAQUFBzABhiVodHRwOi8vd2FsbGV0LXBraS5kZXYua2FudGVnYS5pZC9vY3NwMAoGCCqGSM49BAMCA0gAMEUCICM33xa7q974Rx9YnAqfb8eTC5ZQmn47nkhkU4I1Mz0xAiEAiTYh5RX0oZ3uP4cT21ikDDfvGTe6OPI+KIqy/+kLTu0=
-

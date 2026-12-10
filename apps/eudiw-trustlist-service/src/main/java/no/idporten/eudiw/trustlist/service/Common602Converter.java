@@ -7,12 +7,17 @@ import jakarta.validation.constraints.NotNull;
 import no.idporten.eudiw.trustlist.config.DigdirProperties;
 import no.idporten.eudiw.trustlist.domain.Address;
 import no.idporten.eudiw.trustlist.domain.TSUri;
-import no.idporten.eudiw.trustlist.domain.etsi602.InformationUri;
+import no.idporten.eudiw.trustlist.domain.etsi602.*;
 import no.idporten.eudiw.trustlist.domain.etsi602.ListAndSchemeInformation;
-import no.idporten.eudiw.trustlist.domain.etsi602.ServiceName;
 import no.idporten.eudiw.trustlist.domain.etsi602.pojo.LoTEPolicy;
 import no.idporten.eudiw.trustlist.etsi119602.pojo.*;
+import no.idporten.eudiw.trustlist.etsi119602.pojo.ServiceDigitalIdentity;
+import no.idporten.eudiw.trustlist.etsi119602.pojo.ServiceInformation;
+import no.idporten.eudiw.trustlist.etsi119602.pojo.TrustedEntityInformation;
+import no.idporten.eudiw.trustlist.etsi119602.pojo.TrustedEntityService;
 import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.time.ZonedDateTime;
@@ -24,6 +29,8 @@ import static no.idporten.eudiw.trustlist.service.LangCode.EN;
 import static no.idporten.eudiw.trustlist.service.LangCode.NO;
 
 public class Common602Converter {
+
+    private static final Logger log = LoggerFactory.getLogger(Common602Converter.class);
 
     protected static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank String web) {
         return createListOfElectronicAddresses(email, web, null);
@@ -149,13 +156,48 @@ public class Common602Converter {
         trustedEntityInformation.setTEName(addSameNameForNoEn(entityInformation.teName()));
         trustedEntityInformation.setTETradeName(addSameNameForNoEn(entityInformation.teTradeName()));
 
-        // Ikkje krav om telefonnummer for ACA (men for PID)
-        if (entityInformation.teAddress() != null && entityInformation.teAddress().phoneNumber() != null) {
-            trustedEntityInformation.setTEAddress(createTEAddress(digdirProperties.postalAddress(), digdirProperties.email(), digdirProperties.web(), entityInformation.teAddress().phoneNumber()));
-        } else {
-            trustedEntityInformation.setTEAddress(createTEAddress(digdirProperties.postalAddress(), digdirProperties.email(), digdirProperties.web()));
-        }
+        TeAddress address = entityInformation.teAddress();
 
+        Address postalAddress = digdirProperties.postalAddress();
+        String email = digdirProperties.email();
+        String web = digdirProperties.web();
+        String phone = null;
+
+        if (address != null) {
+            if (address.postalAddress() != null) {
+                postalAddress = address.postalAddress();
+            }
+
+            TeElectronicAddress electronicAddress = address.teElectronicAddress();
+
+            if (electronicAddress != null) {
+                if (electronicAddress.email() != null) {
+                    email = electronicAddress.email();
+                }
+                if (electronicAddress.web() != null) {
+                    web = electronicAddress.web().toString();
+                }
+                phone = electronicAddress.phoneNumber();
+            }
+        }
+        trustedEntityInformation.setTEAddress(
+                createTEAddress(postalAddress, email, web, phone)
+        );
+        trustedEntityInformation.getTEAddress().setTEElectronicAddress(
+                createListOfElectronicAddresses(email, web, phone)
+        );
+//        // Should be possible to configure address and number for wallet providers.
+//        if(entityInformation.teAddress() != null && entityInformation.teAddress().postalAddress() != null){
+//            log.info("Using configured postal address for trusted entity: {}", entityInformation.teAddress().postalAddress());
+//            trustedEntityInformation.setTEAddress(createTEAddress(entityInformation.teAddress().postalAddress(),
+//                    entityInformation.teAddress().teElectronicAddress().email(),
+//                    String.valueOf(entityInformation.teAddress().teElectronicAddress().web())));
+//            // Ikkje krav om telefonnummer for ACA (men for PID)
+//        } else if (entityInformation.teAddress() != null && entityInformation.teAddress().teElectronicAddress().phoneNumber() != null) {
+//            trustedEntityInformation.setTEAddress(createTEAddress(digdirProperties.postalAddress(), digdirProperties.email(), digdirProperties.web(), entityInformation.teAddress().teElectronicAddress().phoneNumber()));
+//        } else {
+//            trustedEntityInformation.setTEAddress(createTEAddress(digdirProperties.postalAddress(), digdirProperties.email(), digdirProperties.web()));
+//        }
         trustedEntityInformation.setTEInformationURI(populateTEInformationUri(entityInformation.informationUri()));
         return trustedEntityInformation;
     }
