@@ -516,8 +516,10 @@ public class V2ApiService {
     }
 
     public IntendedUseResponse revokeIntendedUse(UUID relyingPartyServiceId, UUID intendedUseId) {
+        // Revocation stays possible for an intended use under a revoked relying party or service, as
+        // it is for a service or an instance. This closes one that is still active under them.
         WalletRelyingPartyService relyingPartyService =
-            findActiveRelyingPartyServiceForUpdate(relyingPartyServiceId);
+            findRevocableRelyingPartyServiceForUpdate(relyingPartyServiceId);
         IntendedUse intendedUse = relyingPartyService.getIntendedUses().stream()
             .filter(candidate -> intendedUseId.equals(candidate.getId()))
             .findFirst()
@@ -638,10 +640,15 @@ public class V2ApiService {
             .orElseThrow(() -> new NotFoundException("Service not found"));
     }
 
-    private WalletRelyingPartyService findEditableRelyingPartyServiceForUpdate(UUID relyingPartyServiceId) {
+    private WalletRelyingPartyService findRevocableRelyingPartyServiceForUpdate(UUID relyingPartyServiceId) {
         walletRelyingPartyRepository.findByServiceIdForUpdate(relyingPartyServiceId)
             .orElseThrow(() -> new NotFoundException("Service not found"));
-        WalletRelyingPartyService service = findRelyingPartyService(relyingPartyServiceId);
+
+        return findRelyingPartyService(relyingPartyServiceId);
+    }
+
+    private WalletRelyingPartyService findEditableRelyingPartyServiceForUpdate(UUID relyingPartyServiceId) {
+        WalletRelyingPartyService service = findRevocableRelyingPartyServiceForUpdate(relyingPartyServiceId);
         requireNotRevoked(service);
 
         return service;

@@ -144,12 +144,13 @@ class WrpByIdentifierIntegrationTest {
         WalletRelyingPartyService activeService = relyingParty.getServices().getFirst();
         WalletRelyingPartyService suspendedService =
             new WalletRelyingPartyService("Suspended service", relyingParty, List.of());
-        suspendedService.suspend();
         WalletRelyingPartyService revokedService =
             new WalletRelyingPartyService("Revoked service", relyingParty, List.of());
         revokedService.revoke();
         relyingParty.setServices(List.of(activeService, suspendedService, revokedService));
         walletRelyingPartyRepository.saveAndFlush(relyingParty);
+        LocalDate suspendedAt = LocalDate.now(ZoneOffset.UTC);
+        suspendService(suspendedService, suspendedAt);
         LocalDate revokedAt = LocalDate.now(ZoneOffset.UTC);
         jdbcTemplate.update(
             "UPDATE wallet_relying_party SET revoked_at = ? WHERE id = ?",
@@ -167,7 +168,7 @@ class WrpByIdentifierIntegrationTest {
         assertEquals(relyingParty.getCreatedAt().toString(), singleResult.get("createdAt"));
         assertEquals(revokedAt.toString(), singleResult.get("revokedAt"));
         assertServiceLifecycleFields(singleResult, activeService);
-        assertServiceLifecycleFields(singleResult, suspendedService);
+        assertSuspendedServiceLifecycleFields(singleResult, suspendedService, suspendedAt);
         assertServiceLifecycleFields(singleResult, revokedService);
 
         Map<?, ?> collectionResult = (Map<?, ?>) ((List<?>) getCollectionPage(
@@ -176,7 +177,7 @@ class WrpByIdentifierIntegrationTest {
         assertEquals(relyingParty.getCreatedAt().toString(), collectionResult.get("createdAt"));
         assertEquals(revokedAt.toString(), collectionResult.get("revokedAt"));
         assertServiceLifecycleFields(collectionResult, activeService);
-        assertServiceLifecycleFields(collectionResult, suspendedService);
+        assertSuspendedServiceLifecycleFields(collectionResult, suspendedService, suspendedAt);
         assertServiceLifecycleFields(collectionResult, revokedService);
     }
 
@@ -396,12 +397,12 @@ class WrpByIdentifierIntegrationTest {
         WalletRelyingPartyService inactiveService = inactiveServiceMatch.getServices().getFirst();
         inactiveService.setServiceIdentifier("inactive-service");
         inactiveService.setServiceTradeName("Shared Trade Name");
-        inactiveService.suspend();
 
         WalletRelyingParty wrpOnlyMatch =
             partyWithSearchData("WRP-only Trade Name", "urn:example:wrp-only", "Legal Gamma");
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             wrpNameMatch, serviceNameMatch, inactiveServiceMatch, wrpOnlyMatch));
+        suspendService(inactiveService);
 
         assertEquals(
             List.of("Shared Trade Name"),
@@ -470,8 +471,8 @@ class WrpByIdentifierIntegrationTest {
         second.getServices().getFirst().setServiceIdentifier("isolated-service");
         WalletRelyingParty inactive = partyNamed("Inactive isolated service");
         inactive.getServices().getFirst().setServiceIdentifier("isolated-service");
-        inactive.getServices().getFirst().suspend();
         walletRelyingPartyRepository.saveAllAndFlush(List.of(first, second, inactive));
+        suspendService(inactive.getServices().getFirst());
 
         JWSObject firstPage = getCollectionPage(2, null, Map.of("serviceIdentifier", "isolated-service"));
         Map<?, ?> pagination = (Map<?, ?>) firstPage.getPayload().toJSONObject().get("pagination");
@@ -533,12 +534,12 @@ class WrpByIdentifierIntegrationTest {
         WalletRelyingPartyService matchingService = party.getServices().getFirst();
         matchingService.setServiceIdentifier("service-one");
         matchingService.setServiceTradeName("Requested service");
-        matchingService.suspend();
         WalletRelyingPartyService otherService =
             new WalletRelyingPartyService("Other service", party, List.of());
         otherService.setServiceIdentifier("service-two");
         party.setServices(List.of(matchingService, otherService));
         walletRelyingPartyRepository.saveAndFlush(party);
+        suspendService(matchingService);
 
         String token = mockMvc.perform(get(
                 "/wrp/{identifier}/services/{serviceIdentifier}", party.getOrgno(), "service-one"))
@@ -726,9 +727,9 @@ class WrpByIdentifierIntegrationTest {
             List.of(new MultiLangString("en", "Inactive purpose")),
             List.of(new Policy("PrivacyStatement", "https://example.test/privacy-inactive"))
         )));
-        inactiveService.suspend();
         walletRelyingPartyRepository.saveAllAndFlush(
             List.of(firstMatch, secondMatch, differentIdentifier, inactiveServiceMatch));
+        suspendService(inactiveService);
 
         JWSObject firstPage = getCollectionPage(2, null, Map.of("intendedUseIdentifier", intendedUseIdentifier));
         Map<?, ?> firstPagination = (Map<?, ?>) firstPage.getPayload().toJSONObject().get("pagination");
@@ -817,11 +818,11 @@ class WrpByIdentifierIntegrationTest {
             "claim-path-inactive",
             List.of(claimPath("birthdate"))
         )));
-        inactiveService.suspend();
 
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             pidMatch, drivingLicenceMatch, substringOnly, caseOnly, wildcardCharacters, inactiveServiceMatch
         ));
+        suspendService(inactiveService);
 
         JWSObject firstPage = getCollectionPage(2, null, Map.of("claimPath", "birthdate"));
         Map<?, ?> firstPagination = (Map<?, ?>) firstPage.getPayload().toJSONObject().get("pagination");
@@ -926,12 +927,12 @@ class WrpByIdentifierIntegrationTest {
             null,
             List.of(credentialWithMeta(Map.of("vct_values", List.of(vctValue))))
         )));
-        inactiveService.suspend();
 
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             firstVctMatch, secondVctMatch, doctypeMatch, substringOnly, caseOnly, wildcardCharacters,
             inactiveServiceMatch
         ));
+        suspendService(inactiveService);
 
         JWSObject firstPage = getCollectionPage(2, null, Map.of("credentialMeta", vctValue));
         Map<?, ?> firstPagination = (Map<?, ?>) firstPage.getPayload().toJSONObject().get("pagination");
@@ -997,7 +998,6 @@ class WrpByIdentifierIntegrationTest {
         WalletRelyingParty secondMatch = partyWithCredentialFormats("Format match B", "dc+sd-jwt");
         WalletRelyingParty inactiveServiceMatch =
             partyWithCredentialFormats("Format inactive service", "dc+sd-jwt");
-        inactiveServiceMatch.getServices().getFirst().suspend();
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             firstMatch,
             secondMatch,
@@ -1007,6 +1007,7 @@ class WrpByIdentifierIntegrationTest {
             partyWithCredentialFormats("Format trailing space", "dc+sd-jwt "),
             partyWithCredentialFormats("Format wildcard literal", "custom_100%")
         ));
+        suspendService(inactiveServiceMatch.getServices().getFirst());
 
         JWSObject firstPage = getCollectionPage(2, null, Map.of("credentialFormat", "dc+sd-jwt"));
         Map<?, ?> firstPagination = (Map<?, ?>) firstPage.getPayload().toJSONObject().get("pagination");
@@ -1130,7 +1131,6 @@ class WrpByIdentifierIntegrationTest {
             partyWithSearchData("Inactive service entitlement", "urn:example:entitlement-inactive-service", "Other");
         WalletRelyingPartyService inactiveService = inactiveServiceMatch.getServices().getFirst();
         inactiveService.setSubEntitlements(List.of(entitlement));
-        inactiveService.suspend();
 
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             multipleEntitlementMatches,
@@ -1140,6 +1140,7 @@ class WrpByIdentifierIntegrationTest {
             inactiveInstanceMatch,
             inactiveServiceMatch
         ));
+        suspendService(inactiveService);
 
         JWSObject firstPage = getCollectionPage(2, null, Map.of("entitlement", entitlement));
         Map<?, ?> firstPagination = (Map<?, ?>) firstPage.getPayload().toJSONObject().get("pagination");
@@ -1295,11 +1296,11 @@ class WrpByIdentifierIntegrationTest {
             partyWithSearchData("Inactive intermediary service", "urn:example:intermediary-inactive", "Other");
         WalletRelyingPartyService inactiveService = inactiveServiceMatch.getServices().getFirst();
         inactiveService.setIntermediaryConfiguration(false, List.of(intermediaryReference), List.of());
-        inactiveService.suspend();
 
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             firstMatch, secondMatch, differentReference, caseMismatch, inactiveServiceMatch
         ));
+        suspendService(inactiveService);
 
         JWSObject firstPage = getCollectionPage(
             2, null, Map.of("usesIntermediary", intermediaryServiceIdentifier));
@@ -1356,7 +1357,6 @@ class WrpByIdentifierIntegrationTest {
             partyWithSearchData("Inactive intermediary", "urn:example:intermediary-inactive", "Inactive");
         WalletRelyingPartyService inactiveService = inactiveIntermediary.getServices().getFirst();
         inactiveService.setIntermediaryConfiguration(true, List.of(), List.of());
-        inactiveService.suspend();
         WalletRelyingPartyService activeNonIntermediaryService =
             new WalletRelyingPartyService("Active regular service", inactiveIntermediary, List.of());
         inactiveIntermediary.setServices(List.of(inactiveService, activeNonIntermediaryService));
@@ -1368,6 +1368,7 @@ class WrpByIdentifierIntegrationTest {
             secondNonIntermediary,
             inactiveIntermediary
         ));
+        suspendService(inactiveService);
 
         JWSObject firstPage = getCollectionPage(2, null, Map.of("isIntermediary", "true"));
         Map<?, ?> firstPagination = (Map<?, ?>) firstPage.getPayload().toJSONObject().get("pagination");
@@ -1466,11 +1467,11 @@ class WrpByIdentifierIntegrationTest {
         inactiveService.setProvidesAttestations(List.of(
             new ProvidedAttestation("dc+sd-jwt", attestationType)
         ));
-        inactiveService.suspend();
 
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             firstMatch, secondMatch, partialMatch, caseMismatch, inactiveServiceMatch
         ));
+        suspendService(inactiveService);
 
         assertEquals(
             Set.of(
@@ -1676,7 +1677,6 @@ class WrpByIdentifierIntegrationTest {
         assertTrue(data.containsKey("isPSB"));
         assertFalse(data.containsKey("postalAddress"));
         assertFalse(data.containsKey("id"));
-        assertFalse(data.containsKey("active"));
         assertEquals(
             List.of(Map.of("identifier", additionalIdentifier, "type", "urn:example:euid")),
             data.get("identifier")
@@ -1700,20 +1700,52 @@ class WrpByIdentifierIntegrationTest {
         );
     }
 
+    private void suspendService(WalletRelyingPartyService service) {
+        suspendService(service, LocalDate.now(ZoneOffset.UTC));
+    }
+
+    private void suspendService(WalletRelyingPartyService service, LocalDate suspendedAt) {
+        jdbcTemplate.update(
+            "UPDATE wallet_relying_party_service SET status = ?, suspended_at = ? WHERE id = ?",
+            WalletRelyingPartyService.STATUS_SUSPENDED,
+            java.sql.Date.valueOf(suspendedAt),
+            service.getId()
+        );
+    }
+
     private static void assertServiceLifecycleFields(
         Map<?, ?> relyingPartyResponse,
         WalletRelyingPartyService expectedService
     ) {
-        Map<?, ?> service = ((List<?>) relyingPartyResponse.get("services")).stream()
-            .map(item -> (Map<?, ?>) item)
-            .filter(item -> expectedService.getServiceTradeName().equals(item.get("serviceTradeName")))
-            .findFirst()
-            .orElseThrow();
+        Map<?, ?> service = findServiceInResponse(relyingPartyResponse, expectedService);
 
         assertEquals(expectedService.getStatus(), service.get("status"));
         assertEquals(expectedService.getCreatedAt().toString(), service.get("createdAt"));
         assertLifecycleDate(service, "suspendedAt", expectedService.getSuspendedAt());
         assertLifecycleDate(service, "revokedAt", expectedService.getRevokedAt());
+    }
+
+    private static void assertSuspendedServiceLifecycleFields(
+        Map<?, ?> relyingPartyResponse,
+        WalletRelyingPartyService expectedService,
+        LocalDate suspendedAt
+    ) {
+        Map<?, ?> service = findServiceInResponse(relyingPartyResponse, expectedService);
+
+        assertEquals(WalletRelyingPartyService.STATUS_SUSPENDED, service.get("status"));
+        assertEquals(expectedService.getCreatedAt().toString(), service.get("createdAt"));
+        assertLifecycleDate(service, "suspendedAt", suspendedAt);
+    }
+
+    private static Map<?, ?> findServiceInResponse(
+        Map<?, ?> relyingPartyResponse,
+        WalletRelyingPartyService expectedService
+    ) {
+        return ((List<?>) relyingPartyResponse.get("services")).stream()
+            .map(item -> (Map<?, ?>) item)
+            .filter(item -> expectedService.getServiceTradeName().equals(item.get("serviceTradeName")))
+            .findFirst()
+            .orElseThrow();
     }
 
     private static void assertLifecycleDate(Map<?, ?> service, String field, LocalDate expectedDate) {

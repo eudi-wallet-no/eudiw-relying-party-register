@@ -7,12 +7,14 @@ import no.eudiw.rp.register.service.RelyingPartyService;
 import no.eudiw.rp.register.exception.CascadeRevocationException;
 import no.idporten.logging.audit.Audit;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.TransactionException;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
@@ -26,8 +28,6 @@ import java.util.UUID;
 public class V2RegistrationStatusEndpoint {
 
     private static final String AUDIT_PARTY_REVOKED = "PARTY-REVOKED";
-    private static final String AUDIT_SERVICE_DEACTIVATED = "SERVICE-DEACTIVATED";
-    private static final String AUDIT_SERVICE_ACTIVATED = "SERVICE-ACTIVATED";
     private static final String AUDIT_SERVICE_REVOKED = "SERVICE-REVOKED";
     private static final String AUDIT_INSTANCE_REVOKED = "INSTANCE-REVOKED";
 
@@ -40,24 +40,21 @@ public class V2RegistrationStatusEndpoint {
         return revoke(() -> relyingPartyService.revokeRelyingParty(relyingPartyId));
     }
 
-    @Operation(summary = "Suspend a RelyingPartyService")
-    @Audit(auditId = AUDIT_SERVICE_DEACTIVATED)
+    // TODO: Support service suspension when the design and the user interface are ready; see ADR 0005 in docs/adr.md.
+    @Operation(summary = "Suspend a RelyingPartyService", description = "Service suspension is not supported yet")
     @PatchMapping("/services/{id}/deactivate")
     public ResponseEntity<Void> deactivateRelyingPartyService(
         @PathVariable("id") UUID relyingPartyServiceId
     ) {
-        relyingPartyService.deactivateRelyingPartyService(relyingPartyServiceId);
-        return ResponseEntity.noContent().build();
+        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED, "Service suspension is not supported yet");
     }
 
-    @Operation(summary = "Reactivate a RelyingPartyService")
-    @Audit(auditId = AUDIT_SERVICE_ACTIVATED)
+    @Operation(summary = "Reactivate a RelyingPartyService", description = "Service activation is not supported yet")
     @PatchMapping("/services/{id}/activate")
     public ResponseEntity<Void> activateRelyingPartyService(
         @PathVariable("id") UUID relyingPartyServiceId
     ) {
-        relyingPartyService.activateRelyingPartyService(relyingPartyServiceId);
-        return ResponseEntity.noContent().build();
+        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED, "Service activation is not supported yet");
     }
 
     @Operation(summary = "Revoke a RelyingPartyService and its instances and certificates")

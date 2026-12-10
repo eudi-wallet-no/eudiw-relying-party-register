@@ -115,33 +115,6 @@ public class RelyingPartyService {
         instance.revoke();
     }
 
-    public void deactivateRelyingPartyService(UUID serviceId) {
-        setRelyingPartyServiceActive(serviceId, false);
-    }
-
-    public void activateRelyingPartyService(UUID serviceId) {
-        setRelyingPartyServiceActive(serviceId, true);
-    }
-
-    private void setRelyingPartyServiceActive(UUID serviceId, boolean active) {
-        walletRelyingPartyRepository.findByServiceIdForUpdate(serviceId)
-            .orElseThrow(() -> new NotFoundException("Service not found"));
-        WalletRelyingPartyService walletRelyingPartyService =
-            walletRelyingPartyServiceRepository.findById(serviceId)
-            .orElseThrow(() -> new NotFoundException("Service not found"));
-
-        if (!walletRelyingPartyService.getWalletRelyingParty().isUsable()) {
-            throw new BadRequestException("Service status cannot be changed while its party is revoked");
-        }
-
-        if (active) {
-            walletRelyingPartyService.reactivate();
-        } else {
-            walletRelyingPartyService.suspend();
-        }
-        walletRelyingPartyServiceRepository.saveAndFlush(walletRelyingPartyService);
-    }
-
     private WalletRelyingParty findWalletRelyingParty(UUID walletRelyingPartyId) {
         return walletRelyingPartyRepository.findByIdForUpdate(walletRelyingPartyId)
             .orElseThrow(() -> new NotFoundException("Party not found"));

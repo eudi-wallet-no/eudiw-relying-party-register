@@ -377,6 +377,10 @@ public class V2RegisterClient {
         public ServiceStatus effectiveStatus() {
             return revokedAt == null ? ServiceStatus.ACTIVE : ServiceStatus.REVOKED;
         }
+
+        public boolean revoked() {
+            return revokedAt != null;
+        }
     }
 
     public record RelyingPartyInformation(String tradeName, String country, List<String> postalAddress,
@@ -401,7 +405,7 @@ public class V2RegisterClient {
     public record ServiceSummary(UUID id, UUID partyId, String serviceTradeName, String serviceIdentifier,
                                  @JsonProperty("supportURI") String supportUri,
                                  List<RelyingPartyResource.MultiLangStringDetails> srvDescription,
-                                 boolean active, List<UUID> instanceIds, String email, String phone,
+                                 List<UUID> instanceIds, String email, String phone,
                                  List<String> entitlements,
                                  List<String> subEntitlements,
                                  List<RelyingPartyResource.ProvidedAttestationDetails> providesAttestations,
@@ -414,18 +418,22 @@ public class V2RegisterClient {
             entitlements = entitlements == null ? List.of() : entitlements;
         }
 
+        public boolean isActive() {
+            return status == ServiceStatus.ACTIVE;
+        }
+
         public boolean revoked() {
             return status == ServiceStatus.REVOKED;
         }
 
         public ServiceStatus effectiveStatus(boolean relyingPartyRevoked) {
-            return ServiceStatus.resolveServiceStatus(status, active, relyingPartyRevoked);
+            return ServiceStatus.resolveServiceStatus(status, true, relyingPartyRevoked);
         }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceSearchResult(UUID id, UUID partyId, String orgno, String organizationName,
-                                      boolean partyRevoked, String serviceTradeName, boolean active, ServiceStatus status,
+                                      boolean partyRevoked, String serviceTradeName, ServiceStatus status,
                                       List<String> entitlements) {
 
         public ServiceSearchResult {
@@ -434,7 +442,7 @@ public class V2RegisterClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record InstanceSummary(UUID id, UUID serviceId, boolean active, long createdMs,
+    public record InstanceSummary(UUID id, UUID serviceId, String revokedAt, long createdMs,
                                   List<RelyingPartyEntitlement> relyingPartyEntitlements) {
     }
 
@@ -460,7 +468,7 @@ public class V2RegisterClient {
         List<RelyingPartyCertificateResource> issuerCertificates,
         long createdMs,
         long lastUpdatedMs,
-        boolean active,
+        String revokedAt,
         RelyingPartyResource.RelyingPartyDetails relyingParty,
         RelyingPartyResource.RelyingPartyServiceDetails relyingPartyService
     ) {
@@ -483,7 +491,7 @@ public class V2RegisterClient {
                 issuerCertificates,
                 createdMs,
                 lastUpdatedMs,
-                active,
+                revokedAt,
                 relyingParty,
                 relyingPartyService,
                 intendedUses,

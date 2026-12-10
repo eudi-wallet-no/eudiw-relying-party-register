@@ -71,15 +71,6 @@ public class RelyingPartyInstance extends BaseEntity {
                 .findFirst();
     }
 
-    public boolean hasActiveRelyingPartyAndService() {
-        if (walletRelyingPartyService == null || walletRelyingPartyService.getWalletRelyingParty() == null) {
-            return false;
-        }
-
-        return walletRelyingPartyService.isActive()
-            && walletRelyingPartyService.getWalletRelyingParty().isUsable();
-    }
-
     public boolean isActive() {
         return revokedAt == null;
     }

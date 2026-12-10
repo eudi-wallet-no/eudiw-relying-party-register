@@ -169,13 +169,13 @@ class V2RegisterClientTests {
         server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
                 + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
+                {"content":[{"id":"%s","partyId":"%s","status":"active","instanceIds":[]}],
                  "page":{"size":100,"number":0,"totalElements":2,"totalPages":2}}
                 """.formatted(firstServiceId, partyId), MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
                 + "&includeInactive=true&page=1&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
+                {"content":[{"id":"%s","partyId":"%s","status":"active","instanceIds":[]}],
                  "page":{"size":100,"number":1,"totalElements":2,"totalPages":2}}
                 """.formatted(secondServiceId, partyId), MediaType.APPLICATION_JSON));
 
@@ -242,7 +242,7 @@ class V2RegisterClientTests {
         server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
                 + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
+                {"content":[{"id":"%s","partyId":"%s","status":"active","instanceIds":[]}],
                  "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}
                 """.formatted(new UUID(0, 11), new UUID(0, 20)), MediaType.APPLICATION_JSON));
 
@@ -258,13 +258,13 @@ class V2RegisterClientTests {
         server.expect(requestTo("https://register.test/v2/instances?serviceId=" + serviceId
                 + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","serviceId":"%s","active":true,"createdMs":1,"relyingPartyEntitlements":[]}],
+                {"content":[{"id":"%s","serviceId":"%s","revokedAt":null,"createdMs":1,"relyingPartyEntitlements":[]}],
                  "page":{"size":100,"number":0,"totalElements":2,"totalPages":2}}
                 """.formatted(firstInstanceId, serviceId), MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://register.test/v2/instances?serviceId=" + serviceId
                 + "&includeInactive=true&page=1&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","serviceId":"%s","active":false,"createdMs":2,"relyingPartyEntitlements":[]}],
+                {"content":[{"id":"%s","serviceId":"%s","revokedAt":"2026-01-01","createdMs":2,"relyingPartyEntitlements":[]}],
                  "page":{"size":100,"number":1,"totalElements":2,"totalPages":2}}
                 """.formatted(secondInstanceId, serviceId), MediaType.APPLICATION_JSON));
 
@@ -272,6 +272,8 @@ class V2RegisterClientTests {
 
         assertEquals(List.of(firstInstanceId, secondInstanceId),
             instances.stream().map(V2RegisterClient.InstanceSummary::id).toList());
+        assertNull(instances.getFirst().revokedAt());
+        assertEquals("2026-01-01", instances.getLast().revokedAt());
     }
 
     @Test
@@ -281,7 +283,7 @@ class V2RegisterClientTests {
         server.expect(requestTo("https://register.test/v2/instances?serviceId=" + serviceId
                 + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","serviceId":"%s","active":true,"createdMs":1,"relyingPartyEntitlements":[]}],
+                {"content":[{"id":"%s","serviceId":"%s","revokedAt":null,"createdMs":1,"relyingPartyEntitlements":[]}],
                  "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}
                 """.formatted(new UUID(0, 21), new UUID(0, 99)), MediaType.APPLICATION_JSON));
 
@@ -294,7 +296,7 @@ class V2RegisterClientTests {
         var serviceId = new UUID(0, 11);
         server.expect(requestTo("https://register.test/v2/services/" + serviceId))
             .andRespond(withSuccess("""
-                {"id":"%s","partyId":"%s","instanceIds":[],"active":true,
+                {"id":"%s","partyId":"%s","instanceIds":[],"status":"active",
                  "email":"service@example.test","phone":"123","entitlements":["urn:issuer"],
                  "subEntitlements":["urn:sub"],
                  "providesAttestations":[{"format":"jwt","type":"pid"}],
@@ -313,6 +315,7 @@ class V2RegisterClientTests {
             () -> assertEquals(List.of("urn:sub"), service.subEntitlements()),
             () -> assertEquals("pid", service.providesAttestations().getFirst().type()),
             () -> assertTrue(service.isIntermediary()),
+            () -> assertEquals(ServiceStatus.ACTIVE, service.status()),
             () -> assertEquals("https://registry.test", service.servedWRPServices().getFirst().registryUri()));
     }
 
@@ -480,9 +483,9 @@ class V2RegisterClientTests {
                  "relyingPartyEntitlements":[{"entitlement":"urn:issuer","displayName":"Issuer",
                                                "credentialIssuerUrl":"https://issuer.test"}],
                  "accessCertificates":[],"issuerCertificates":[],
-                 "createdMs":1700000000000,"lastUpdatedMs":1710000000000,"active":false,
+                 "createdMs":1700000000000,"lastUpdatedMs":1710000000000,"revokedAt":"2026-01-01",
                  "relyingParty":{"country":"NO"},
-                 "relyingPartyService":{"serviceIdentifier":"service-1","isIntermediary":false,"active":true}}
+                 "relyingPartyService":{"serviceIdentifier":"service-1","isIntermediary":false}}
                 """, MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://register.test/v2/services/" + relyingPartyServiceId + "/intended-uses"))
             .andExpect(header("X-API-KEY", "test-api-key"))
@@ -505,6 +508,7 @@ class V2RegisterClientTests {
             () -> assertTrue(relyingPartyResource.publicSector()),
             () -> assertEquals("NO", relyingPartyResource.relyingParty().country()),
             () -> assertEquals("service-1", relyingPartyResource.relyingPartyService().serviceIdentifier()),
+            () -> assertEquals("2026-01-01", relyingPartyResource.revokedAt()),
             () -> assertEquals(
                 "pid-verification",
                 relyingPartyResource.intendedUses().getFirst().intendedUseIdentifier()),
@@ -529,7 +533,7 @@ class V2RegisterClientTests {
                  "relyingPartyServiceId":"00000000-0000-0000-0000-000000000002",
                  "organizationName":"Legal name","serviceTradeName":"Service name","isPSB":true,
                  "relyingPartyEntitlements":[],"accessCertificates":[],
-                 "issuerCertificates":[],"createdMs":1700000000000,"lastUpdatedMs":1710000000000,"active":true}
+                 "issuerCertificates":[],"createdMs":1700000000000,"lastUpdatedMs":1710000000000,"revokedAt":null}
                 """, MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://register.test/v2/services/" + relyingPartyServiceId + "/intended-uses"))
             .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
