@@ -286,7 +286,7 @@ class IntendedUseControllerTests {
             setParents(revokedAt, serviceStatus, List.of(intendedUse));
 
             mockMvc.perform(revokeRequest()).andExpectAll(status().is3xxRedirection(),
-                flash().attribute("intendedUseSuccess", "Føremålet «Test» er revokert."));
+                flash().attribute("intendedUseSuccess", "Føremålet «Verify age» er revokert."));
             verify(relyingPartiesService).revokeIntendedUse(registration.relyingPartyServiceId(), intendedUseId);
         }
 
