@@ -297,6 +297,26 @@ class V2RegistrationStatusIntegrationTest {
     }
 
     @Test
+    @DisplayName("Should revoke a suspended service and its instances and certificates")
+    void shouldRevokeASuspendedServiceAndItsInstancesAndCertificates() throws Exception {
+        Registration registration = createRegistration();
+        UUID serviceId = registration.walletRelyingPartyService().getId();
+        changeRegistrationStatus("/v2/services/%s/deactivate".formatted(serviceId));
+
+        changeRegistrationStatus("/v2/services/%s/revoke".formatted(serviceId));
+
+        var revokedService = walletRelyingPartyServiceRepository.findById(serviceId).orElseThrow();
+        assertEquals(WalletRelyingPartyService.STATUS_REVOKED, revokedService.getStatus());
+        assertEquals(LocalDate.now(ZoneOffset.UTC), revokedService.getRevokedAt());
+        assertRegistrationStatus(registration, true, false, false, false, true, true);
+        assertEquals(0, accessCertificateRepository.findById(registration.accessCertificate().getId())
+            .orElseThrow().getRevocationStatus());
+        assertEquals(0, issuerCertificateRepository.findById(registration.issuerCertificate().getId())
+            .orElseThrow().getRevocationStatus());
+        verify(certificateServiceClient, times(2)).revokeCertificate(anyString(), anyInt(), anyString());
+    }
+
+    @Test
     @DisplayName("Should allow retry after a certificate authority failure")
     void shouldAllowRetryAfterACertificateAuthorityFailure() throws Exception {
         Registration registration = createRegistration();

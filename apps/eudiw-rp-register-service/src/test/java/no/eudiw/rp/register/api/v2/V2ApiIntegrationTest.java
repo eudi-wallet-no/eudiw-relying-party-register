@@ -1117,8 +1117,6 @@ class V2ApiIntegrationTest {
         request(post(registration.intendedUsesPath()), INTENDED_USE).andExpect(status().isNotFound());
         request(post(registration.intendedUsesPath() + "/" + intendedUse.get("id").asString() + "/replace"), INTENDED_USE)
             .andExpect(status().isNotFound());
-        request(patch(registration.intendedUsesPath() + "/" + intendedUse.get("id").asString() + "/revoke"))
-            .andExpect(status().isNotFound());
         JsonNode updatedIntendedUse = read(get(registration.intendedUsesPath())).get(0);
         if (level.equals("relying-parties")) {
             assertEquals(intendedUse.get("id"), updatedIntendedUse.get("id"));
@@ -1133,6 +1131,35 @@ class V2ApiIntegrationTest {
         }
         assertEquals(1, relyingPartyServiceRepository.count());
         assertEquals(1, relyingPartyInstanceRepository.count());
+    }
+
+    @Test
+    @DisplayName("Should revoke an IntendedUse while the service is suspended")
+    void shouldRevokeAnIntendedUseWhileTheServiceIsSuspended() throws Exception {
+        Registration registration = createRegistration();
+        JsonNode intendedUse = read(post(registration.intendedUsesPath()), INTENDED_USE);
+        String intendedUsePath = registration.intendedUsesPath() + "/" + intendedUse.get("id").asString();
+        request(patch(registration.relyingPartyServicePath() + "/deactivate")).andExpect(status().isNoContent());
+
+        JsonNode revoked = read(patch(intendedUsePath + "/revoke"));
+
+        assertEquals(intendedUse.get("id"), revoked.get("id"));
+        assertFalse(revoked.get("revokedAt").isNull());
+        assertEquals(revoked, read(get(registration.intendedUsesPath())).get(0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"relying-parties", "services"})
+    @DisplayName("Should reject intended use revocation when the relying party or service is revoked")
+    void shouldRejectIntendedUseRevocationWhenTheRelyingPartyOrServiceIsRevoked(String level) throws Exception {
+        Registration registration = createRegistration();
+        JsonNode intendedUse = read(post(registration.intendedUsesPath()), INTENDED_USE);
+        String ancestorPath = level.equals("relying-parties")
+            ? registration.relyingPartyPath() : registration.relyingPartyServicePath();
+        request(patch(ancestorPath + "/revoke")).andExpect(status().isNoContent());
+
+        request(patch(registration.intendedUsesPath() + "/" + intendedUse.get("id").asString() + "/revoke"))
+            .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -164,15 +164,13 @@ class IntendedUseControllerTests {
         }
 
         @ParameterizedTest
-        @ValueSource(booleans = {false, true})
-        @DisplayName("Should hide the revocation action when the relying party or service is inactive")
-        void shouldHideTheRevocationActionWhenTheRelyingPartyOrServiceIsInactive(
-            boolean relyingPartyRevoked
+        @CsvSource({"2026-01-01,ACTIVE", ",REVOKED"})
+        @DisplayName("Should hide the revocation action when the relying party or service is revoked")
+        void shouldHideTheRevocationActionWhenTheRelyingPartyOrServiceIsRevoked(
+            String revokedAt, ServiceStatus serviceStatus
         ) throws Exception {
             UUID intendedUseId = UUID.randomUUID();
-            setParents(relyingPartyRevoked ? "2026-01-01" : null,
-                relyingPartyRevoked ? ServiceStatus.ACTIVE : ServiceStatus.SUSPENDED,
-                List.of(intendedUse(intendedUseId, null)));
+            setParents(revokedAt, serviceStatus, List.of(intendedUse(intendedUseId, null)));
 
             MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)))
                 .andExpect(status().isOk())
@@ -182,9 +180,27 @@ class IntendedUseControllerTests {
             assertFalse(html.contains("Revoker føremålet"));
             assertAll(
                 () -> assertTrue(html.contains(
-                    "Brukarstaden og tenesta må vere aktive for at du skal kunne revokera føremålet.")),
+                    "Brukarstaden eller tenesta er revokert. Du kan ikkje revokera føremålet.")),
                 () -> assertTrue(html.contains(
                     "Bruk lenkjene øvst på sida for å sjå statusen deira.")));
+        }
+
+        @Test
+        @DisplayName("Should show the revocation action for a suspended service")
+        void shouldShowTheRevocationActionForASuspendedService() throws Exception {
+            UUID intendedUseId = UUID.randomUUID();
+            setParents(null, ServiceStatus.SUSPENDED, List.of(intendedUse(intendedUseId, null)));
+
+            MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)))
+                .andExpectAll(status().isOk(),
+                    model().attribute("canRevokeIntendedUse", true))
+                .andReturn();
+            String html = result.getResponse().getContentAsString();
+
+            assertAll(
+                () -> assertTrue(html.contains("Revokasjon av føremålet")),
+                () -> assertTrue(html.contains("Revoker føremålet")),
+                () -> assertFalse(html.contains("Du kan ikkje revokera føremålet")));
         }
 
         @Test
@@ -264,13 +280,22 @@ class IntendedUseControllerTests {
         }
 
         @ParameterizedTest
-        @CsvSource({"2026-01-02,ACTIVE", ",SUSPENDED", "2026-01-02,SUSPENDED"})
-        @DisplayName("Should reject revocation when the WRP or WRPS is inactive")
-        void shouldRejectRevocationWhenTheWrpOrWrpsIsInactive(String revokedAt, ServiceStatus serviceStatus) throws Exception {
+        @CsvSource({"2026-01-02,ACTIVE", ",REVOKED"})
+        @DisplayName("Should reject revocation when the WRP or WRPS is revoked")
+        void shouldRejectRevocationWhenTheWrpOrWrpsIsRevoked(String revokedAt, ServiceStatus serviceStatus) throws Exception {
             setParents(revokedAt, serviceStatus, List.of(intendedUse));
 
             mockMvc.perform(revokeRequest()).andExpectAll(status().isBadRequest(), view().name("error/bad_request"));
             verify(relyingPartiesService, never()).revokeIntendedUse(any(), any());
+        }
+
+        @Test
+        @DisplayName("Should revoke the selected IntendedUse when the service is suspended")
+        void shouldRevokeTheSelectedIntendedUseWhenTheServiceIsSuspended() throws Exception {
+            setParents(null, ServiceStatus.SUSPENDED, List.of(intendedUse));
+
+            mockMvc.perform(revokeRequest()).andExpect(status().is3xxRedirection());
+            verify(relyingPartiesService).revokeIntendedUse(registration.relyingPartyServiceId(), intendedUseId);
         }
 
         @Test

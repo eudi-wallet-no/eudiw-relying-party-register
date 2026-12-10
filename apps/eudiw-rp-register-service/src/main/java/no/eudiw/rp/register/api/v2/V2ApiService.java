@@ -531,7 +531,7 @@ public class V2ApiService {
 
     public IntendedUseResponse revokeIntendedUse(UUID relyingPartyServiceId, UUID intendedUseId) {
         WalletRelyingPartyService relyingPartyService =
-            findActiveRelyingPartyServiceForUpdate(relyingPartyServiceId);
+            findEditableRelyingPartyServiceForUpdate(relyingPartyServiceId);
         IntendedUse intendedUse = relyingPartyService.getIntendedUses().stream()
             .filter(candidate -> intendedUseId.equals(candidate.getId()))
             .findFirst()

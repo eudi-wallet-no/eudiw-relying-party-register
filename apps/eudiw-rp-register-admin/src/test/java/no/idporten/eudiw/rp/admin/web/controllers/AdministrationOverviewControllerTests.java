@@ -188,6 +188,42 @@ class AdministrationOverviewControllerTests {
         verify(service, never()).get(any());
     }
 
+    @Test
+    @DisplayName("Should enable purpose revocation for a suspended service")
+    void shouldEnablePurposeRevocationForSuspendedService() {
+        var partyId = UUID.randomUUID();
+        var registration = ResourceGenerator.generateRelyingPartyResource().withRelyingPartyId(partyId);
+        var serviceId = UUID.randomUUID();
+        var purposeId = UUID.randomUUID();
+        var relyingParty = registerParty(registration);
+        when(service.getService(serviceId))
+            .thenReturn(serviceSummary(serviceId, partyId, List.of(), List.of(), ServiceStatus.SUSPENDED));
+        when(service.getIntendedUses(serviceId)).thenReturn(List.of(new RelyingPartyResource.IntendedUseDetails(
+            purposeId, "active-purpose", null, null, List.of(), List.of(), List.of())));
+
+        var result = controller.service(relyingParty.id(), serviceId, "/search");
+
+        assertTrue(Boolean.TRUE.equals(result.getModel().get("canRevokeIntendedUse")));
+    }
+
+    @Test
+    @DisplayName("Should not enable purpose revocation for a revoked service")
+    void shouldNotEnablePurposeRevocationForRevokedService() {
+        var partyId = UUID.randomUUID();
+        var registration = ResourceGenerator.generateRelyingPartyResource().withRelyingPartyId(partyId);
+        var serviceId = UUID.randomUUID();
+        var purposeId = UUID.randomUUID();
+        var relyingParty = registerParty(registration);
+        when(service.getService(serviceId))
+            .thenReturn(serviceSummary(serviceId, partyId, List.of(), List.of(), ServiceStatus.REVOKED));
+        when(service.getIntendedUses(serviceId)).thenReturn(List.of(new RelyingPartyResource.IntendedUseDetails(
+            purposeId, "active-purpose", null, null, List.of(), List.of(), List.of())));
+
+        var result = controller.service(relyingParty.id(), serviceId, "/search");
+
+        assertFalse(Boolean.TRUE.equals(result.getModel().get("canRevokeIntendedUse")));
+    }
+
     private V2RegisterClient.RelyingParty registerParty(RelyingPartyResource registration) {
         var relyingParty = new V2RegisterClient.RelyingParty(
             registration.relyingPartyId(), registration.orgno(), null, null, registration.publicSector(),
@@ -199,8 +235,13 @@ class AdministrationOverviewControllerTests {
 
     private static V2RegisterClient.ServiceSummary serviceSummary(UUID serviceId, UUID partyId, List<UUID> instanceIds,
                                                                   List<String> entitlements) {
+        return serviceSummary(serviceId, partyId, instanceIds, entitlements, ServiceStatus.ACTIVE);
+    }
+
+    private static V2RegisterClient.ServiceSummary serviceSummary(UUID serviceId, UUID partyId, List<UUID> instanceIds,
+                                                                  List<String> entitlements, ServiceStatus status) {
         return new V2RegisterClient.ServiceSummary(
             serviceId, partyId, "Service", null, null, List.of(), instanceIds,
-            null, null, entitlements, List.of(), List.of(), false, List.of(), List.of(), ServiceStatus.ACTIVE);
+            null, null, entitlements, List.of(), List.of(), false, List.of(), List.of(), status);
     }
 }
