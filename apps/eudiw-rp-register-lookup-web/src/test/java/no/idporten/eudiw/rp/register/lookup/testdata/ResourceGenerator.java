@@ -54,7 +54,9 @@ public class ResourceGenerator extends TestDataGenerator {
             generateListBy(ResourceGenerator::generateRelyingPartyEntitlementResource),
             generateListBy(ResourceGenerator::generateRelyingPartyEaaResource),
             timeNow,
-            timeNow
+            timeNow,
+            UUID.randomUUID(),
+            List.of()
         );
     }
     public static List<RelyingPartyResource> generateRelyingPartiesResource() {

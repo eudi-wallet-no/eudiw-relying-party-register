@@ -2,10 +2,18 @@ package no.idporten.eudiw.rp.register.lookup.web;
 
 import no.idporten.eudiw.rp.register.lookup.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.register.lookup.service.credentialsservice.CredentialsService;
+import no.idporten.eudiw.rp.register.lookup.testdata.RenderedPageRegions;
 import no.idporten.eudiw.rp.register.lookup.testdata.ResourceGenerator;
 import no.idporten.eudiw.rp.register.lookup.web.controllers.DetailedViewController;
 import no.idporten.eudiw.rp.register.lookup.web.resource.*;
+import no.idporten.eudiw.rp.register.lookup.web.resource.credentials.CredentialMetadata;
 import no.idporten.eudiw.rp.register.lookup.web.resource.credentials.CredentialsResource;
+import no.idporten.eudiw.rp.register.lookup.web.resource.credentials.Display;
+import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.IntendedUseCredentialResource;
+import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.IntendedUseResource;
+import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.MultiLangStringResource;
+import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.PolicyResource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -16,8 +24,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -42,6 +55,18 @@ public class DetailedViewControllerTests {
     @Nested
     @DisplayName("when GET'ing the /details endpoint for a given RP ID ...")
     class DetailsEndpointGetTests {
+
+        private static final String PRIVACY_STATEMENT_TYPE =
+            "http://data.europa.eu/eudi/policy/privacy-statement";
+
+        @BeforeEach
+        void setupMockRelyingPartiesService() {
+            when(mockRpService.withIntendedUses(any(RelyingPartyResource.class)))
+                .thenAnswer(invocationOnMock -> invocationOnMock.getArgument(0));
+            when(mockCredentialsService.getAvailableCredentials())
+                .thenReturn(new CredentialsResource(List.of()));
+        }
+
         @Test
         @DisplayName("then the correct view with the correct RP is loaded")
         public void testCorrectViewAndModelAttributes()
@@ -50,9 +75,6 @@ public class DetailedViewControllerTests {
                 ResourceGenerator.generateRelyingPartyResource();
             UUID id = rpResource.id();
             when(mockRpService.get(id)).thenReturn(rpResource);
-            when(mockCredentialsService.getAvailableCredentials())
-                .thenReturn(new CredentialsResource(java.util.List.of()));
-
 
             mockMvc.perform(get("/details/" + id))
                    .andExpect(status().isOk())
@@ -60,6 +82,241 @@ public class DetailedViewControllerTests {
                    .andExpect(model().attribute(DetailedViewController.detailedViewDataAttrId, rpResource));
 
             verify(mockRpService).get(eq(id));
+        }
+
+        @Test
+        @DisplayName("Should show active and historical purposes, privacy policies and credentials")
+        void shouldShowActiveAndHistoricalPurposesPrivacyPoliciesAndCredentials() throws Exception {
+            RelyingPartyResource rpResource = ResourceGenerator.generateRelyingPartyResource()
+                .withRelyingPartyEaas(List.of(new RelyingPartyEaaResource("test-namespace", "test-intent")))
+                .withIntendedUses(List.of(intendedUseWithTwoCredentials(), historicalIntendedUse()));
+
+            String page = renderedDetailsView(rpResource);
+            String purposeSection = purposeSectionOf(page);
+            String evidenceSection = evidenceSectionOf(page);
+
+            assertTrue(evidenceSection.contains("test-namespace") && evidenceSection.contains("test-intent"));
+            assertFalse(purposeSection.contains("test-namespace") || purposeSection.contains("test-intent"));
+            assertFalse(evidenceSection.contains("Kontrollere alder") || evidenceSection.contains("example.test"));
+
+            String cardStart = "<div class=\"ds-card lookup-intended-use\"";
+            String[] cards = purposeSection.split(java.util.regex.Pattern.quote(cardStart));
+            assertEquals(3, cards.length, "Expected one card for each intended use");
+            assertTrue(cards[1].contains("Kontrollere alder") && cards[1].contains("https://example.test/personvern"));
+            assertTrue(cards[1].contains("age_over_18") && cards[1].contains("given_name"));
+            assertFalse(cards[1].contains("Marknadsføring") || cards[1].contains("birth_date"));
+            assertTrue(cards[2].contains("Marknadsføring") && cards[2].contains("https://example.test/tidlegare-personvern"));
+            assertTrue(cards[2].contains("birth_date"));
+            assertFalse(cards[2].contains("Kontrollere alder") || cards[2].contains("age_over_18"));
+
+            assertTrue(purposeSection.contains(">Føremål (2)<"));
+            assertTrue(purposeSection.contains("lang=\"nb\">Kontrollere alder</h3>"));
+            assertTrue(purposeSection.contains("lang=\"en\">en: Check age</p>"));
+            assertTrue(purposeSection.contains(">Personvernerklæring<"));
+            assertFalse(purposeSection.contains("href=\"https://example.test/personvern\""));
+            assertTrue(purposeSection.contains(">https://example.test/personvern<"));
+            assertTrue(cards[1].contains("class=\"ds-tag\"")
+                           && cards[1].contains("data-color=\"success\">Aktiv</span>"));
+            assertTrue(cards[2].contains("class=\"ds-tag\"")
+                           && cards[2].contains("data-color=\"danger\">Revokert</span>"));
+            assertTrue(cards[2].contains("datetime=\"2025-03-01\">2025-03-01</time>"));
+            assertTrue(purposeSection.contains("lang=\"nb\">Marknadsføring</h3>"));
+            assertTrue(purposeSection.contains(">https://example.test/tidlegare-personvern<"));
+            assertFalse(purposeSection.contains("href=\"https://example.test/tidlegare-personvern\""));
+            assertTrue(purposeSection.contains(">Tidlegare aldersbevis<"));
+            assertTrue(purposeSection.contains(">Bevis og opplysningar</h4>")
+                           && purposeSection.contains(">Format</dt>")
+                           && purposeSection.contains(">Attributt</dt>"));
+            assertTrue(purposeSection.contains(">Aldersbevis<"));
+            assertTrue(purposeSection.contains(">[&quot;address.street&quot;]<"),
+                "A single path segment containing a dot must remain distinct from nested segments");
+            assertTrue(purposeSection.contains(">mso_mdoc<")
+                           && purposeSection.contains(">eu.europa.ec.eudi.pid.1<")
+                           && purposeSection.contains(">[&quot;age_over_18&quot;]<"));
+            assertTrue(purposeSection.contains(">dc+sd-jwt<")
+                           && purposeSection.contains(">urn:eudi:pid:1<")
+                           && purposeSection.contains(">[&quot;given_name&quot;]<"));
+            assertTrue(purposeSection.contains(">[&quot;address&quot;,&quot;street&quot;]<"));
+            assertTrue(purposeSection.contains(">[&quot;addresses&quot;,null,0]<"));
+            assertTrue(purposeSection.contains(">[&quot;addresses&quot;,&quot;null&quot;,&quot;0&quot;]<"));
+            assertTrue(purposeSection.contains(">[&quot;&lt;tag&gt;\\&quot;\\\\\\n&quot;]<"));
+        }
+
+        @Test
+        @DisplayName("Should show a script policy URI as text without a clickable link")
+        void shouldShowAScriptPolicyUriAsTextWithoutAClickableLink() throws Exception {
+            String policyUri = "javascript:alert(1)";
+            RelyingPartyResource relyingParty = ResourceGenerator.generateRelyingPartyResource()
+                .withIntendedUses(List.of(new IntendedUseResource(
+                    null,
+                    List.of(new MultiLangStringResource("nb", "Kontrollere alder")),
+                    List.of(new PolicyResource(PRIVACY_STATEMENT_TYPE, policyUri)),
+                    List.of())));
+
+            String purposeSection = purposeSectionOf(renderedDetailsView(relyingParty));
+
+            assertTrue(purposeSection.contains(">Personvernerklæring<"));
+            assertTrue(purposeSection.contains(">" + policyUri + "<"));
+            assertFalse(purposeSection.contains("<a "));
+        }
+
+        @Test
+        @DisplayName("Should show every accepted credential type with its catalog name or payload fallback")
+        void shouldShowEveryAcceptedCredentialTypeWithItsCatalogNameOrPayloadFallback() throws Exception {
+            when(mockCredentialsService.getAvailableCredentials())
+                .thenReturn(new CredentialsResource(List.of(
+                    ResourceGenerator.generateCredentialResource()
+                                     .withCredentialType("urn:eudi:pid:1")
+                                     .withMetadata(new CredentialMetadata(
+                                         List.of(new Display("PID", "no", null)),
+                                         List.of())),
+                    ResourceGenerator.generateCredentialResource()
+                                     .withCredentialType("urn:eudi:pid:2")
+                                     .withMetadata(new CredentialMetadata(
+                                         List.of(new Display("PID version 2", "no", null)),
+                                         List.of())))));
+            RelyingPartyResource rpResource = ResourceGenerator.generateRelyingPartyResource()
+                .withIntendedUses(List.of(new IntendedUseResource(
+                    null,
+                    List.of(new MultiLangStringResource("nb", "Kontrollere alder")),
+                    List.of(),
+                    List.of(new IntendedUseCredentialResource(
+                        "dc+sd-jwt",
+                        Map.of("vct_values", List.of("urn:eudi:pid:1", "urn:eudi:pid:2", "urn:eudi:pid:3")),
+                        List.of(Map.of("path", List.of("given_name"))),
+                        "Namn frå registertjenesten")))));
+
+            String purposeSection = purposeSectionOf(renderedDetailsView(rpResource));
+
+            assertTrue(purposeSection.contains(">PID<"));
+            assertTrue(purposeSection.contains(">PID version 2<"));
+            assertTrue(purposeSection.contains(">Namn frå registertjenesten<"));
+            assertTrue(purposeSection.contains(">urn:eudi:pid:1<"));
+            assertTrue(purposeSection.contains(">urn:eudi:pid:2<"));
+            assertTrue(purposeSection.contains(">urn:eudi:pid:3<"));
+            assertTrue(purposeSection.indexOf(">urn:eudi:pid:1<") < purposeSection.indexOf(">urn:eudi:pid:2<"));
+            assertTrue(purposeSection.indexOf(">urn:eudi:pid:2<") < purposeSection.indexOf(">urn:eudi:pid:3<"));
+            assertEquals(1, purposeSection.split(">dc\\+sd-jwt<", -1).length - 1);
+            assertEquals(1, purposeSection.split(
+                java.util.regex.Pattern.quote(">[&quot;given_name&quot;]<"), -1).length - 1);
+        }
+
+        @Test
+        @DisplayName("Should show the payload name when the credential register has no display name")
+        void shouldShowThePayloadNameWhenTheCredentialRegisterHasNoDisplayName() throws Exception {
+            when(mockCredentialsService.getAvailableCredentials())
+                .thenReturn(new CredentialsResource(List.of(
+                    ResourceGenerator.generateCredentialResource()
+                                     .withCredentialType("eu.europa.ec.eudi.pid.1")
+                                     .withMetadata(new CredentialMetadata(List.of(), List.of())))));
+            RelyingPartyResource rpResource = ResourceGenerator.generateRelyingPartyResource()
+                .withIntendedUses(List.of(intendedUseWithTwoCredentials()));
+
+            String purposeSection = purposeSectionOf(renderedDetailsView(rpResource));
+
+            assertTrue(purposeSection.contains(">Aldersbevis<"));
+            assertTrue(purposeSection.contains(">eu.europa.ec.eudi.pid.1<"));
+        }
+
+        @Test
+        @DisplayName("Should show historical purposes and credentials when the service has no active intended use")
+        void shouldShowHistoricalPurposesAndCredentialsWhenTheServiceHasNoActiveIntendedUse() throws Exception {
+            RelyingPartyResource relyingParty = ResourceGenerator.generateRelyingPartyResource()
+                .withIntendedUses(List.of(historicalIntendedUse()));
+
+            String purposeSection = purposeSectionOf(renderedDetailsView(relyingParty));
+
+            assertTrue(purposeSection.contains("data-color=\"danger\">Revokert</span>"));
+            assertTrue(purposeSection.contains("datetime=\"2025-03-01\">2025-03-01</time>"));
+            assertTrue(purposeSection.contains("lang=\"nb\">Marknadsføring</h3>"));
+            assertTrue(purposeSection.contains(">Tidlegare aldersbevis<"));
+            assertFalse(purposeSection.contains(">Aktiv</span>"));
+            assertFalse(purposeSection.contains("har ikkje registrert noko føremål"));
+        }
+
+        @Test
+        @DisplayName("Should explain that no purpose is registered when the service has no intended use")
+        void shouldExplainTheMissingPurposeWhenTheServiceHasNoIntendedUse() throws Exception {
+            RelyingPartyResource rpResource = ResourceGenerator.generateRelyingPartyResource()
+                .withIntendedUses(List.of());
+
+            String purposeSection = purposeSectionOf(renderedDetailsView(rpResource));
+
+            assertTrue(purposeSection.contains("har ikkje registrert noko føremål for bruken av opplysningane dine"));
+            assertFalse(purposeSection.contains("Føremåla kunne ikkje hentast no"));
+            assertFalse(purposeSection.contains(">Bevis og opplysningar</h4>"));
+        }
+
+        @Test
+        @DisplayName("Should explain that the purpose cannot be read when the register fails")
+        void shouldExplainThatThePurposeCannotBeReadWhenTheRegisterFails() throws Exception {
+            RelyingPartyResource rpResource = ResourceGenerator.generateRelyingPartyResource()
+                .withRelyingPartyEaas(List.of(new RelyingPartyEaaResource("test-namespace", "test-intent")))
+                .withIntendedUses(null);
+
+            String page = renderedDetailsView(rpResource);
+            String purposeSection = purposeSectionOf(page);
+
+            assertTrue(purposeSection.contains("Føremåla kunne ikkje hentast no"));
+            assertFalse(purposeSection.contains("har ikkje registrert noko føremål"));
+            assertTrue(purposeSection.contains(">Føremål<"));
+            assertTrue(evidenceSectionOf(page).contains("test-namespace"));
+        }
+
+        private IntendedUseResource intendedUseWithTwoCredentials() {
+            return new IntendedUseResource(
+                null,
+                List.of(new MultiLangStringResource("nb", "Kontrollere alder"),
+                    new MultiLangStringResource("en", "Check age")),
+                List.of(new PolicyResource(PRIVACY_STATEMENT_TYPE, "https://example.test/personvern")),
+                List.of(
+                    new IntendedUseCredentialResource(
+                        "mso_mdoc",
+                        Map.of("doctype", "eu.europa.ec.eudi.pid.1"),
+                        List.of(Map.of("path", List.of("age_over_18"))),
+                        "Aldersbevis"),
+                    new IntendedUseCredentialResource(
+                        "dc+sd-jwt",
+                        Map.of("vct_values", List.of("urn:eudi:pid:1")),
+                        List.of(
+                            Map.of("path", List.of("given_name")),
+                            Map.of("path", List.of("address.street")),
+                            Map.of("path", List.of("address", "street")),
+                            Map.of("path", java.util.Arrays.asList("addresses", null, 0)),
+                            Map.of("path", List.of("addresses", "null", "0")),
+                            Map.of("path", List.of("<tag>\"\\\n"))),
+                        null)));
+        }
+
+        private IntendedUseResource historicalIntendedUse() {
+            return new IntendedUseResource(
+                "2025-03-01",
+                List.of(new MultiLangStringResource("nb", "Marknadsføring")),
+                List.of(new PolicyResource(PRIVACY_STATEMENT_TYPE, "https://example.test/tidlegare-personvern")),
+                List.of(new IntendedUseCredentialResource(
+                    "dc+sd-jwt",
+                    Map.of("vct_values", List.of("urn:eudi:old:1")),
+                    List.of(Map.of("path", List.of("birth_date"))),
+                    "Tidlegare aldersbevis")));
+        }
+
+        private String renderedDetailsView(RelyingPartyResource relyingParty) throws Exception {
+            UUID id = relyingParty.id();
+            when(mockRpService.get(id)).thenReturn(relyingParty);
+
+            return mockMvc.perform(get("/details/" + id))
+                          .andExpect(status().isOk())
+                          .andReturn()
+                          .getResponse()
+                          .getContentAsString();
+        }
+
+        private String purposeSectionOf(String page) {
+            return RenderedPageRegions.between(page, "<details id=\"intended-use-information\"", "</details>");
+        }
+
+        private String evidenceSectionOf(String page) {
+            return RenderedPageRegions.between(page, ">Bevistypar (EAA)", "</details>");
         }
     }
 

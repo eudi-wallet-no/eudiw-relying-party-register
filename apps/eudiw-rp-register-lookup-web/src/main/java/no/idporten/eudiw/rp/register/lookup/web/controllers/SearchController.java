@@ -61,12 +61,13 @@ public class SearchController {
         }
 
         int pageIdx = Math.max(oneIndexedPageNum - 1, 0);
+        SearchRelyingPartyResource searchResource = searchForm.toResource()
+            .withPage(pageIdx)
+            .withPageSize(SearchRelyingPartyResource.DEFAULT_PAGE_SIZE)
+            .withOrdering(ordering);
+
         PagedResponse<RelyingPartyResource> searchResult =
-            relyingPartiesService.searchWithEntitlementDisplayNames(
-                searchForm.toResource()
-                    .withPage(pageIdx)
-                    .withPageSize(SearchRelyingPartyResource.DEFAULT_PAGE_SIZE)
-                    .withOrdering(ordering));
+            relyingPartiesService.searchWithEntitlementDisplayNames(searchResource);
 
         int numPages = Math.toIntExact(searchResult.page().totalPages());
         int currentPageNum = Math.toIntExact(searchResult.page().number()) + 1;

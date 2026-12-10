@@ -1,6 +1,8 @@
 package no.idporten.eudiw.rp.register.lookup.service;
 
+import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import no.idporten.eudiw.rp.register.lookup.exception.LookupServiceException;
 import no.idporten.eudiw.rp.register.lookup.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.register.lookup.service.exception.RelyingPartyNotFoundException;
@@ -10,10 +12,12 @@ import no.idporten.eudiw.rp.register.lookup.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.SearchRelyingPartyResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.entitlement.EntitlementResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.entitlement.EntitlementsResource;
+import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.IntendedUseResource;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.util.List;
 import java.util.Map;
@@ -22,6 +26,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RequiredArgsConstructor
 public class RelyingPartiesService {
 
@@ -87,6 +92,28 @@ public class RelyingPartiesService {
                     .getBody();
         } catch (NotFoundException e) {
             throw new RelyingPartyNotFoundException(e.getErrorDescription(), id.toString());
+        }
+    }
+
+    public RelyingPartyResource withIntendedUses(RelyingPartyResource relyingParty) {
+        return relyingParty.withIntendedUses(readIntendedUses(relyingParty.serviceId()));
+    }
+
+    @Nullable
+    private List<IntendedUseResource> readIntendedUses(UUID serviceId) {
+        if (serviceId == null) {
+            return null;
+        }
+
+        try {
+            return restClient.get()
+                .uri("/services/{serviceId}/intended-uses", serviceId)
+                .retrieve()
+                .toEntity(new ParameterizedTypeReference<List<IntendedUseResource>>() {})
+                .getBody();
+        } catch (LookupServiceException | RestClientException e) {
+            log.warn("Could not read the intended uses of service {}. The purpose is shown as unavailable.", serviceId, e);
+            return null;
         }
     }
 
