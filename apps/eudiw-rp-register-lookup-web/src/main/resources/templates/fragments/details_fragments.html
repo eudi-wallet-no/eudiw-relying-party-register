@@ -147,15 +147,16 @@
                             <h4 class="ds-heading" data-size="2xs">Bevis og opplysningar</h4>
                             <ul class="lookup-intended-use__credentials">
                                 <li th:each="credential : ${intendedUse.credentials}"
-                                    class="lookup-intended-use__credential"
-                                    th:with="catalogCredential=${credentialsByType.get(credential.credentialType())},
-                                             credentialName=${credential.displayName(catalogCredential, 'no')}">
-                                    <div class="lookup-intended-use__credential-heading">
+                                    class="lookup-intended-use__credential">
+                                    <div th:each="credentialType : ${credential.credentialTypes()}"
+                                         class="lookup-intended-use__credential-heading"
+                                         th:with="catalogCredential=${credentialsByType.get(credentialType)},
+                                                  credentialName=${credential.displayName(credentialType, catalogCredential, 'no')}">
                                         <h5 class="ds-heading" data-size="2xs" th:text="${credentialName}"></h5>
-                                        <p th:if="${credentialName != credential.credentialType()}"
+                                        <p th:if="${credentialName != credentialType}"
                                            class="ds-paragraph lookup-details__namespace"
                                            data-size="sm"
-                                           th:text="${credential.credentialType()}"></p>
+                                           th:text="${credentialType}"></p>
                                     </div>
                                     <dl class="lookup-intended-use__credential-fields">
                                         <div>

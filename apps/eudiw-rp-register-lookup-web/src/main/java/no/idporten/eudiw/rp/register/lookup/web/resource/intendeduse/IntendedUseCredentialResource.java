@@ -28,26 +28,28 @@ public record IntendedUseCredentialResource(
     private static final String CLAIM_PATH_KEY = "path";
     private static final String PATH_SEPARATOR = ".";
 
-    public String credentialType() {
+    public List<String> credentialTypes() {
         if (meta == null) {
-            return format;
+            return List.of(format);
         }
 
         Object doctype = meta.get(DOCTYPE_META_KEY);
         if (doctype instanceof String value && !value.isBlank()) {
-            return value;
+            return List.of(value);
         }
 
         Object vctValues = meta.get(VCT_VALUES_META_KEY);
         if (vctValues instanceof List<?> values && !values.isEmpty()) {
-            return String.valueOf(values.getFirst());
+            return values.stream()
+                         .map(String::valueOf)
+                         .toList();
         }
 
-        return format;
+        return List.of(format);
     }
 
-    public String displayName(CredentialResource catalogCredential, String locale) {
-        String fallback = displayName == null || displayName.isBlank() ? credentialType() : displayName;
+    public String displayName(String credentialType, CredentialResource catalogCredential, String locale) {
+        String fallback = displayName == null || displayName.isBlank() ? credentialType : displayName;
 
         if (catalogCredential == null || catalogCredential.getMetadata() == null) {
             return fallback;

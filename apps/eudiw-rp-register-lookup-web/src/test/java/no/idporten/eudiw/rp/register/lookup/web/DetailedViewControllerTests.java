@@ -155,14 +155,19 @@ public class DetailedViewControllerTests {
         }
 
         @Test
-        @DisplayName("Should show the display name of the credential from the credential register")
-        void shouldShowTheDisplayNameOfTheCredentialFromTheCredentialRegister() throws Exception {
+        @DisplayName("Should show every accepted credential type with its catalog name or payload fallback")
+        void shouldShowEveryAcceptedCredentialTypeWithItsCatalogNameOrPayloadFallback() throws Exception {
             when(mockCredentialsService.getAvailableCredentials())
                 .thenReturn(new CredentialsResource(List.of(
                     ResourceGenerator.generateCredentialResource()
                                      .withCredentialType("urn:eudi:pid:1")
                                      .withMetadata(new CredentialMetadata(
                                          List.of(new Display("PID", "no", null)),
+                                         List.of())),
+                    ResourceGenerator.generateCredentialResource()
+                                     .withCredentialType("urn:eudi:pid:2")
+                                     .withMetadata(new CredentialMetadata(
+                                         List.of(new Display("PID version 2", "no", null)),
                                          List.of())))));
             RelyingPartyResource rpResource = ResourceGenerator.generateRelyingPartyResource()
                 .withIntendedUses(List.of(new IntendedUseResource(
@@ -171,15 +176,22 @@ public class DetailedViewControllerTests {
                     List.of(),
                     List.of(new IntendedUseCredentialResource(
                         "dc+sd-jwt",
-                        Map.of("vct_values", List.of("urn:eudi:pid:1")),
+                        Map.of("vct_values", List.of("urn:eudi:pid:1", "urn:eudi:pid:2", "urn:eudi:pid:3")),
                         List.of(Map.of("path", List.of("given_name"))),
                         "Namn frå registertjenesten")))));
 
             String purposeSection = purposeSectionOf(renderedDetailsView(rpResource));
 
             assertTrue(purposeSection.contains(">PID<"));
-            assertFalse(purposeSection.contains("Namn frå registertjenesten"));
+            assertTrue(purposeSection.contains(">PID version 2<"));
+            assertTrue(purposeSection.contains(">Namn frå registertjenesten<"));
             assertTrue(purposeSection.contains(">urn:eudi:pid:1<"));
+            assertTrue(purposeSection.contains(">urn:eudi:pid:2<"));
+            assertTrue(purposeSection.contains(">urn:eudi:pid:3<"));
+            assertTrue(purposeSection.indexOf(">urn:eudi:pid:1<") < purposeSection.indexOf(">urn:eudi:pid:2<"));
+            assertTrue(purposeSection.indexOf(">urn:eudi:pid:2<") < purposeSection.indexOf(">urn:eudi:pid:3<"));
+            assertEquals(1, purposeSection.split(">dc\\+sd-jwt<", -1).length - 1);
+            assertEquals(1, purposeSection.split(">given_name<", -1).length - 1);
         }
 
         @Test
