@@ -60,7 +60,7 @@
             </table>
         </div>
     </div>
-    <div th:if="${relyingPartyResource.revokedAt == null and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or relyingPartyResource.relyingPartyService.status == 'active')}">
+    <div th:if="${relyingPartyResource.revokedAt == null and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or relyingPartyResource.relyingPartyService.active)}">
         <a th:href="@{|/csr/access/${relyingPartyResource.id}|}"
            class="ds-button"
            data-variant="primary">
@@ -133,7 +133,7 @@
             </table>
         </div>
     </div>
-    <div th:if="${relyingPartyResource.revokedAt == null and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or relyingPartyResource.relyingPartyService.status == 'active')}">
+    <div th:if="${relyingPartyResource.revokedAt == null and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or relyingPartyResource.relyingPartyService.active)}">
         <a th:href="@{|/csr/issuer/${relyingPartyResource.id}|}"
            class="ds-button"
            data-variant="primary">
@@ -373,7 +373,7 @@
         </tr>
         <tr>
             <th scope="row">Tenesta er aktiv</th>
-            <td th:text="${service.status == 'active' ? 'Ja' : 'Nei'}"></td>
+            <td th:text="${service.active ? 'Ja' : 'Nei'}"></td>
         </tr>
         </tbody>
     </table>

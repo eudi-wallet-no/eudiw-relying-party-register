@@ -130,6 +130,10 @@ public record RelyingPartyResource(
         ServiceStatus status
     ) {
 
+        public boolean isActive() {
+            return status == ServiceStatus.ACTIVE;
+        }
+
         public boolean revoked() {
             return status == ServiceStatus.REVOKED;
         }

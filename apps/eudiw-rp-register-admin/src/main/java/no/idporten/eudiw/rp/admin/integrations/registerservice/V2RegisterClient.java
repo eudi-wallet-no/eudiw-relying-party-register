@@ -426,6 +426,10 @@ public class V2RegisterClient {
             entitlements = entitlements == null ? List.of() : entitlements;
         }
 
+        public boolean isActive() {
+            return status == ServiceStatus.ACTIVE;
+        }
+
         public boolean revoked() {
             return status == ServiceStatus.REVOKED;
         }
@@ -437,7 +441,7 @@ public class V2RegisterClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceSearchResult(UUID id, UUID partyId, String orgno, String organizationName,
-                                      boolean partyRevoked, String serviceTradeName, boolean active, ServiceStatus status,
+                                      boolean partyRevoked, String serviceTradeName, ServiceStatus status,
                                       List<String> entitlements) {
 
         public ServiceSearchResult {

@@ -79,7 +79,7 @@
                         </tr>
                         <tr>
                             <th scope="row">Tenesta er aktiv<span class="ds-tag relying-party-field-status relying-party-field-status--readonly" data-color="neutral" data-size="sm">Skrivebeskytta</span></th>
-                            <td th:text="${service.status == 'active' ? 'Ja' : 'Nei'}"></td>
+                            <td th:text="${service.active ? 'Ja' : 'Nei'}"></td>
                         </tr>
                         </tbody>
                     </table>

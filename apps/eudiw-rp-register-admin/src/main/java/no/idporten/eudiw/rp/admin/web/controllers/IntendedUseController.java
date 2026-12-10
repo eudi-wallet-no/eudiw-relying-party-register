@@ -74,7 +74,7 @@ public class IntendedUseController {
             "relyingPartyId", relyingPartyId,
             "serviceId", serviceId,
             "searchUrlAttr", DetailedViewController.validSearchUrl(returnUrl),
-            "canRevokeIntendedUse", relyingParty.revokedAt() == null && "active".equals(service.status()),
+            "canRevokeIntendedUse", relyingParty.revokedAt() == null && service.isActive(),
             "breadcrumbs", AdministrationNavigation.breadcrumbs(
                 userAuthorityService.userHasAdminAuthority(), relyingParty, returnUrl,
                 serviceBreadcrumb, purposeBreadcrumb)));
@@ -172,7 +172,7 @@ public class IntendedUseController {
             .findFirst()
             .orElseThrow(() -> new NotFoundException("IntendedUse not found for this service"));
 
-        if (relyingParty.revokedAt() != null || !"active".equals(service.status())) {
+        if (relyingParty.revokedAt() != null || !service.isActive()) {
             throw new BadRequestException("The WRP and WRPS must be active to revoke an IntendedUse");
         }
 
