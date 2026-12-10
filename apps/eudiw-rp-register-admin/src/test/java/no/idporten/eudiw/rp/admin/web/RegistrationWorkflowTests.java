@@ -99,7 +99,7 @@ class RegistrationWorkflowTests {
             List.of(issuerCertificate),
             1700000000000L,
             1710000000000L,
-            true,
+            null,
             new RelyingPartyResource.RelyingPartyDetails("Original alias", "NO", "WalletRelyingParty",
                 new RelyingPartyResource.LegalPersonDetails(List.of("Legal name"), List.of()),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null, null),
@@ -199,7 +199,7 @@ class RegistrationWorkflowTests {
                 .param("returnUrl", originalSearch.toString()))
             .andExpect(status().is3xxRedirection())
             .andReturn().getResponse().getRedirectedUrl();
-        relyingPartyResource = relyingPartyResource.withActive(false);
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueLookup();
         detailsHtml = mockMvc.perform(get(URI.create(redirect)).with(login(true)))
             .andExpect(status().isOk())
@@ -386,10 +386,10 @@ class RegistrationWorkflowTests {
     })
     @DisplayName("Should preserve existing certificate actions and offer ordering only when the instance and party allow it")
     void shouldPreserveExistingCertificateActionsAndOfferOrderingOnlyWhenTheInstanceAndPartyAllowIt(
-        boolean administrator, boolean active, String partyState, boolean orderingAllowed
+        boolean administrator, boolean instanceActive, String partyState, boolean orderingAllowed
     ) throws Exception {
         var party = relyingPartyResource.relyingParty();
-        relyingPartyResource = relyingPartyResource.withActive(active)
+        relyingPartyResource = relyingPartyResource.withRevokedAt(instanceActive ? null : "2026-11-27")
             .withRelyingParty(partyState.equals("absent") ? null : new RelyingPartyResource.RelyingPartyDetails(
                 party.tradeName(), party.country(), party.providerType(), party.legalPerson(), party.identifier(),
                 party.policy(), party.postalAddress(), party.email(), party.phone(), party.infoUri(), party.x5c(),
@@ -486,7 +486,7 @@ class RegistrationWorkflowTests {
         relyingPartyResource = relyingPartyResource.withRelyingParty(new RelyingPartyResource.RelyingPartyDetails(
             party.tradeName(), party.country(), party.providerType(), party.legalPerson(), party.identifier(),
             party.policy(), party.postalAddress(), party.email(), party.phone(), party.infoUri(), party.x5c(),
-            party.supervisoryAuthority(), party.registryUri(), "2026-11-27")).withActive(false);
+            party.supervisoryAuthority(), party.registryUri(), "2026-11-27")).withRevokedAt("2026-11-27");
         enqueueRelyingParty("Original alias");
         enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
@@ -541,7 +541,7 @@ class RegistrationWorkflowTests {
         enqueueRelyingParty("Original alias");
         var service = new V2RegisterClient.ServiceSummary(
             relyingPartyServiceId, relyingPartyId, "Service name", null, null, List.of(),
-            serviceStatus == ServiceStatus.ACTIVE, List.of(relyingPartyResource.id()), null, null,
+            List.of(relyingPartyResource.id()), null, null,
             List.of(), List.of(), List.of(), false, List.of(), List.of(), serviceStatus);
         enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(service), new PagedResponse.PageMetadata(100, 0, 1, 1)));
@@ -571,9 +571,9 @@ class RegistrationWorkflowTests {
             .andReturn();
 
         enqueueRelyingParty("Original alias");
-        relyingPartyResource = relyingPartyResource.withActive(false).withRelyingPartyService(
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27").withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null,
-                List.of(), List.of(), false, List.of(), List.of(), false, ServiceStatus.REVOKED));
+                List.of(), List.of(), false, List.of(), List.of(), ServiceStatus.REVOKED));
         enqueueService();
         enqueueCredentialIssuerUrlRoleCatalog();
         enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/credential-issuer-urls", List.of());
@@ -618,7 +618,7 @@ class RegistrationWorkflowTests {
     void shouldRejectServiceRevocationWhenTheServiceBelongsToAnotherParty() throws Exception {
         enqueueRelyingParty("Original alias");
         enqueue("GET", "/v2/services/" + relyingPartyServiceId, new V2RegisterClient.ServiceSummary(
-            relyingPartyServiceId, UUID.randomUUID(), "Other service", null, null, List.of(), true, List.of(),
+            relyingPartyServiceId, UUID.randomUUID(), "Other service", null, null, List.of(), List.of(),
             null, null, List.of(), List.of(), List.of(), false, List.of(), List.of(), ServiceStatus.ACTIVE));
 
         mockMvc.perform(post(serviceDetailsPath() + "/revoke").with(login(false)).with(csrf()))
@@ -647,10 +647,10 @@ class RegistrationWorkflowTests {
     })
     @DisplayName("Should show the party revocation or instance status in the details badge")
     void shouldShowThePartyRevocationOrInstanceStatusInTheDetailsBadge(
-        boolean administrator, boolean active, boolean partyPresent, boolean revoked, String color, String label
+        boolean administrator, boolean instanceActive, boolean partyPresent, boolean revoked, String color, String label
     ) throws Exception {
         var party = relyingPartyResource.relyingParty();
-        relyingPartyResource = relyingPartyResource.withActive(active)
+        relyingPartyResource = relyingPartyResource.withRevokedAt(instanceActive ? null : "2026-11-27")
             .withRelyingParty(partyPresent ? new RelyingPartyResource.RelyingPartyDetails(
                 party.tradeName(), party.country(), party.providerType(), party.legalPerson(), party.identifier(),
                 party.policy(), party.postalAddress(), party.email(), party.phone(), party.infoUri(), party.x5c(),
@@ -688,7 +688,7 @@ class RegistrationWorkflowTests {
                 flash().attribute("revocationSuccess", "Instansen er revokert."))
             .andReturn();
 
-        relyingPartyResource = relyingPartyResource.withActive(false);
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueLookup();
         String revokedInstanceHtml = mockMvc.perform(get("/details/" + relyingPartyResource.id())
                 .flashAttrs(revocation.getFlashMap()).with(login(true)))
@@ -718,9 +718,9 @@ class RegistrationWorkflowTests {
     @Test
     @DisplayName("Should not offer activation when an instance is revoked")
     void shouldNotOfferActivationWhenAnInstanceIsRevoked() throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(false).withRelyingPartyService(
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27").withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
-                false, List.of(), List.of(), false, ServiceStatus.SUSPENDED));
+                false, List.of(), List.of(), ServiceStatus.SUSPENDED));
         enqueueLookup();
         mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
             .andExpectAll(status().isOk(), content().string(allOf(
@@ -733,7 +733,7 @@ class RegistrationWorkflowTests {
     void shouldNotOfferInstanceEditingUnderARevokedService() throws Exception {
         relyingPartyResource = relyingPartyResource.withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
-                false, List.of(), List.of(), false, ServiceStatus.REVOKED));
+                false, List.of(), List.of(), ServiceStatus.REVOKED));
         enqueueLookup();
 
         mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(false)))
@@ -746,7 +746,7 @@ class RegistrationWorkflowTests {
     void shouldShowSuspendedStatusWithoutAStatusMessage() throws Exception {
         relyingPartyResource = relyingPartyResource.withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
-                false, List.of(), List.of(), false, ServiceStatus.SUSPENDED));
+                false, List.of(), List.of(), ServiceStatus.SUSPENDED));
         enqueueLookup();
 
         String html = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
@@ -763,7 +763,7 @@ class RegistrationWorkflowTests {
     @Test
     @DisplayName("Should submit another revocation request for a revoked instance")
     void shouldSubmitAnotherRevocationRequestForARevokedInstance() throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(false);
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueLookup();
         expectedRequests.add("PATCH /v2/instances/" + relyingPartyResource.id() + "/revoke");
         server.enqueue(new MockResponse().setResponseCode(204));
@@ -826,7 +826,7 @@ class RegistrationWorkflowTests {
     @ValueSource(booleans = {true, false})
     @DisplayName("Should save trade name and country and keep lists with several values unchanged")
     void shouldSaveTradeNameAndCountryAndKeepListsWithSeveralValuesUnchanged(boolean administrator) throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(false);
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueRelyingParty("Original alias");
         enqueueEmptyServices();
         String html = mockMvc.perform(get(partyOverviewPath()).with(login(administrator)))
@@ -1057,7 +1057,7 @@ class RegistrationWorkflowTests {
     @Test
     @DisplayName("Should not offer role or EAA editing for a revoked instance")
     void shouldNotOfferRoleOrEaaEditingForARevokedInstance() throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(false);
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueLookup();
         String details = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(false)))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -1151,7 +1151,7 @@ class RegistrationWorkflowTests {
                     new RelyingPartyResource.MultiLangStringDetails("nb", "Tenesteskildring")),
                 "https://example.test/support", null, null, List.of("urn:example:sub"),
                 List.of(new RelyingPartyResource.ProvidedAttestationDetails("jwt", "attestation")),
-                false, List.of(), List.of(), true, ServiceStatus.ACTIVE));
+                false, List.of(), List.of(), ServiceStatus.ACTIVE));
 
         enqueueRelyingParty("Original alias");
         enqueueService();
@@ -1194,7 +1194,7 @@ class RegistrationWorkflowTests {
     void shouldOfferServiceEditingOnlyWhenTheServiceIsNotRevoked(ServiceStatus serviceStatus) throws Exception {
         relyingPartyResource = relyingPartyResource.withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
-                false, List.of(), List.of(), serviceStatus == ServiceStatus.ACTIVE, serviceStatus));
+                false, List.of(), List.of(), serviceStatus));
         enqueueRelyingParty("Original alias");
         enqueueService();
         enqueueCredentialIssuerUrlRoleCatalog();
@@ -1234,19 +1234,20 @@ class RegistrationWorkflowTests {
 
     @ParameterizedTest
     @CsvSource({
-        "true, ACTIVE, true, success, Aktiv",
-        "true, SUSPENDED, false, warning, Suspendert",
-        "true, REVOKED, false, danger, Revokert",
-        "false, ACTIVE, true, danger, Revokert",
-        "false, SUSPENDED, false, danger, Revokert"
+        "true, ACTIVE, success, Aktiv",
+        "true, SUSPENDED, warning, Suspendert",
+        "true, REVOKED, danger, Revokert",
+        "false, ACTIVE, danger, Revokert",
+        "false, SUSPENDED, danger, Revokert"
     })
     @DisplayName("Should show the effective instance status in the service overview")
     void shouldShowTheEffectiveInstanceStatusInTheServiceOverview(
-        boolean instanceActive, ServiceStatus serviceStatus, boolean serviceActive, String color, String label
+        boolean instanceActive, ServiceStatus serviceStatus, String color, String label
     ) throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(instanceActive).withRelyingPartyService(
-            new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null,
-                List.of(), List.of(), false, List.of(), List.of(), serviceActive, serviceStatus));
+        relyingPartyResource = relyingPartyResource.withRevokedAt(instanceActive ? null : "2026-11-27")
+            .withRelyingPartyService(
+                new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null,
+                    List.of(), List.of(), false, List.of(), List.of(), serviceStatus));
         enqueueRelyingParty("Original alias");
         enqueueService();
         enqueueCredentialIssuerUrlRoleCatalog();
@@ -1324,7 +1325,7 @@ class RegistrationWorkflowTests {
     @ValueSource(booleans = {false, true})
     @DisplayName("Should show service roles and URLs to owners and administrators for inactive registrations")
     void shouldShowServiceRolesAndUrlsToOwnersAndAdministratorsWhenRegistrationsAreNotActive(boolean administrator) throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(false);
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueRelyingParty("Original alias");
         enqueueServiceConfiguration(administrator, List.of(
             new V2RegisterClient.ServiceCredentialIssuerUrl(QEAA, null),
@@ -1636,7 +1637,7 @@ class RegistrationWorkflowTests {
                 relyingPartyResource.issuerCertificates(),
                 relyingPartyResource.createdMs(),
                 relyingPartyResource.lastUpdatedMs(),
-                relyingPartyResource.active(),
+                relyingPartyResource.revokedAt(),
                 relyingPartyResource.relyingParty(),
                 relyingPartyResource.relyingPartyService()));
         enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/intended-uses", List.of());
@@ -1674,7 +1675,6 @@ class RegistrationWorkflowTests {
             details == null ? null : details.serviceIdentifier(),
             details == null ? null : details.supportUri(),
             details == null ? List.of() : details.srvDescription(),
-            details == null || details.active(),
             List.of(relyingPartyResource.id()),
             details == null ? null : details.email(),
             details == null ? null : details.phone(),
@@ -1689,7 +1689,7 @@ class RegistrationWorkflowTests {
 
     private void enqueueServiceInstances(UUID instanceId) {
         var instance = new V2RegisterClient.InstanceSummary(
-            instanceId, relyingPartyServiceId, relyingPartyResource.active(),
+            instanceId, relyingPartyServiceId, relyingPartyResource.revokedAt(),
             relyingPartyResource.createdMs(), List.of());
         enqueue("GET",
             "/v2/instances?serviceId=" + relyingPartyServiceId + "&includeInactive=true&page=0&pageSize=100",

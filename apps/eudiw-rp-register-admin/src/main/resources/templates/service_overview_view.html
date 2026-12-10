@@ -96,12 +96,12 @@
                     </section>
                     <section class="ds-card registration-card" aria-labelledby="purposes-heading">
                         <div class="ds-card__block">
-                            <th:block th:if="${service.active and relyingParty.revokedAt == null}">
+                            <th:block th:if="${service.status == 'active' and relyingParty.revokedAt == null}">
                                 <th:block th:replace="~{fragments/administration_fragments :: section_bar('purposes-heading', 'Føremål',
                                     'Legg til føremål',
                                     @{/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/create(relyingPartyId=${relyingPartyId},serviceId=${service.id},returnUrl=${searchUrlAttr})})}"></th:block>
                             </th:block>
-                            <th:block th:unless="${service.active and relyingParty.revokedAt == null}">
+                            <th:block th:unless="${service.status == 'active' and relyingParty.revokedAt == null}">
                                 <th:block th:replace="~{fragments/administration_fragments :: section_bar('purposes-heading', 'Føremål', null, null)}"></th:block>
                             </th:block>
                         </div>

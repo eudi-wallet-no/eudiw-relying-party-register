@@ -51,8 +51,8 @@ public record RelyingPartyResource(
     @JsonProperty(value = "last_updated_ms", required = true)
     long lastUpdatedMs,
 
-    @JsonProperty(value = "active", required = true)
-    boolean active,
+    @JsonProperty("revokedAt")
+    String revokedAt,
 
     @JsonProperty("relying_party")
     RelyingPartyDetails relyingParty,
@@ -127,7 +127,6 @@ public record RelyingPartyResource(
         @JsonProperty("isIntermediary") boolean isIntermediary,
         List<ServiceReferenceDetails> usesIntermediaries,
         List<ServiceReferenceDetails> servedWRPServices,
-        boolean active,
         ServiceStatus status
     ) {
 
@@ -136,7 +135,7 @@ public record RelyingPartyResource(
         }
 
         public ServiceStatus effectiveStatus(boolean relyingPartyRevoked) {
-            return ServiceStatus.resolveServiceStatus(status, active, relyingPartyRevoked);
+            return ServiceStatus.resolveServiceStatus(status, true, relyingPartyRevoked);
         }
     }
 
@@ -189,13 +188,7 @@ public record RelyingPartyResource(
             ? ServiceStatus.resolveServiceStatus(null, true, relyingPartyRevoked)
             : relyingPartyService.effectiveStatus(relyingPartyRevoked);
 
-        return serviceStatus.resolveInstanceStatus(active);
-    }
-
-    @JsonIgnore
-    public boolean canRevokeIntendedUses() {
-        return relyingParty != null && relyingParty.revokedAt() == null
-            && relyingPartyService != null && relyingPartyService.active();
+        return serviceStatus.resolveInstanceStatus(revokedAt == null);
     }
 
     @JsonIgnore

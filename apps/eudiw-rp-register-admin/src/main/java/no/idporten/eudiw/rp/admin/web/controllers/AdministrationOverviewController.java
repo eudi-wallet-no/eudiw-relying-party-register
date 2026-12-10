@@ -70,7 +70,7 @@ public class AdministrationOverviewController {
             .addObject("roles", roles)
             .addObject("hasIssuerEntitlements", entitlements.stream().anyMatch(Entitlements::isIssuerEntitlement))
             .addObject("purposes", purposes)
-            .addObject("canRevokeIntendedUse", relyingParty.revokedAt() == null && service.active());
+            .addObject("canRevokeIntendedUse", relyingParty.revokedAt() == null && "active".equals(service.status()));
     }
 
     private Breadcrumb serviceBreadcrumb(V2RegisterClient.RelyingParty relyingParty,

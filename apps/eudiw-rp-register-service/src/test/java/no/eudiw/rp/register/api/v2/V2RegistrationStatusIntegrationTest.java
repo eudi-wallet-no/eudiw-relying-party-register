@@ -203,10 +203,12 @@ class V2RegistrationStatusIntegrationTest {
 
         mockMvc.perform(get("/v2/services/{id}", serviceId).header(API_KEY_HEADER, API_KEY))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.active").value(active));
+            .andExpect(jsonPath("$.status").value(serviceStatus))
+            .andExpect(jsonPath("$.active").doesNotExist());
         mockMvc.perform(get("/v2/registrations/{id}", instanceId).header(API_KEY_HEADER, API_KEY))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.relyingPartyService.active").value(active));
+            .andExpect(jsonPath("$.relyingPartyService.status").value(serviceStatus))
+            .andExpect(jsonPath("$.relyingPartyService.active").doesNotExist());
         assertEquals(active, walletRelyingPartyServiceRepository.findActiveById(serviceId).isPresent());
         assertEquals(active, relyingPartyInstanceRepository.findActiveRegistrationById(instanceId).isPresent());
         assertEquals(active, relyingPartyInstanceRepository.findActiveCredentialIssuerUrls().contains(issuerUrl));
@@ -224,6 +226,30 @@ class V2RegistrationStatusIntegrationTest {
                     .content("{\"relyingPartyEntitlements\":[],\"relyingPartyEaas\":[]}"))
                 .andExpect(status().isNotFound());
         }
+    }
+
+    @Test
+    @DisplayName("Should expose the revocation date of the instance instead of the active field")
+    void shouldExposeTheRevocationDateOfTheInstanceInsteadOfTheActiveField() throws Exception {
+        Registration registration = createRegistration();
+        UUID instanceId = registration.relyingPartyInstance().getId();
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+
+        mockMvc.perform(get("/v2/instances/{id}", instanceId).header(API_KEY_HEADER, API_KEY))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.revokedAt").doesNotExist())
+            .andExpect(jsonPath("$.active").doesNotExist());
+
+        changeRegistrationStatus("/v2/instances/%s/revoke".formatted(instanceId));
+
+        mockMvc.perform(get("/v2/instances/{id}", instanceId).header(API_KEY_HEADER, API_KEY))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.revokedAt").value(today.toString()))
+            .andExpect(jsonPath("$.active").doesNotExist());
+        mockMvc.perform(get("/v2/registrations/{id}", instanceId).header(API_KEY_HEADER, API_KEY))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.revokedAt").value(today.toString()))
+            .andExpect(jsonPath("$.active").doesNotExist());
     }
 
     @ParameterizedTest

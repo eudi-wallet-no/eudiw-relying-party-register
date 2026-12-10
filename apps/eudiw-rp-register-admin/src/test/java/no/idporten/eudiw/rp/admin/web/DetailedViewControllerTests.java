@@ -228,7 +228,7 @@ public class DetailedViewControllerTests {
                     partyRevoked ? "2026-01-01" : null));
             when(mockRelyingPartiesService.getService(serviceId)).thenReturn(
                 new V2RegisterClient.ServiceSummary(serviceId, partyId, "Service name", null, null, List.of(),
-                    partyRevoked, List.of(), null, null, List.of(), List.of(), List.of(), false,
+                    List.of(), null, null, List.of(), List.of(), List.of(), false,
                     List.of(), List.of(), partyRevoked ? ServiceStatus.ACTIVE : ServiceStatus.SUSPENDED));
 
             var overview = html(servicePath(registration));
@@ -317,7 +317,7 @@ public class DetailedViewControllerTests {
                     List.of(new RelyingPartyResource.ServiceReferenceDetails(
                         List.of(new RelyingPartyResource.IdentifierDetails("EUID", "NO-456")),
                         "service-2", "https://registry.example.test/wrp")),
-                    true, ServiceStatus.ACTIVE))
+                    ServiceStatus.ACTIVE))
                 .withIntendedUses(List.of(
                     new RelyingPartyResource.IntendedUseDetails(
                         UUID.randomUUID(),
@@ -337,7 +337,7 @@ public class DetailedViewControllerTests {
                         "2026-01-01T00:00:00Z", List.of(), List.of(), List.of())));
             var service = new V2RegisterClient.ServiceSummary(relyingPartyResource.relyingPartyServiceId(),
                 relyingPartyResource.relyingPartyId(), "Service name", "service-1", "https://example.test/support",
-                List.of(new RelyingPartyResource.MultiLangStringDetails("en", "Service description")), true,
+                List.of(new RelyingPartyResource.MultiLangStringDetails("en", "Service description")),
                 List.of(relyingPartyResource.id()), "service@example.test", "+4798765432",
                 List.of(), List.of("urn:example:sub"),
                 List.of(new RelyingPartyResource.ProvidedAttestationDetails("jwt", "attestation")),
@@ -368,8 +368,8 @@ public class DetailedViewControllerTests {
             when(mockRelyingPartiesService.getServices(service.partyId())).thenReturn(List.of(service));
             when(mockRelyingPartiesService.getService(service.id())).thenReturn(service);
             when(mockRelyingPartiesService.getInstances(service.id())).thenReturn(
-                List.of(new V2RegisterClient.InstanceSummary(relyingPartyResource.id(), service.id(), true,
-                    relyingPartyResource.createdMs(), List.of())));
+                List.of(new V2RegisterClient.InstanceSummary(relyingPartyResource.id(), service.id(),
+                    relyingPartyResource.revokedAt(), relyingPartyResource.createdMs(), List.of())));
             when(mockRelyingPartiesService.getIntendedUses(service.id()))
                 .thenReturn(relyingPartyResource.intendedUses());
             return relyingPartyResource;

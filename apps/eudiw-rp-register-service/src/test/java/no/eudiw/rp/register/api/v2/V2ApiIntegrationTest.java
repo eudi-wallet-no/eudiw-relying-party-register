@@ -940,8 +940,8 @@ class V2ApiIntegrationTest {
         assertEquals("service-2", read(get(registration.relyingPartyServicePath())).get("serviceIdentifier").asString());
         assertEquals("read", read(get(registration.relyingPartyInstancePath())).at("/relyingPartyEaas/0/intent").asString());
         assertFalse(read(get(registration.relyingPartyPath())).get("revokedAt").isNull());
-        assertFalse(read(get(registration.relyingPartyServicePath())).get("active").asBoolean());
-        assertFalse(read(get(registration.relyingPartyInstancePath())).get("active").asBoolean());
+        assertEquals("revoked", read(get(registration.relyingPartyServicePath())).get("status").asString());
+        assertFalse(read(get(registration.relyingPartyInstancePath())).get("revokedAt").isNull());
         assertEquals(intendedUse.get("credentials"),
             read(get(registration.intendedUsesPath())).get(0).get("credentials"));
     }
@@ -1329,9 +1329,9 @@ class V2ApiIntegrationTest {
         read(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}");
 
         JsonNode instance = read(get(registration.relyingPartyInstancePath()));
-        assertTrue(instance.get("active").asBoolean());
+        assertTrue(instance.get("revokedAt").isNull());
         assertEquals("example", instance.at("/relyingPartyEaas/0/namespace").asString());
-        assertFalse(read(get(registration.relyingPartyServicePath())).get("active").asBoolean());
+        assertEquals("suspended", read(get(registration.relyingPartyServicePath())).get("status").asString());
     }
 
     @ParameterizedTest
@@ -1580,12 +1580,12 @@ class V2ApiIntegrationTest {
             List.of(new ServiceReferenceResource(
                 List.of(new IdentifierResource("EUID", "NO-456")),
                 "service-2", "https://other-registry.example/wrp")),
-            true, "active");
+            "active");
         ObjectNode relyingPartyRequest = objectMapper.valueToTree(expectedRelyingParty);
         relyingPartyRequest.remove(List.of("providerType", "supervisoryAuthority", "registryURI", "revokedAt"));
         relyingPartyRequest.put("isPSB", false);
         ObjectNode relyingPartyServiceRequest = objectMapper.valueToTree(expectedRelyingPartyService);
-        relyingPartyServiceRequest.remove(List.of("active", "status"));
+        relyingPartyServiceRequest.remove("status");
         relyingPartyServiceRequest.put("serviceTradeName", "Test service");
         request(put(registration.relyingPartyPath()), relyingPartyRequest.toString()).andExpect(status().isOk());
         request(put(registration.relyingPartyServicePath()), relyingPartyServiceRequest.toString())
@@ -1623,7 +1623,7 @@ class V2ApiIntegrationTest {
             () -> assertEquals(
                 new RegistrationDetailsResponse.RelyingPartyServiceDetails(
                     "service-1", null, "https://example.test/support", null, null,
-                    List.of(), List.of(), false, List.of(), List.of(), true, "active"),
+                    List.of(), List.of(), false, List.of(), List.of(), "active"),
                 objectMapper.treeToValue(
                     details.get("relyingPartyService"), RegistrationDetailsResponse.RelyingPartyServiceDetails.class)));
     }
@@ -1676,7 +1676,8 @@ class V2ApiIntegrationTest {
         assertEquals(issuerCertificateId.toString(), searchResult.at("/issuerCertificateIds/0").asString());
         assertAll(
             () -> assertEquals(orgno, registrationDetails.get("orgno").asString()),
-            () -> assertFalse(registrationDetails.get("active").asBoolean()),
+            () -> assertFalse(registrationDetails.get("revokedAt").isNull()),
+            () -> assertEquals("revoked", registrationDetails.at("/relyingPartyService/status").asString()),
             () -> assertFalse(registrationDetails.at("/relyingParty/revokedAt").isNull()),
             () -> assertEquals("Issuer", registrationDetails.at("/relyingPartyEntitlements/0/displayName").asString()),
             () -> assertEquals(

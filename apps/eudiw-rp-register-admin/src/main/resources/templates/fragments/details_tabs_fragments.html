@@ -60,7 +60,7 @@
             </table>
         </div>
     </div>
-    <div th:if="${relyingPartyResource.active and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or relyingPartyResource.relyingPartyService.active)}">
+    <div th:if="${relyingPartyResource.revokedAt == null and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or relyingPartyResource.relyingPartyService.status == 'active')}">
         <a th:href="@{|/csr/access/${relyingPartyResource.id}|}"
            class="ds-button"
            data-variant="primary">
@@ -133,7 +133,7 @@
             </table>
         </div>
     </div>
-    <div th:if="${relyingPartyResource.active and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or relyingPartyResource.relyingPartyService.active)}">
+    <div th:if="${relyingPartyResource.revokedAt == null and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or relyingPartyResource.relyingPartyService.status == 'active')}">
         <a th:href="@{|/csr/issuer/${relyingPartyResource.id}|}"
            class="ds-button"
            data-variant="primary">
@@ -186,8 +186,8 @@
                         <td th:text="${@timestampFormatter.formatEpochMillis(relyingPartyResource.lastUpdatedMs)}"></td>
                     </tr>
                     <tr>
-                        <th scope="row">Aktiv</th>
-                        <td th:text="${relyingPartyResource.active ? 'Ja' : 'Nei'}"></td>
+                        <th scope="row">Revokert</th>
+                        <td th:text="${relyingPartyResource.revokedAt ?: 'Nei'}"></td>
                     </tr>
                     </tbody>
                 </table>
@@ -199,7 +199,7 @@
         <div class="ds-card__block">
             <div class="registration-section-bar">
                 <h2 class="ds-heading" data-size="sm">Roller</h2>
-                <a th:if="${relyingPartyResource.active and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or !relyingPartyResource.relyingPartyService.revoked)}"
+                <a th:if="${relyingPartyResource.revokedAt == null and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or !relyingPartyResource.relyingPartyService.revoked)}"
                    th:href="@{/roles/edit/{id}(id=${relyingPartyResource.id},returnUrl=${searchUrlAttr ?: '/search'})}"
                    class="ds-button fit-width" data-variant="secondary" data-size="sm">Rediger roller</a>
             </div>
@@ -231,7 +231,7 @@
         <div class="ds-card__block">
             <div class="registration-section-bar">
                 <h2 class="ds-heading" data-size="sm">Bevistypar (EAA)</h2>
-                <a th:if="${relyingPartyResource.active and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or !relyingPartyResource.relyingPartyService.revoked)}"
+                <a th:if="${relyingPartyResource.revokedAt == null and (relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null) and (relyingPartyResource.relyingPartyService == null or !relyingPartyResource.relyingPartyService.revoked)}"
                    th:href="@{/eaas/edit/{id}(id=${relyingPartyResource.id},returnUrl=${searchUrlAttr ?: '/search'})}"
                    class="ds-button fit-width" data-variant="secondary" data-size="sm">Rediger bevistypar</a>
             </div>
@@ -261,7 +261,7 @@
 
     <th:block sec:authorize="hasRole('ADMIN')">
         <th:block th:if="${(relyingPartyResource.relyingParty == null or relyingPartyResource.relyingParty.revokedAt == null)
-            and relyingPartyResource.active
+            and relyingPartyResource.revokedAt == null
             and (relyingPartyResource.relyingPartyService == null or !relyingPartyResource.relyingPartyService.revoked)}">
             <div th:replace="~{fragments/revocation_fragments :: registration_action(
                 'instans', ${relyingPartyResource.id},
@@ -373,7 +373,7 @@
         </tr>
         <tr>
             <th scope="row">Tenesta er aktiv</th>
-            <td th:text="${service.active ? 'Ja' : 'Nei'}"></td>
+            <td th:text="${service.status == 'active' ? 'Ja' : 'Nei'}"></td>
         </tr>
         </tbody>
     </table>

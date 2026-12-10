@@ -1676,7 +1676,6 @@ class WrpByIdentifierIntegrationTest {
         assertTrue(data.containsKey("isPSB"));
         assertFalse(data.containsKey("postalAddress"));
         assertFalse(data.containsKey("id"));
-        assertFalse(data.containsKey("active"));
         assertEquals(
             List.of(Map.of("identifier", additionalIdentifier, "type", "urn:example:euid")),
             data.get("identifier")
