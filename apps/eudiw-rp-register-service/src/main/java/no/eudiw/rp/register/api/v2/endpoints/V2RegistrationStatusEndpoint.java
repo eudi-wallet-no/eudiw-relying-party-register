@@ -40,6 +40,7 @@ public class V2RegistrationStatusEndpoint {
         return revoke(() -> relyingPartyService.revokeRelyingParty(relyingPartyId));
     }
 
+    // TODO: Support service suspension when the design and the user interface are ready; see ADR 0005 in docs/adr.md.
     @Operation(summary = "Suspend a RelyingPartyService", description = "Service suspension is not supported yet")
     @PatchMapping("/services/{id}/deactivate")
     public ResponseEntity<Void> deactivateRelyingPartyService(
