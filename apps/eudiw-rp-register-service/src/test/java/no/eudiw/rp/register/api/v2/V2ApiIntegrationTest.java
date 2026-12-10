@@ -37,6 +37,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -128,6 +129,8 @@ class V2ApiIntegrationTest {
     private EntitlementRepository entitlementRepository;
     @Autowired
     private PlatformTransactionManager transactionManager;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
     @Autowired
     private EntityManagerFactory entityManagerFactory;
     @MockitoBean
@@ -462,8 +465,7 @@ class V2ApiIntegrationTest {
         revokeParty(revokedParentService.relyingPartyId());
         request(patch(revokedService.relyingPartyServicePath() + "/revoke"))
             .andExpect(status().isNoContent());
-        request(patch(suspendedService.relyingPartyServicePath() + "/deactivate"))
-            .andExpect(status().isNoContent());
+        suspendService(suspendedService);
 
         List<String> orderedServices = new ArrayList<>();
         for (int page = 0; page < 4; page++) {
@@ -525,7 +527,7 @@ class V2ApiIntegrationTest {
     @DisplayName("Should exclude a deactivated service from service search by default")
     void shouldExcludeDeactivatedServiceFromServiceSearchByDefault() throws Exception {
         Registration registration = createRegistration();
-        request(patch(registration.relyingPartyServicePath() + "/deactivate")).andExpect(status().isNoContent());
+        suspendService(registration);
 
         JsonNode defaultServices = read(get("/v2/services"));
         JsonNode allServices = read(get("/v2/services").param("includeInactive", "true"));
@@ -538,8 +540,7 @@ class V2ApiIntegrationTest {
     @DisplayName("Should include suspended services when the party filter omits the inactive filter")
     void shouldIncludeSuspendedServicesWhenThePartyFilterOmitsTheInactiveFilter() throws Exception {
         Registration registration = createRegistration();
-        request(patch(registration.relyingPartyServicePath() + "/deactivate"))
-            .andExpect(status().isNoContent());
+        suspendService(registration);
 
         JsonNode services = read(get("/v2/services").param("partyId", registration.relyingPartyId()));
 
@@ -551,8 +552,7 @@ class V2ApiIntegrationTest {
     @DisplayName("Should exclude suspended services when the party filter requests active services")
     void shouldExcludeSuspendedServicesWhenThePartyFilterRequestsActiveServices() throws Exception {
         Registration registration = createRegistration();
-        request(patch(registration.relyingPartyServicePath() + "/deactivate"))
-            .andExpect(status().isNoContent());
+        suspendService(registration);
 
         JsonNode services = read(get("/v2/services")
             .param("partyId", registration.relyingPartyId())
@@ -863,9 +863,6 @@ class V2ApiIntegrationTest {
         JsonNode serviceBefore = read(get(registration.relyingPartyServicePath()));
         JsonNode instanceBefore = read(get(registration.relyingPartyInstancePath()));
 
-        if (owner.equals("party")) {
-            request(patch(registration.relyingPartyServicePath() + "/deactivate")).andExpect(status().isBadRequest());
-        }
         request(put(registration.relyingPartyServicePath()), RELYING_PARTY_SERVICE).andExpect(status().isBadRequest());
         request(patch(registration.relyingPartyServicePath()),
             "{\"serviceTradeName\":\"Changed\",\"srvDescription\":[{\"lang\":\"en\",\"content\":\"Service\"}],\"supportURI\":\"https://example.test\"}")
@@ -1103,10 +1100,11 @@ class V2ApiIntegrationTest {
     void inactiveAncestorsRejectChildAndIntendedUseWrites(String level) throws Exception {
         Registration registration = createRegistration();
         JsonNode intendedUse = read(post(registration.intendedUsesPath()), INTENDED_USE);
-        String ancestorPath = level.equals("relying-parties")
-            ? registration.relyingPartyPath() : registration.relyingPartyServicePath();
-        request(patch(ancestorPath + (level.equals("relying-parties") ? "/revoke" : "/deactivate")))
-            .andExpect(status().isNoContent());
+        if (level.equals("relying-parties")) {
+            request(patch(registration.relyingPartyPath() + "/revoke")).andExpect(status().isNoContent());
+        } else {
+            suspendService(registration);
+        }
 
         request(post(registration.relyingPartyServicePath() + "/instances"), RELYING_PARTY_INSTANCE)
             .andExpect(status().isNotFound());
@@ -1139,7 +1137,7 @@ class V2ApiIntegrationTest {
         Registration registration = createRegistration();
         JsonNode intendedUse = read(post(registration.intendedUsesPath()), INTENDED_USE);
         String intendedUsePath = registration.intendedUsesPath() + "/" + intendedUse.get("id").asString();
-        request(patch(registration.relyingPartyServicePath() + "/deactivate")).andExpect(status().isNoContent());
+        suspendService(registration);
 
         JsonNode revoked = read(patch(intendedUsePath + "/revoke"));
 
@@ -1349,8 +1347,7 @@ class V2ApiIntegrationTest {
     @DisplayName("Should edit instance roles and EAA entries under a suspended service")
     void shouldEditInstanceRolesAndEaasUnderASuspendedService() throws Exception {
         Registration registration = createRegistration();
-        request(patch(registration.relyingPartyServicePath() + "/deactivate"))
-            .andExpect(status().isNoContent());
+        suspendService(registration);
         read(patch(registration.relyingPartyInstancePath() + "/eaas"),
             "{\"relyingPartyEaas\":[{\"namespace\":\"example\",\"intent\":\"read\"}]}");
         read(patch(registration.relyingPartyInstancePath() + "/entitlements"), "{\"relyingPartyEntitlements\":[]}");
@@ -2122,6 +2119,12 @@ class V2ApiIntegrationTest {
         var relyingParty = relyingPartyRepository.findById(UUID.fromString(relyingPartyId)).orElseThrow();
         relyingParty.revoke();
         relyingPartyRepository.saveAndFlush(relyingParty);
+    }
+
+    private void suspendService(Registration registration) {
+        jdbcTemplate.update(
+            "UPDATE wallet_relying_party_service SET status = ?, suspended_at = ? WHERE id = ?",
+            WalletRelyingPartyService.STATUS_SUSPENDED, LocalDate.now(ZoneOffset.UTC), registration.relyingPartyServiceId());
     }
 
     private Registration createRegistration() throws Exception {
