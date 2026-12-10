@@ -39,7 +39,7 @@
                    th:text="${instance.id}"></a></td>
             <td>
                 <span th:replace="~{fragments/administration_fragments :: registration_status_tag(
-                    ${serviceStatus.resolveInstanceStatus(instance.active)})}"></span>
+                    ${serviceStatus.resolveInstanceStatus(instance.revokedAt == null)})}"></span>
             </td>
             <td th:text="${@timestampFormatter.formatEpochMillis(instance.createdMs)}"></td>
             <td th:text="${#lists.size(instance.relyingPartyEntitlements)}"></td>

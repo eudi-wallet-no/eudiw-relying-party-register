@@ -51,8 +51,8 @@ public record RelyingPartyResource(
     @JsonProperty(value = "last_updated_ms", required = true)
     long lastUpdatedMs,
 
-    @JsonProperty(value = "active", required = true)
-    boolean active,
+    @JsonProperty("revokedAt")
+    String revokedAt,
 
     @JsonProperty("relying_party")
     RelyingPartyDetails relyingParty,
@@ -70,6 +70,10 @@ public record RelyingPartyResource(
     UUID relyingPartyServiceId
 ) {
 
+    public boolean revoked() {
+        return revokedAt != null;
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RelyingPartyDetails(
         String tradeName,
@@ -86,7 +90,12 @@ public record RelyingPartyResource(
         SupervisoryAuthorityDetails supervisoryAuthority,
         @JsonProperty("registryURI") String registryUri,
         String revokedAt
-    ) { }
+    ) {
+
+        public boolean revoked() {
+            return revokedAt != null;
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record SupervisoryAuthorityDetails(
@@ -127,16 +136,19 @@ public record RelyingPartyResource(
         @JsonProperty("isIntermediary") boolean isIntermediary,
         List<ServiceReferenceDetails> usesIntermediaries,
         List<ServiceReferenceDetails> servedWRPServices,
-        boolean active,
         ServiceStatus status
     ) {
+
+        public boolean isActive() {
+            return status == ServiceStatus.ACTIVE;
+        }
 
         public boolean revoked() {
             return status == ServiceStatus.REVOKED;
         }
 
         public ServiceStatus effectiveStatus(boolean relyingPartyRevoked) {
-            return ServiceStatus.resolveServiceStatus(status, active, relyingPartyRevoked);
+            return ServiceStatus.resolveServiceStatus(status, true, relyingPartyRevoked);
         }
     }
 
@@ -163,6 +175,10 @@ public record RelyingPartyResource(
         List<PolicyDetails> privacyPolicy,
         List<CredentialDetails> credentials
     ) {
+        public boolean revoked() {
+            return revokedAt != null;
+        }
+
         @JsonIgnore
         public String getDisplayLabel() {
             String purposeTexts = purpose == null ? "" : purpose.stream()
@@ -191,19 +207,13 @@ public record RelyingPartyResource(
             ? ServiceStatus.resolveServiceStatus(null, true, relyingPartyRevoked)
             : relyingPartyService.effectiveStatus(relyingPartyRevoked);
 
-        return serviceStatus.resolveInstanceStatus(active);
-    }
-
-    @JsonIgnore
-    public boolean canRevokeIntendedUses() {
-        return relyingParty != null && relyingParty.revokedAt() == null
-            && relyingPartyService != null && relyingPartyService.active();
+        return serviceStatus.resolveInstanceStatus(revokedAt == null);
     }
 
     @JsonIgnore
     public List<IntendedUseDetails> getIntendedUsesForDisplay() {
         return intendedUses == null ? List.of() : intendedUses.stream()
-            .sorted(Comparator.comparing(intendedUse -> intendedUse.revokedAt() != null))
+            .sorted(Comparator.comparing(IntendedUseDetails::revoked))
             .toList();
     }
 

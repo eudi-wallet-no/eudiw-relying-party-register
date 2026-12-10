@@ -306,30 +306,6 @@ public class WalletRelyingPartyService extends BaseEntity {
         return STATUS_ACTIVE.equals(status);
     }
 
-    public void suspend() {
-        if (STATUS_SUSPENDED.equals(status)) {
-            return;
-        }
-        if (STATUS_REVOKED.equals(status)) {
-            throw new BadRequestException("A revoked service cannot be suspended");
-        }
-
-        this.status = STATUS_SUSPENDED;
-        this.suspendedAt = currentDate();
-    }
-
-    public void reactivate() {
-        if (STATUS_ACTIVE.equals(status)) {
-            return;
-        }
-        if (STATUS_REVOKED.equals(status)) {
-            throw new BadRequestException("A revoked service cannot be reactivated");
-        }
-
-        this.status = STATUS_ACTIVE;
-        this.suspendedAt = null;
-    }
-
     public void revoke() {
         if (STATUS_REVOKED.equals(status)) {
             return;

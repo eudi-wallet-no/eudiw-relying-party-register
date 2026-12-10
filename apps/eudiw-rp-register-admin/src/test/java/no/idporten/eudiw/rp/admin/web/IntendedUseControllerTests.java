@@ -74,10 +74,10 @@ class IntendedUseControllerTests {
     @BeforeEach
     void setUpRegistration() {
         registration = ResourceGenerator.sampleRelyingPartyResource();
-        setParents(null, true, List.of());
+        setParents(null, ServiceStatus.ACTIVE, List.of());
     }
 
-    private void setParents(String revokedAt, boolean serviceActive,
+    private void setParents(String revokedAt, ServiceStatus serviceStatus,
                             List<RelyingPartyResource.IntendedUseDetails> intendedUses) {
         var relyingParty = new V2RegisterClient.RelyingParty(
             registration.relyingPartyId(), registration.orgno(), "Test organization", "NO",
@@ -85,9 +85,8 @@ class IntendedUseControllerTests {
             null, List.of(), List.of(), List.of(), null, null, revokedAt);
         var service = new V2RegisterClient.ServiceSummary(
             registration.relyingPartyServiceId(), registration.relyingPartyId(), registration.tradeName(),
-            "urn:test:service", null, List.of(), serviceActive, List.of(), null, null,
-            List.of(), List.of(), List.of(), false, List.of(), List.of(),
-            serviceActive ? ServiceStatus.ACTIVE : ServiceStatus.SUSPENDED);
+            "urn:test:service", null, List.of(), List.of(), null, null,
+            List.of(), List.of(), List.of(), false, List.of(), List.of(), serviceStatus);
         when(relyingPartiesService.getRelyingPartyInformation(registration.relyingPartyId())).thenReturn(relyingParty);
         when(relyingPartiesService.getService(registration.relyingPartyServiceId())).thenReturn(service);
         when(relyingPartiesService.getIntendedUses(registration.relyingPartyServiceId())).thenReturn(intendedUses);
@@ -123,12 +122,11 @@ class IntendedUseControllerTests {
         void shouldShowPurposeDetailsBeforeRevocationForAnActivePurpose() throws Exception {
             UUID intendedUseId = UUID.randomUUID();
             String returnUrl = "/search?orgno=" + registration.orgno();
-            setParents(null, true, List.of(intendedUse(intendedUseId, null)));
+            setParents(null, ServiceStatus.ACTIVE, List.of(intendedUse(intendedUseId, null)));
 
             MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)).param("returnUrl", returnUrl))
                 .andExpectAll(status().isOk(),
                     view().name("intended_use_detail_view"),
-                    model().attribute("canRevokeIntendedUse", true),
                     model().attribute("searchUrlAttr", returnUrl))
                 .andReturn();
             String html = result.getResponse().getContentAsString();
@@ -150,7 +148,7 @@ class IntendedUseControllerTests {
         @DisplayName("Should hide the revocation section for an already revoked purpose")
         void shouldHideTheRevocationSectionForAnAlreadyRevokedPurpose() throws Exception {
             UUID intendedUseId = UUID.randomUUID();
-            setParents(null, true, List.of(intendedUse(intendedUseId, "2026-01-01")));
+            setParents(null, ServiceStatus.ACTIVE, List.of(intendedUse(intendedUseId, "2026-01-01")));
 
             MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)))
                 .andExpect(status().isOk())
@@ -165,26 +163,41 @@ class IntendedUseControllerTests {
         }
 
         @ParameterizedTest
-        @ValueSource(booleans = {false, true})
-        @DisplayName("Should hide the revocation action when the relying party or service is inactive")
-        void shouldHideTheRevocationActionWhenTheRelyingPartyOrServiceIsInactive(
-            boolean relyingPartyRevoked
+        @CsvSource({"2026-01-01,ACTIVE", ",REVOKED"})
+        @DisplayName("Should offer revocation for an active purpose under a revoked relying party or service")
+        void shouldOfferRevocationForAnActivePurposeUnderARevokedRelyingPartyOrService(
+            String revokedAt, ServiceStatus serviceStatus
         ) throws Exception {
             UUID intendedUseId = UUID.randomUUID();
-            setParents(relyingPartyRevoked ? "2026-01-01" : null, relyingPartyRevoked,
-                List.of(intendedUse(intendedUseId, null)));
+            setParents(revokedAt, serviceStatus, List.of(intendedUse(intendedUseId, null)));
 
             MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)))
                 .andExpect(status().isOk())
                 .andReturn();
             String html = result.getResponse().getContentAsString();
 
-            assertFalse(html.contains("Revoker føremålet"));
             assertAll(
-                () -> assertTrue(html.contains(
-                    "Brukarstaden og tenesta må vere aktive for at du skal kunne revokera føremålet.")),
-                () -> assertTrue(html.contains(
-                    "Bruk lenkjene øvst på sida for å sjå statusen deira.")));
+                () -> assertTrue(html.contains("Revokasjon av føremålet")),
+                () -> assertTrue(html.contains("Revoker føremålet")),
+                () -> assertTrue(html.contains(revokePath(intendedUseId))),
+                () -> assertFalse(html.contains("Du kan ikkje revokera føremålet")));
+        }
+
+        @Test
+        @DisplayName("Should show the revocation action for a suspended service")
+        void shouldShowTheRevocationActionForASuspendedService() throws Exception {
+            UUID intendedUseId = UUID.randomUUID();
+            setParents(null, ServiceStatus.SUSPENDED, List.of(intendedUse(intendedUseId, null)));
+
+            MvcResult result = mockMvc.perform(get(detailsPath(intendedUseId)))
+                .andExpect(status().isOk())
+                .andReturn();
+            String html = result.getResponse().getContentAsString();
+
+            assertAll(
+                () -> assertTrue(html.contains("Revokasjon av føremålet")),
+                () -> assertTrue(html.contains("Revoker føremålet")),
+                () -> assertFalse(html.contains("Du kan ikkje revokera føremålet")));
         }
 
         @Test
@@ -222,7 +235,7 @@ class IntendedUseControllerTests {
 
         @BeforeEach
         void setUpActiveParents() {
-            setParents(null, true, List.of(intendedUse));
+            setParents(null, ServiceStatus.ACTIVE, List.of(intendedUse));
         }
 
         @ParameterizedTest
@@ -265,13 +278,25 @@ class IntendedUseControllerTests {
         }
 
         @ParameterizedTest
-        @CsvSource({"2026-01-02,true", ",false", "2026-01-02,false"})
-        @DisplayName("Should reject revocation when the WRP or WRPS is inactive")
-        void shouldRejectRevocationWhenTheWrpOrWrpsIsInactive(String revokedAt, boolean serviceActive) throws Exception {
-            setParents(revokedAt, serviceActive, List.of(intendedUse));
+        @CsvSource({"2026-01-02,ACTIVE", ",REVOKED"})
+        @DisplayName("Should revoke an IntendedUse that is still active under a revoked relying party or service")
+        void shouldRevokeAnIntendedUseThatIsStillActiveUnderARevokedRelyingPartyOrService(
+            String revokedAt, ServiceStatus serviceStatus
+        ) throws Exception {
+            setParents(revokedAt, serviceStatus, List.of(intendedUse));
 
-            mockMvc.perform(revokeRequest()).andExpectAll(status().isBadRequest(), view().name("error/bad_request"));
-            verify(relyingPartiesService, never()).revokeIntendedUse(any(), any());
+            mockMvc.perform(revokeRequest()).andExpectAll(status().is3xxRedirection(),
+                flash().attribute("intendedUseSuccess", "Føremålet «Test» er revokert."));
+            verify(relyingPartiesService).revokeIntendedUse(registration.relyingPartyServiceId(), intendedUseId);
+        }
+
+        @Test
+        @DisplayName("Should revoke the selected IntendedUse when the service is suspended")
+        void shouldRevokeTheSelectedIntendedUseWhenTheServiceIsSuspended() throws Exception {
+            setParents(null, ServiceStatus.SUSPENDED, List.of(intendedUse));
+
+            mockMvc.perform(revokeRequest()).andExpect(status().is3xxRedirection());
+            verify(relyingPartiesService).revokeIntendedUse(registration.relyingPartyServiceId(), intendedUseId);
         }
 
         @Test
