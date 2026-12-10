@@ -15,7 +15,7 @@
                 ${relyingParty.effectiveStatus()})}"></span>
         </div>
         <div th:replace="~{fragments/revocation_fragments :: revoked_status_message(
-            ${relyingParty.revokedAt != null},
+            ${relyingParty.revoked},
             'Brukarstaden er revokert.',
             ${revocationSuccess != null})}"></div>
         <div th:replace="~{fragments/revocation_fragments :: success_flash_message(${revocationSuccess})}"></div>
@@ -23,11 +23,11 @@
     <div class="overview-cards">
         <section class="ds-card registration-card" aria-labelledby="party-heading">
             <div class="ds-card__block">
-                <th:block th:if="${relyingParty.revokedAt == null}">
+                <th:block th:if="${!relyingParty.revoked}">
                     <th:block th:replace="~{fragments/administration_fragments :: section_bar('party-heading', 'Om brukarstaden', 'Rediger brukarstaden',
                         @{/relying-party/edit/{id}(id=${relyingPartyId},returnUrl=${searchUrlAttr})})}"></th:block>
                 </th:block>
-                <th:block th:unless="${relyingParty.revokedAt == null}">
+                <th:block th:unless="${!relyingParty.revoked}">
                     <th:block th:replace="~{fragments/administration_fragments :: section_bar('party-heading', 'Om brukarstaden', null, null)}"></th:block>
                 </th:block>
             </div>
@@ -43,10 +43,10 @@
                 <p th:if="${#lists.isEmpty(services)}" class="ds-paragraph"><em>Ingen tenester er registrerte.</em></p>
                 <div th:unless="${#lists.isEmpty(services)}"
                      th:replace="~{fragments/administration_fragments :: service_table(
-                        ${services}, ${relyingPartyId}, ${searchUrlAttr}, ${relyingParty.revokedAt != null})}"></div>
+                        ${services}, ${relyingPartyId}, ${searchUrlAttr}, ${relyingParty.revoked})}"></div>
             </div>
         </section>
-        <th:block th:if="${relyingParty.revokedAt == null}">
+        <th:block th:if="${!relyingParty.revoked}">
             <div th:replace="~{fragments/revocation_fragments :: registration_action(
                 'brukarstad', ${partyName}, @{|/relying-party/revoke/${relyingPartyId}|}, ${searchUrlAttr})}"></div>
         </th:block>

@@ -316,7 +316,7 @@ class V2RegisterClientTests {
             () -> assertEquals(List.of("urn:sub"), service.subEntitlements()),
             () -> assertEquals("pid", service.providesAttestations().getFirst().type()),
             () -> assertTrue(service.isIntermediary()),
-            () -> assertEquals("active", service.status()),
+            () -> assertEquals(ServiceStatus.ACTIVE, service.status()),
             () -> assertEquals("https://registry.test", service.servedWRPServices().getFirst().registryUri()));
     }
 

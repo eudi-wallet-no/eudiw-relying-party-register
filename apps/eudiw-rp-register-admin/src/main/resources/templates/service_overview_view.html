@@ -32,11 +32,11 @@
                 <div class="overview-cards">
                     <section class="ds-card registration-card" aria-labelledby="service-heading">
                         <div class="ds-card__block">
-                            <th:block th:if="${!service.revoked and relyingParty.revokedAt == null}">
+                            <th:block th:if="${!service.revoked and !relyingParty.revoked}">
                                 <th:block th:replace="~{fragments/administration_fragments :: section_bar('service-heading', 'Om tenesta', 'Rediger tenesta',
                                     @{/relying-parties/{relyingPartyId}/services/{serviceId}/edit(relyingPartyId=${relyingPartyId},serviceId=${service.id},returnUrl=${searchUrlAttr})})}"></th:block>
                             </th:block>
-                            <th:block th:unless="${!service.revoked and relyingParty.revokedAt == null}">
+                            <th:block th:unless="${!service.revoked and !relyingParty.revoked}">
                                 <th:block th:replace="~{fragments/administration_fragments :: section_bar('service-heading', 'Om tenesta', null, null)}"></th:block>
                             </th:block>
                         </div>
@@ -56,7 +56,7 @@
                                     ${serviceStatus})}"></div>
                         </div>
                     </section>
-                    <th:block th:if="${!service.revoked and relyingParty.revokedAt == null}">
+                    <th:block th:if="${!service.revoked and !relyingParty.revoked}">
                         <div th:replace="~{fragments/revocation_fragments :: registration_action(
                             'teneste', ${service.serviceTradeName ?: service.id},
                             @{/relying-parties/{partyId}/services/{serviceId}/revoke(partyId=${relyingPartyId},serviceId=${service.id})},
@@ -68,12 +68,12 @@
                 <div class="overview-cards">
                     <section class="ds-card registration-card" aria-labelledby="service-roles-heading">
                         <div class="ds-card__block">
-                            <th:block th:if="${!service.revoked and relyingParty.revokedAt == null}">
+                            <th:block th:if="${!service.revoked and !relyingParty.revoked}">
                                 <th:block th:replace="~{fragments/administration_fragments :: section_bar('service-roles-heading', 'Roller og utstedar-URL-ar',
                                     'Rediger roller og utstedar-URL-ar',
                                     @{/relying-parties/{relyingPartyId}/services/{serviceId}/credential-issuer-urls/edit(relyingPartyId=${relyingPartyId},serviceId=${service.id},returnUrl=${searchUrlAttr})})}"></th:block>
                             </th:block>
-                            <th:block th:unless="${!service.revoked and relyingParty.revokedAt == null}">
+                            <th:block th:unless="${!service.revoked and !relyingParty.revoked}">
                                 <th:block th:replace="~{fragments/administration_fragments :: section_bar('service-roles-heading', 'Roller og utstedar-URL-ar', null, null)}"></th:block>
                             </th:block>
                         </div>
@@ -96,12 +96,12 @@
                     </section>
                     <section class="ds-card registration-card" aria-labelledby="purposes-heading">
                         <div class="ds-card__block">
-                            <th:block th:if="${service.active and relyingParty.revokedAt == null}">
+                            <th:block th:if="${service.active and !relyingParty.revoked}">
                                 <th:block th:replace="~{fragments/administration_fragments :: section_bar('purposes-heading', 'Føremål',
                                     'Legg til føremål',
                                     @{/relying-parties/{relyingPartyId}/services/{serviceId}/purposes/create(relyingPartyId=${relyingPartyId},serviceId=${service.id},returnUrl=${searchUrlAttr})})}"></th:block>
                             </th:block>
-                            <th:block th:unless="${service.active and relyingParty.revokedAt == null}">
+                            <th:block th:unless="${service.active and !relyingParty.revoked}">
                                 <th:block th:replace="~{fragments/administration_fragments :: section_bar('purposes-heading', 'Føremål', null, null)}"></th:block>
                             </th:block>
                         </div>
@@ -123,8 +123,8 @@
                                         <td class="break-word" th:text="${intendedUse.displayLabel ?: 'Føremål'}"></td>
                                         <td>
                                             <span th:replace="~{fragments/administration_fragments :: status_tag(
-                                                ${intendedUse.revokedAt == null ? 'Aktiv' : 'Revokert'},
-                                                ${intendedUse.revokedAt == null ? 'success' : 'danger'})}"></span>
+                                                ${intendedUse.revoked ? 'Revokert' : 'Aktiv'},
+                                                ${intendedUse.revoked ? 'danger' : 'success'})}"></span>
                                         </td>
                                         <td>
                                             <a class="ds-link"

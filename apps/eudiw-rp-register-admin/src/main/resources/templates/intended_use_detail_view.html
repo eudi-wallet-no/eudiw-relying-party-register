@@ -11,8 +11,8 @@
         <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
         <div class="registration-title">
             <h1 class="ds-heading break-word" data-size="xl" th:text="${purposeName}"></h1>
-            <span class="ds-tag" th:attr="data-color=${intendedUse.revokedAt == null ? 'success' : 'danger'}"
-                  th:text="${intendedUse.revokedAt == null ? 'Aktivt' : 'Revokert'}"></span>
+            <span class="ds-tag" th:attr="data-color=${intendedUse.revoked ? 'danger' : 'success'}"
+                  th:text="${intendedUse.revoked ? 'Revokert' : 'Aktivt'}"></span>
         </div>
     </div>
     <div class="overview-cards">
@@ -25,7 +25,7 @@
                 <div th:replace="~{fragments/details_tabs_fragments :: intended_use_information(${intendedUse})}"></div>
             </div>
         </section>
-        <section th:if="${intendedUse.revokedAt == null}" class="ds-card registration-card"
+        <section th:if="${!intendedUse.revoked}" class="ds-card registration-card"
                  aria-labelledby="intended-use-revocation-heading">
             <div class="ds-card__block">
                 <th:block th:replace="~{fragments/administration_fragments :: section_bar(

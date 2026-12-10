@@ -381,6 +381,10 @@ public class V2RegisterClient {
         public ServiceStatus effectiveStatus() {
             return revokedAt == null ? ServiceStatus.ACTIVE : ServiceStatus.REVOKED;
         }
+
+        public boolean revoked() {
+            return revokedAt != null;
+        }
     }
 
     public record RelyingPartyInformation(String tradeName, String country, List<String> postalAddress,

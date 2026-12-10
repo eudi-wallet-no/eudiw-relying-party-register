@@ -70,6 +70,13 @@ public record RelyingPartyResource(
     UUID relyingPartyServiceId
 ) {
 
+    /**
+     * The registration is revoked. The top-level {@code revokedAt} is the relying-party instance's revocation date.
+     */
+    public boolean revoked() {
+        return revokedAt != null;
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RelyingPartyDetails(
         String tradeName,
@@ -86,7 +93,12 @@ public record RelyingPartyResource(
         SupervisoryAuthorityDetails supervisoryAuthority,
         @JsonProperty("registryURI") String registryUri,
         String revokedAt
-    ) { }
+    ) {
+
+        public boolean revoked() {
+            return revokedAt != null;
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record SupervisoryAuthorityDetails(
@@ -166,6 +178,10 @@ public record RelyingPartyResource(
         List<PolicyDetails> privacyPolicy,
         List<CredentialDetails> credentials
     ) {
+        public boolean revoked() {
+            return revokedAt != null;
+        }
+
         @JsonIgnore
         public String getDisplayLabel() {
             String credentialNames = credentials == null ? "" : credentials.stream()
@@ -198,7 +214,7 @@ public record RelyingPartyResource(
     @JsonIgnore
     public List<IntendedUseDetails> getIntendedUsesForDisplay() {
         return intendedUses == null ? List.of() : intendedUses.stream()
-            .sorted(Comparator.comparing(intendedUse -> intendedUse.revokedAt() != null))
+            .sorted(Comparator.comparing(IntendedUseDetails::revoked))
             .toList();
     }
 
