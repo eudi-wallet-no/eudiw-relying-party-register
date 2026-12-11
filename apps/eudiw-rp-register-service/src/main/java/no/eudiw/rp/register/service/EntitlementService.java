@@ -3,7 +3,6 @@ package no.eudiw.rp.register.service;
 import lombok.RequiredArgsConstructor;
 import no.eudiw.rp.register.domain.Entitlement;
 import no.eudiw.rp.register.repository.EntitlementRepository;
-import no.eudiw.rp.register.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,13 +19,6 @@ public class EntitlementService {
         return includeInactive
             ? entitlementRepository.findAll()
             : entitlementRepository.findAllByActive(true);
-    }
-
-    @Transactional(readOnly = true)
-    public Entitlement findByEntitlementUri(String entitlementUri) {
-        return this.entitlementRepository
-                   .findByEntitlement(entitlementUri)
-                   .orElseThrow(() -> new NotFoundException("Entitlement does not exist"));
     }
 
 }
