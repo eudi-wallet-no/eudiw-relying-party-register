@@ -27,7 +27,7 @@ class Common602ConverterTest {
     void testCreateListOfElectronicAddresses() {
         DigdirProperties digdirProperties = new DigdirProperties("Testnavn NO", "Testnavn EN", "my@test.org", "https://www.test.org", null);
 
-        List<NonEmptyMultiLangURI> listOfElectronicAddresses = Common602Converter.createListOfElectronicAddresses(digdirProperties.email(), URI.create(digdirProperties.web()));
+        List<NonEmptyMultiLangURI> listOfElectronicAddresses = Common602Converter.createListOfElectronicAddresses(digdirProperties.email(), digdirProperties.web());
         assertNotNull(listOfElectronicAddresses);
         assertEquals(4, listOfElectronicAddresses.size());
 
@@ -129,7 +129,7 @@ class Common602ConverterTest {
                             "Entity Name",
                             "Entity Trade Name",
                             new no.idporten.eudiw.trustlist.domain.etsi602.InformationUri("https://a.no", null, "https://c.com"),
-                            new TeAddress(new TeElectronicAddress("mailto:entity@example.org", URI.create("https://entity.example.org"), "tel:+4712345678"), adr)
+                            new TeAddress(new TeElectronicAddress("mailto:entity@example.org", "https://entity.example.org", "tel:+4712345678"), adr)
                     );
 
             var result = Common602Converter.populateTrustedEntityInformation(domainInfo);
@@ -156,7 +156,7 @@ class Common602ConverterTest {
                             "Entity Name",
                             "Entity Trade Name",
                             new no.idporten.eudiw.trustlist.domain.etsi602.InformationUri("https://a.no", null, "https://c.com"),
-                            new TeAddress(new TeElectronicAddress("mailto:entity@example.org", URI.create("https://entity.example.org"), null), adr)
+                            new TeAddress(new TeElectronicAddress("mailto:entity@example.org", "https://entity.example.org", null), adr)
                     );
 
             var result = Common602Converter.populateTrustedEntityInformation(domainInfo);

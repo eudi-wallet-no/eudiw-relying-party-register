@@ -42,7 +42,7 @@ class Trustlist602AddressValidationTest {
     void shouldReportTheEmailWhenAnEntityElectronicAddressIsIncomplete() {
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
             Validator validator = factory.getValidator();
-            TeAddress address = new TeAddress(new TeElectronicAddress("", URI.create("https://example.org"), null),
+            TeAddress address = new TeAddress(new TeElectronicAddress("", "https://example.org", null),
                     new Address("Street", "1234", "Oslo", "NO"));
 
             assertTrue(validator.validate(properties(address)).stream().anyMatch(violation ->

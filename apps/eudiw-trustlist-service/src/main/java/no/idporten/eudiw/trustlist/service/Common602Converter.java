@@ -27,15 +27,15 @@ import static no.idporten.eudiw.trustlist.service.LangCode.NO;
 
 public class Common602Converter {
 
-    protected static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank URI web) {
+    protected static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank String web) {
         return createListOfElectronicAddresses(email, web, null);
     }
 
-    private static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank URI web, String phoneNumber) {
+    private static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank String web, String phoneNumber) {
         NonEmptyMultiLangURI emailNo = createNonEmptyMultiLangURI(NO.getCode(), email);
         NonEmptyMultiLangURI emailEn = createNonEmptyMultiLangURI(EN.getCode(), email);
-        NonEmptyMultiLangURI webPageNo = createNonEmptyMultiLangURIFromUri(NO.getCode(), web);
-        NonEmptyMultiLangURI webPageEn = createNonEmptyMultiLangURIFromUri(EN.getCode(), web);
+        NonEmptyMultiLangURI webPageNo = createNonEmptyMultiLangURI(NO.getCode(), web);
+        NonEmptyMultiLangURI webPageEn = createNonEmptyMultiLangURI(EN.getCode(), web);
 
         if (phoneNumber == null) {
             return List.of(emailNo, emailEn, webPageNo, webPageEn);
@@ -60,13 +60,6 @@ public class Common602Converter {
         NonEmptyMultiLangURI langURI = new NonEmptyMultiLangURI();
         langURI.setLang(lang);
         langURI.setUriValue(URI.create(uriString));
-        return langURI;
-    }
-
-    protected static NonEmptyMultiLangURI createNonEmptyMultiLangURIFromUri(String lang, URI uri) {
-        NonEmptyMultiLangURI langURI = new NonEmptyMultiLangURI();
-        langURI.setLang(lang);
-        langURI.setUriValue(uri);
         return langURI;
     }
 
@@ -141,7 +134,7 @@ public class Common602Converter {
         PostalAddress postalAddress = createPostalAddress(operator.postalAddress());
         schemeOperatorAddress.setSchemeOperatorPostalAddress(List.of(postalAddress));
 
-        List<NonEmptyMultiLangURI> electronicAddresses = createListOfElectronicAddresses(operator.email(), URI.create(operator.web()));
+        List<NonEmptyMultiLangURI> electronicAddresses = createListOfElectronicAddresses(operator.email(), operator.web());
         schemeOperatorAddress.setSchemeOperatorElectronicAddress(electronicAddresses);
 
         return schemeOperatorAddress;
