@@ -8,7 +8,6 @@ import no.eudiw.rp.register.api.v2.resource.LawResource;
 import no.eudiw.rp.register.api.v2.resource.MultiLangStringResource;
 import no.eudiw.rp.register.api.v2.resource.PolicyResource;
 import no.eudiw.rp.register.api.v2.resource.ProvidedAttestationResource;
-import no.eudiw.rp.register.api.v2.resource.RelyingPartyEaaResource;
 import no.eudiw.rp.register.api.v2.resource.ServiceReferenceResource;
 import no.eudiw.rp.register.api.v2.resource.SupervisoryAuthorityResource;
 import no.eudiw.rp.register.config.RegistryProperties;
@@ -36,7 +35,6 @@ public record RegistrationDetailsResponse(
     String serviceTradeName,
     boolean isPSB,
     List<RelyingPartyEntitlementResponse> relyingPartyEntitlements,
-    List<RelyingPartyEaaResource> relyingPartyEaas,
     List<CertificateResponse> accessCertificates,
     List<CertificateResponse> issuerCertificates,
     long createdMs,
@@ -66,12 +64,6 @@ public record RegistrationDetailsResponse(
                     relyingPartyEntitlement.getEntitlement(),
                     displayName(relyingPartyEntitlement.getEntitlement(), entitlementCatalog),
                     relyingPartyEntitlement.getCredentialIssuerUrl()))
-                .toList(),
-            relyingPartyInstance.getRelyingPartyEaas()
-                .stream()
-                .map(relyingPartyEaa -> new RelyingPartyEaaResource(
-                    relyingPartyEaa.getNamespace(),
-                    relyingPartyEaa.getIntent()))
                 .toList(),
             relyingPartyInstance.getAccessCertificates()
                 .stream()

@@ -3,7 +3,6 @@ package no.eudiw.rp.register.service;
 import no.eudiw.rp.register.domain.Entitlement;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
-import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEaa;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEntitlement;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 import no.eudiw.rp.register.exception.BadRequestException;
@@ -46,7 +45,6 @@ class RelyingPartyServiceTest {
     void createsRelyingPartyForActiveWalletRelyingPartyWithActiveEntitlement() {
         WalletRelyingParty walletRelyingParty = new WalletRelyingParty("Entity", "123456789", false, List.of());
         RelyingPartyEntitlement entitlement = new RelyingPartyEntitlement("active-entitlement");
-        RelyingPartyEaa eaa = new RelyingPartyEaa("namespace", "intent");
         when(entitlementRepository.findAllByActive(true)).thenReturn(
             List.of(new Entitlement("active-entitlement", true, "Active", "test-ca")));
         when(walletRelyingPartyLookupService.findWalletRelyingPartyForOrgno("123456789"))
@@ -54,7 +52,7 @@ class RelyingPartyServiceTest {
         when(repository.saveAndFlush(any(RelyingPartyInstance.class))).thenAnswer(call -> call.getArgument(0));
 
         RelyingPartyInstance result =
-            service.createRelyingParty("123456789", "Trade name", List.of(entitlement), List.of(eaa));
+            service.createRelyingParty("123456789", "Trade name", List.of(entitlement));
 
         ArgumentCaptor<RelyingPartyInstance> saved = ArgumentCaptor.forClass(RelyingPartyInstance.class);
         verify(repository).saveAndFlush(saved.capture());
@@ -62,7 +60,6 @@ class RelyingPartyServiceTest {
         assertSame(walletRelyingParty, result.getWalletRelyingPartyService().getWalletRelyingParty());
         assertEquals("Trade name", result.getWalletRelyingPartyService().getServiceTradeName());
         assertSame(result, entitlement.getRelyingPartyInstance());
-        assertSame(result, eaa.getRelyingPartyInstance());
         verify(walletRelyingPartyServiceRepository).save(result.getWalletRelyingPartyService());
         assertEquals(List.of(result.getWalletRelyingPartyService()), walletRelyingParty.getServices());
         verify(walletRelyingPartyLookupService, never()).createWalletRelyingParty(any());
@@ -70,20 +67,16 @@ class RelyingPartyServiceTest {
 
     @ParameterizedTest
     @MethodSource("missingCollections")
-    void rejectsMissingCollectionsBeforeSaving(
-        List<RelyingPartyEntitlement> entitlements, List<RelyingPartyEaa> eaas
-    ) {
+    void rejectsMissingCollectionsBeforeSaving(List<RelyingPartyEntitlement> entitlements) {
         assertThrows(BadRequestException.class,
-            () -> service.createRelyingParty("123456789", "Name", entitlements, eaas));
+            () -> service.createRelyingParty("123456789", "Name", entitlements));
 
         verifyNoInteractions(entitlementRepository, repository, walletRelyingPartyLookupService, walletRelyingPartyServiceRepository);
     }
 
     private static Stream<Arguments> missingCollections() {
         return Stream.of(
-            arguments(null, List.of()),
-            arguments(List.of(), null),
-            arguments(null, null)
+            arguments((List<RelyingPartyEntitlement>) null)
         );
     }
 
@@ -93,7 +86,7 @@ class RelyingPartyServiceTest {
             List.of(new RelyingPartyEntitlement("invalid-entitlement"));
 
         assertThrows(BadRequestException.class,
-            () -> service.createRelyingParty("123456789", "Name", entitlements, List.of()));
+            () -> service.createRelyingParty("123456789", "Name", entitlements));
 
         verify(entitlementRepository).findAllByActive(true);
         verify(repository, never()).saveAndFlush(any());
@@ -124,7 +117,7 @@ class RelyingPartyServiceTest {
             .thenReturn(Optional.of(walletRelyingParty));
 
         assertThrows(BadRequestException.class,
-            () -> service.createRelyingParty("123456789", "Name", List.of(), List.of()));
+            () -> service.createRelyingParty("123456789", "Name", List.of()));
 
         verifyNoInteractions(repository, walletRelyingPartyServiceRepository);
     }
@@ -132,7 +125,7 @@ class RelyingPartyServiceTest {
     @Test
     @DisplayName("Should revoke service and instance when a party is revoked")
     void shouldRevokeServiceAndInstanceWhenAPartyIsRevoked() {
-        var relyingPartyInstance = new RelyingPartyInstance(List.of(), List.of(), List.of());
+        var relyingPartyInstance = new RelyingPartyInstance(List.of(), List.of());
         var walletRelyingPartyService =
             new WalletRelyingPartyService("Service", null, List.of(relyingPartyInstance));
         var walletRelyingParty =

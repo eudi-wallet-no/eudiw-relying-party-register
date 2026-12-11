@@ -172,7 +172,7 @@ class RegistrationStatusConcurrencyTest {
                 Future<?> update = executor.submit(() -> {
                     updateStarted.countDown();
                     assertThrows(BadRequestException.class, () -> v2ApiService.updateRelyingPartyInstance(
-                        registration.instanceId(), new RelyingPartyInstanceRequest(List.of(), List.of())));
+                        registration.instanceId(), new RelyingPartyInstanceRequest(List.of())));
                 });
                 assertTrue(updateStarted.await(10, TimeUnit.SECONDS));
                 assertThrows(TimeoutException.class, () -> update.get(500, TimeUnit.MILLISECONDS));
@@ -189,7 +189,7 @@ class RegistrationStatusConcurrencyTest {
     }
 
     private Registration createRegistration() {
-        var instance = new RelyingPartyInstance(List.of(), List.of(), List.of());
+        var instance = new RelyingPartyInstance(List.of(), List.of());
         var service = new WalletRelyingPartyService("Service", null, List.of(instance));
         service.setEntitlements(List.of(ENTITLEMENT));
         var party = new WalletRelyingParty("Party", "123456789", false, List.of(service));
@@ -204,7 +204,7 @@ class RegistrationStatusConcurrencyTest {
                     "Service", null, List.of(new MultiLangStringResource("nb", "Beskrivelse")),
                     "https://example.com/support", null, null));
             case SERVICE_INSTANCE_CREATION -> v2ApiService.createRelyingPartyInstance(
-                registration.serviceId(), new RelyingPartyInstanceRequest(List.of(), List.of()));
+                registration.serviceId(), new RelyingPartyInstanceRequest(List.of()));
             case INSTANCE_CREATION -> v2ApiService.createInstance(new CreateInstanceRequest(
                 registration.orgno(), "New service", List.of(new CreateInstanceRequest.EntitlementRequest(ENTITLEMENT))));
         }

@@ -184,11 +184,11 @@ public class RelyingPartyInstanceRepositoryTest {
     @Transactional
     @DisplayName("Retrieve all registrations belonging to the selected organization")
     void shouldRetrieveAllRegistrationsForOrganization() {
-        RelyingPartyInstance first = EntityGenerator.generateRelyingPartyInstance("Kontrollteneste", List.of(), List.of(), List.of());
-        RelyingPartyInstance second = EntityGenerator.generateRelyingPartyInstance("Innsynsteneste", List.of(), List.of(), List.of());
+        RelyingPartyInstance first = EntityGenerator.generateRelyingPartyInstance("Kontrollteneste", List.of(), List.of());
+        RelyingPartyInstance second = EntityGenerator.generateRelyingPartyInstance("Innsynsteneste", List.of(), List.of());
         walletRelyingPartyRepository.saveAndFlush(new WalletRelyingParty("Testverksemd", "123456785", true,
             List.of(first.getWalletRelyingPartyService(), second.getWalletRelyingPartyService())));
-        RelyingPartyInstance otherOrganization = EntityGenerator.generateRelyingPartyInstance("Anna teneste", List.of(), List.of(), List.of());
+        RelyingPartyInstance otherOrganization = EntityGenerator.generateRelyingPartyInstance("Anna teneste", List.of(), List.of());
         walletRelyingPartyRepository.saveAndFlush(new WalletRelyingParty("Anna verksemd", "223456782", true,
             List.of(otherOrganization.getWalletRelyingPartyService())));
 

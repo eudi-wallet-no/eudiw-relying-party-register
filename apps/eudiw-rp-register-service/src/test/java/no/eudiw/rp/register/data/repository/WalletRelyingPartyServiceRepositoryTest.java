@@ -60,7 +60,6 @@ class WalletRelyingPartyServiceRepositoryTest {
     void persistsServiceGraph() {
         var instance = new RelyingPartyInstance(
             List.of(new RelyingPartyEntitlement("urn:test:service-provider")),
-            List.of(),
             List.of());
         var relyingParty = new WalletRelyingParty("Legal Name", generateValidOrgno(), true, List.of());
         var service = new WalletRelyingPartyService("Service Trade Name", relyingParty, List.of(instance));
@@ -500,7 +499,7 @@ class WalletRelyingPartyServiceRepositoryTest {
     @Transactional
     @DisplayName("keeps instances when resetting them from the current collection")
     void keepsInstancesWhenResettingThemFromCurrentCollection() {
-        var instance = new RelyingPartyInstance(List.of(), List.of(), List.of());
+        var instance = new RelyingPartyInstance(List.of(), List.of());
         var relyingParty = new WalletRelyingParty("Legal Name", generateValidOrgno(), true, List.of());
         var service = new WalletRelyingPartyService(
             "Service Trade Name",
@@ -531,7 +530,7 @@ class WalletRelyingPartyServiceRepositoryTest {
     @Transactional
     @DisplayName("deleting a service deletes its instances but keeps its relying party")
     void deletingServiceDeletesItsInstancesOnly() {
-        var instance = new RelyingPartyInstance(List.of(), List.of(), List.of());
+        var instance = new RelyingPartyInstance(List.of(), List.of());
         var relyingParty = new WalletRelyingParty("Legal Name", generateValidOrgno(), true, List.of());
         var service = new WalletRelyingPartyService("Service Trade Name", relyingParty, List.of(instance));
         var intendedUse = new IntendedUse(

@@ -3,7 +3,6 @@ package no.eudiw.rp.register.api.v2.endpoints.entities;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
-import no.eudiw.rp.register.api.v2.resource.RelyingPartyEaaResource;
 import no.eudiw.rp.register.api.v2.resource.RelyingPartyEntitlementResource;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 
@@ -20,7 +19,6 @@ public record RelyingPartyInstanceResponse(
     String organizationName,
     String serviceTradeName,
     List<@Valid RelyingPartyEntitlementResource> relyingPartyEntitlements,
-    List<@Valid RelyingPartyEaaResource> relyingPartyEaas,
     LocalDate revokedAt,
     long createdMs,
     long lastUpdatedMs,
@@ -41,9 +39,6 @@ public record RelyingPartyInstanceResponse(
             relyingPartyInstance.getRelyingPartyEntitlements().stream()
                 .map(item -> new RelyingPartyEntitlementResource(
                     item.getEntitlement(), item.getCredentialIssuerUrl()))
-                .toList(),
-            relyingPartyInstance.getRelyingPartyEaas().stream()
-                .map(item -> new RelyingPartyEaaResource(item.getNamespace(), item.getIntent()))
                 .toList(),
             relyingPartyInstance.getRevokedAt(),
             relyingPartyInstance.getCreatedMs(),

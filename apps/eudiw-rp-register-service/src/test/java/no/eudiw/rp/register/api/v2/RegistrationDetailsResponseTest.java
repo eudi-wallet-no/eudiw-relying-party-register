@@ -28,7 +28,7 @@ class RegistrationDetailsResponseTest {
 
     @BeforeEach
     void setUp() {
-        relyingPartyInstance = new RelyingPartyInstance(List.of(), List.of(), List.of());
+        relyingPartyInstance = new RelyingPartyInstance(List.of(), List.of());
         var relyingPartyService = new WalletRelyingPartyService("Service name", null, List.of(relyingPartyInstance));
         new WalletRelyingParty("Party name", "123456785", true, List.of(relyingPartyService));
     }

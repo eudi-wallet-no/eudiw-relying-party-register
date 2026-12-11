@@ -13,7 +13,6 @@ import no.idporten.eudiw.rp.admin.service.exception.RevocationUnconfirmedExcepti
 import no.idporten.eudiw.rp.admin.service.exception.UnauthorizedRequestException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEaaResource;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import org.springframework.http.HttpMethod;
@@ -339,8 +338,8 @@ class V2RegisterClientTests {
     }
 
     @Test
-    @DisplayName("Should change instance roles without URLs or EAA values")
-    void shouldChangeInstanceRolesWithoutUrlsOrEaaValues() {
+    @DisplayName("Should change instance roles without URLs")
+    void shouldChangeInstanceRolesWithoutUrls() {
         server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/entitlements"))
             .andExpect(method(HttpMethod.PATCH))
             .andExpect(header("X-API-KEY", "test-api-key"))
@@ -377,21 +376,6 @@ class V2RegisterClientTests {
 
         assertThrows(UnrecognizedErrorResponseException.class,
             () -> client.getServiceCredentialIssuerUrls(RELYING_PARTY_INSTANCE_ID));
-    }
-
-    @Test
-    @DisplayName("Should change instance EAA types without sending roles or issuer URLs")
-    void shouldChangeInstanceEaaTypesWithoutSendingRolesOrIssuerUrls() {
-        server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/eaas"))
-            .andExpect(method(HttpMethod.PATCH))
-            .andExpect(header("X-API-KEY", "test-api-key"))
-            .andExpect(content().json("""
-                {"relyingPartyEaas":[{"namespace":"eu.europa.ec.eudi.pid","intent":"login"}]}
-                """, JsonCompareMode.STRICT))
-            .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
-
-        client.updateInstanceEaas(RELYING_PARTY_INSTANCE_ID, new V2RegisterClient.InstanceEaasRequest(
-            List.of(new RelyingPartyEaaResource("eu.europa.ec.eudi.pid", "login"))));
     }
 
     @Test
@@ -498,7 +482,7 @@ class V2RegisterClientTests {
                  "organizationName":"Legal name","serviceTradeName":"Service name","isPSB":true,
                  "relyingPartyEntitlements":[{"entitlement":"urn:issuer","displayName":"Issuer",
                                                "credentialIssuerUrl":"https://issuer.test"}],
-                 "relyingPartyEaas":[],"accessCertificates":[],"issuerCertificates":[],
+                 "accessCertificates":[],"issuerCertificates":[],
                  "createdMs":1700000000000,"lastUpdatedMs":1710000000000,"revokedAt":"2026-01-01",
                  "relyingParty":{"country":"NO"},
                  "relyingPartyService":{"serviceIdentifier":"service-1","isIntermediary":false}}
@@ -548,7 +532,7 @@ class V2RegisterClientTests {
                 {"id":"00000000-0000-0000-0000-000000000001","orgno":"123456785",
                  "relyingPartyServiceId":"00000000-0000-0000-0000-000000000002",
                  "organizationName":"Legal name","serviceTradeName":"Service name","isPSB":true,
-                 "relyingPartyEntitlements":[],"relyingPartyEaas":[],"accessCertificates":[],
+                 "relyingPartyEntitlements":[],"accessCertificates":[],
                  "issuerCertificates":[],"createdMs":1700000000000,"lastUpdatedMs":1710000000000,"revokedAt":null}
                 """, MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://register.test/v2/services/" + relyingPartyServiceId + "/intended-uses"))

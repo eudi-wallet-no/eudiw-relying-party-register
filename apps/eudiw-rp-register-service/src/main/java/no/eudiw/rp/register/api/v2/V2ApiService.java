@@ -12,7 +12,6 @@ import no.eudiw.rp.register.api.v2.endpoints.entities.IntendedUseResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.IssuerCertificateRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RegistrationDetailsResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RegistrationSummaryResponse;
-import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyEaasRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyEntitlementsRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyInstanceRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyInstanceResponse;
@@ -85,7 +84,7 @@ public class V2ApiService {
             .map(item -> item.toDomain())
             .toList();
         RelyingPartyInstance relyingPartyInstance = relyingPartyService.createRelyingParty(
-            request.orgno(), request.serviceTradeName(), entitlements, List.of());
+            request.orgno(), request.serviceTradeName(), entitlements);
 
         return RelyingPartyInstanceResponse.from(relyingPartyInstance);
     }
@@ -358,7 +357,6 @@ public class V2ApiService {
 
         RelyingPartyInstance relyingPartyInstance = new RelyingPartyInstance(
             relyingPartyEntitlements,
-            request.toDomainRelyingPartyEaas(),
             List.of()
         );
 
@@ -446,18 +444,6 @@ public class V2ApiService {
             relyingPartyInstance.getWalletRelyingPartyService(), request.relyingPartyEntitlements());
         validateInstanceEntitlements(relyingPartyInstance, requestedEntitlements);
         request.update(relyingPartyInstance, requestedEntitlements);
-
-        return RelyingPartyInstanceResponse.from(
-            relyingPartyInstanceRepository.saveAndFlush(relyingPartyInstance));
-    }
-
-    public RelyingPartyInstanceResponse updateRelyingPartyInstanceEaas(
-        UUID relyingPartyInstanceId,
-        RelyingPartyEaasRequest request
-    ) {
-        RelyingPartyInstance relyingPartyInstance = findRelyingPartyInstanceForUpdate(relyingPartyInstanceId);
-        relyingPartyInstance.setRelyingPartyEaas(request.toDomain());
-        relyingPartyInstance.setUpdated();
 
         return RelyingPartyInstanceResponse.from(
             relyingPartyInstanceRepository.saveAndFlush(relyingPartyInstance));

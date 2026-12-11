@@ -90,7 +90,6 @@ public class AccessCertificateTests {
                 RelyingPartyInstance relyingPartyInstance = EntityGenerator.generateRelyingPartyInstance(
                     "name",
                     List.of(),
-                    List.of(),
                     List.of(EntityGenerator.generateCertificate(), EntityGenerator.generateCertificate(), EntityGenerator.generateCertificate())
                 );
                 walletRelyingParty.setServices(List.of(relyingPartyInstance.getWalletRelyingPartyService()));
@@ -122,7 +121,6 @@ public class AccessCertificateTests {
                 RelyingPartyInstance relyingPartyInstance = EntityGenerator.generateRelyingPartyInstance(
                     "name",
                     List.of(),
-                    List.of(),
                     List.of(EntityGenerator.generateCertificate())
                 );
                 walletRelyingParty.setServices(List.of(relyingPartyInstance.getWalletRelyingPartyService()));
@@ -152,7 +150,6 @@ public class AccessCertificateTests {
         WalletRelyingParty walletRelyingParty = EntityGenerator.generateWalletRelyingParty();
         RelyingPartyInstance relyingPartyInstance = EntityGenerator.generateRelyingPartyInstance(
                 "name",
-                List.of(),
                 List.of(),
                 List.of(EntityGenerator.generateCertificate(), EntityGenerator.generateCertificate(), EntityGenerator.generateCertificate())
         );

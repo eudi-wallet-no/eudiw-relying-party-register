@@ -22,13 +22,6 @@ public class ResourceGenerator extends TestDataGenerator {
             .toList();
     }
 
-    public static RelyingPartyEaaResource generateRelyingPartyEaaResource() {
-        return new RelyingPartyEaaResource(
-            generateRandomString(5, 20),
-            generateRandomString(5, 20)
-        );
-    }
-
     public static RelyingPartyResource sampleRelyingPartyResource() {
         long timestamp = Instant.parse("2026-01-01T00:00:00Z").toEpochMilli();
 
@@ -38,7 +31,6 @@ public class ResourceGenerator extends TestDataGenerator {
             "Test service",
             "Test organization",
             false,
-            List.of(),
             List.of(),
             List.of(),
             List.of(),
@@ -57,7 +49,6 @@ public class ResourceGenerator extends TestDataGenerator {
         String orgno = generateValidOrgno();
         String tradeName = generateName();
         List<RelyingPartyEntitlementResource> entitlements = sampleRelyingPartyEntitlementResources();
-        List<RelyingPartyEaaResource> eaas = generateListBy(ResourceGenerator::generateRelyingPartyEaaResource);
         long timeNow = Instant.now().toEpochMilli();
         return new RelyingPartyResource(
             UUID.randomUUID(),
@@ -66,7 +57,6 @@ public class ResourceGenerator extends TestDataGenerator {
             "Legal-entity-" + orgno,
             rng.nextBoolean(),
             entitlements,
-            eaas,
             List.of(),
             List.of(),
             timeNow,

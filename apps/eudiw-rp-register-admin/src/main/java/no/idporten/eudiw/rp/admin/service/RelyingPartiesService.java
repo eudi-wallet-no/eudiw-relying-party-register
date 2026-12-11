@@ -117,10 +117,6 @@ public class RelyingPartiesService {
             .collect(Collectors.toMap(V2RegisterClient.Entitlement::entitlement, V2RegisterClient.Entitlement::displayName));
     }
 
-    public void updateInstanceEaas(UUID instanceId, V2RegisterClient.InstanceEaasRequest request) {
-        registerClient.updateInstanceEaas(instanceId, request);
-    }
-
     public V2RegisterClient.RelyingParty getRelyingPartyInformation(UUID relyingPartyId) {
         return registerClient.getRelyingPartyInformation(relyingPartyId);
     }

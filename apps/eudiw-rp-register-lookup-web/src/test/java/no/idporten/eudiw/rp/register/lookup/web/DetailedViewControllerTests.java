@@ -88,16 +88,9 @@ public class DetailedViewControllerTests {
         @DisplayName("Should show active and historical purposes, privacy policies and credentials")
         void shouldShowActiveAndHistoricalPurposesPrivacyPoliciesAndCredentials() throws Exception {
             RelyingPartyResource rpResource = ResourceGenerator.generateRelyingPartyResource()
-                .withRelyingPartyEaas(List.of(new RelyingPartyEaaResource("test-namespace", "test-intent")))
                 .withIntendedUses(List.of(intendedUseWithTwoCredentials(), historicalIntendedUse()));
 
-            String page = renderedDetailsView(rpResource);
-            String purposeSection = purposeSectionOf(page);
-            String evidenceSection = evidenceSectionOf(page);
-
-            assertTrue(evidenceSection.contains("test-namespace") && evidenceSection.contains("test-intent"));
-            assertFalse(purposeSection.contains("test-namespace") || purposeSection.contains("test-intent"));
-            assertFalse(evidenceSection.contains("Kontrollere alder") || evidenceSection.contains("example.test"));
+            String purposeSection = purposeSectionOf(renderedDetailsView(rpResource));
 
             String cardStart = "<div class=\"ds-card lookup-intended-use\"";
             String[] cards = purposeSection.split(java.util.regex.Pattern.quote(cardStart));
@@ -251,7 +244,6 @@ public class DetailedViewControllerTests {
         @DisplayName("Should explain that the purpose cannot be read when the register fails")
         void shouldExplainThatThePurposeCannotBeReadWhenTheRegisterFails() throws Exception {
             RelyingPartyResource rpResource = ResourceGenerator.generateRelyingPartyResource()
-                .withRelyingPartyEaas(List.of(new RelyingPartyEaaResource("test-namespace", "test-intent")))
                 .withIntendedUses(null);
 
             String page = renderedDetailsView(rpResource);
@@ -260,7 +252,7 @@ public class DetailedViewControllerTests {
             assertTrue(purposeSection.contains("Føremåla kunne ikkje hentast no"));
             assertFalse(purposeSection.contains("har ikkje registrert noko føremål"));
             assertTrue(purposeSection.contains(">Føremål<"));
-            assertTrue(evidenceSectionOf(page).contains("test-namespace"));
+            assertTrue(page.contains(">Roller ("), "The rest of the page must still be rendered");
         }
 
         private IntendedUseResource intendedUseWithTwoCredentials() {
@@ -313,10 +305,6 @@ public class DetailedViewControllerTests {
 
         private String purposeSectionOf(String page) {
             return RenderedPageRegions.between(page, "<details id=\"intended-use-information\"", "</details>");
-        }
-
-        private String evidenceSectionOf(String page) {
-            return RenderedPageRegions.between(page, ">Bevistypar (EAA)", "</details>");
         }
     }
 

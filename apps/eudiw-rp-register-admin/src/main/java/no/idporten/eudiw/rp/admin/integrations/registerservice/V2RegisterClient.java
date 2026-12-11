@@ -3,7 +3,6 @@ package no.idporten.eudiw.rp.admin.integrations.registerservice;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEaaResource;
 import no.idporten.eudiw.rp.admin.web.resource.certificates.RelyingPartyCertificateResource;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
@@ -289,9 +288,6 @@ public class V2RegisterClient {
     public record InstanceRolesRequest(List<RoleRequest> relyingPartyEntitlements) {
     }
 
-    public record InstanceEaasRequest(List<RelyingPartyEaaResource> relyingPartyEaas) {
-    }
-
     public record RoleRequest(String entitlement) {
     }
 
@@ -392,14 +388,6 @@ public class V2RegisterClient {
                                         @JsonProperty("infoURI") List<String> informationUri) {
     }
 
-    public void updateInstanceEaas(UUID instanceId, InstanceEaasRequest request) {
-        restClient.patch()
-            .uri("/instances/{id}/eaas", instanceId)
-            .body(request)
-            .retrieve()
-            .toBodilessEntity();
-    }
-
     public List<Entitlement> getEntitlements(boolean includeInactive) {
         Entitlements entitlementCatalog = restClient.get()
             .uri(builder -> builder.path("/entitlements").queryParam("includeInactive", includeInactive).build())
@@ -476,7 +464,6 @@ public class V2RegisterClient {
         String serviceTradeName,
         boolean isPSB,
         List<RelyingPartyEntitlement> relyingPartyEntitlements,
-        List<RelyingPartyEaaResource> relyingPartyEaas,
         List<RelyingPartyCertificateResource> accessCertificates,
         List<RelyingPartyCertificateResource> issuerCertificates,
         long createdMs,
@@ -500,7 +487,6 @@ public class V2RegisterClient {
                         relyingPartyEntitlement.displayName(),
                         relyingPartyEntitlement.credentialIssuerUrl()))
                     .toList(),
-                relyingPartyEaas,
                 accessCertificates,
                 issuerCertificates,
                 createdMs,

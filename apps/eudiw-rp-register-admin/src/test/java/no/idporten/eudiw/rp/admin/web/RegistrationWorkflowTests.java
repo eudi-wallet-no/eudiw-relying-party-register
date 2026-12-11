@@ -74,7 +74,6 @@ class RegistrationWorkflowTests {
     private int initialRequestCount;
     private String expectedRelyingPartyAlias;
     private String expectedRolesRequest;
-    private String expectedEaasRequest;
     private String expectedServiceInformation;
     private String expectedCredentialIssuerUrls;
 
@@ -94,7 +93,6 @@ class RegistrationWorkflowTests {
             "Legal name",
             true,
             List.of(new RelyingPartyEntitlementResource(issuerCertificate.entitlement(), "Issuer", "https://issuer.test")),
-            List.of(),
             List.of(accessCertificate),
             List.of(issuerCertificate),
             1700000000000L,
@@ -133,10 +131,6 @@ class RegistrationWorkflowTests {
                     jsonMapper.readTree(request.getBody().readUtf8()));
             }
 
-            if (expectedEaasRequest != null && "PATCH".equals(request.getMethod())) {
-                assertEquals(jsonMapper.readTree(expectedEaasRequest),
-                    jsonMapper.readTree(request.getBody().readUtf8()));
-            }
             if (expectedServiceInformation != null && "PATCH".equals(request.getMethod())) {
                 assertEquals(jsonMapper.readTree(expectedServiceInformation),
                     jsonMapper.readTree(request.getBody().readUtf8()));
@@ -738,7 +732,7 @@ class RegistrationWorkflowTests {
 
         mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(false)))
             .andExpectAll(status().isOk(), content().string(allOf(
-                not(containsString("/roles/edit/")), not(containsString("/eaas/edit/")))));
+                not(containsString("/roles/edit/")))));
     }
 
     @Test
@@ -926,8 +920,8 @@ class RegistrationWorkflowTests {
     }
 
     @Test
-    @DisplayName("Should save instance roles without URLs or EAA values")
-    void shouldSaveInstanceRolesWithoutUrlsOrEaaValues() throws Exception {
+    @DisplayName("Should save instance roles without URLs")
+    void shouldSaveInstanceRolesWithoutUrls() throws Exception {
         enqueueLookup();
         enqueueRoleCatalog();
         expectedRolesRequest = """
@@ -943,7 +937,6 @@ class RegistrationWorkflowTests {
                 .param("entitlements[0].credentialIssuerUrl", "http://stale.test")
                 .param("entitlements[1].entitlement", "urn:second")
                 .param("entitlements[1].credentialIssuerUrl", " https://second.test ")
-                .param("eaas[0].namespace", "eu.europa.ec.eudi.pid").param("eaas[0].intent", "login")
                 .param("name", "Changed").param("active", "false"))
             .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
 
@@ -973,8 +966,8 @@ class RegistrationWorkflowTests {
     }
 
     @Test
-    @DisplayName("Should keep self-service roles without URLs or EAA values")
-    void shouldKeepSelfServiceRolesWithoutUrlsOrEaaValues() throws Exception {
+    @DisplayName("Should keep self-service roles without URLs")
+    void shouldKeepSelfServiceRolesWithoutUrls() throws Exception {
         enqueueLookup();
         enqueueRoleCatalog();
         String form = mockMvc.perform(get("/roles/edit/" + relyingPartyResource.id()).with(login(false)))
@@ -992,8 +985,7 @@ class RegistrationWorkflowTests {
         enqueue("PATCH", "/v2/instances/" + relyingPartyResource.id() + "/entitlements", "{}");
         mockMvc.perform(post("/roles/edit/" + relyingPartyResource.id()).with(login(false)).with(csrf())
                 .param("entitlements[0].entitlement", QEAA)
-                .param("entitlements[0].credentialIssuerUrl", "https://issuer.test")
-                .param("eaas[0].namespace", "ns").param("eaas[0].intent", "purpose"))
+                .param("entitlements[0].credentialIssuerUrl", "https://issuer.test"))
             .andExpect(status().is3xxRedirection());
     }
 
@@ -1003,8 +995,7 @@ class RegistrationWorkflowTests {
     void shouldDenySelfServiceChangedRoleSet(String manipulation) throws Exception {
         enqueueLookup();
         enqueueRoleCatalog();
-        var request = post("/roles/edit/" + relyingPartyResource.id()).with(login(false)).with(csrf())
-            .param("eaas[0].namespace", "ns").param("eaas[0].intent", "purpose");
+        var request = post("/roles/edit/" + relyingPartyResource.id()).with(login(false)).with(csrf());
         switch (manipulation) {
             case "removed" -> { }
             case "added" -> request.param("entitlements[0].entitlement", QEAA)
@@ -1012,18 +1003,6 @@ class RegistrationWorkflowTests {
             default -> request.param("entitlements[0].entitlement", "urn:other");
         }
         mockMvc.perform(request).andExpectAll(status().isNotFound(), view().name("error/404"));
-    }
-
-    @Test
-    @DisplayName("Should reject an EAA namespace containing a double quote")
-    void shouldRejectEaaNamespaceWithDoubleQuote() throws Exception {
-        enqueueLookup();
-
-        mockMvc.perform(post("/eaas/edit/" + relyingPartyResource.id()).with(login(true)).with(csrf())
-                .param("entitlements[0].entitlement", QEAA)
-                .param("eaas[0].namespace", "\"onerror").param("eaas[0].intent", "test"))
-            .andExpectAll(status().isOk(), view().name("eaas_form_view"),
-                model().attributeHasFieldErrors("editFormAttr", "eaas[0].namespace"));
     }
 
     @Test
@@ -1055,14 +1034,13 @@ class RegistrationWorkflowTests {
     }
 
     @Test
-    @DisplayName("Should not offer role or EAA editing for a revoked instance")
-    void shouldNotOfferRoleOrEaaEditingForARevokedInstance() throws Exception {
+    @DisplayName("Should not offer role editing for a revoked instance")
+    void shouldNotOfferRoleEditingForARevokedInstance() throws Exception {
         relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueLookup();
         String details = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(false)))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertFalse(details.contains("/roles/edit/"));
-        assertFalse(details.contains("/eaas/edit/"));
     }
 
     @ParameterizedTest
@@ -1078,61 +1056,6 @@ class RegistrationWorkflowTests {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    @DisplayName("Should save EAA types without sending submitted roles or issuer URLs")
-    void shouldSaveEaaTypesWithoutSendingSubmittedRolesOrIssuerUrls(boolean administrator) throws Exception {
-        enqueueLookup();
-        expectedEaasRequest = """
-            {"relyingPartyEaas":[{"namespace":"eu.europa.ec.eudi.pid","intent":"login"}]}
-            """;
-        enqueue("PATCH", "/v2/instances/" + relyingPartyResource.id() + "/eaas", "{}");
-
-        mockMvc.perform(post("/eaas/edit/" + relyingPartyResource.id()).with(login(administrator)).with(csrf())
-                .param("eaas[0].namespace", " eu.europa.ec.eudi.pid ").param("eaas[0].intent", " login ")
-                .param("entitlements[0].entitlement", "urn:other")
-                .param("entitlements[0].credentialIssuerUrl", "http://stale.test")
-                .param("name", "Changed").param("active", "false"))
-            .andExpectAll(status().is3xxRedirection(),
-                redirectedUrlPattern("/details/" + relyingPartyResource.id() + "?returnUrl=*"));
-    }
-
-    @Test
-    @DisplayName("Should remove all EAA types without sending role values")
-    void shouldRemoveAllEaaTypesWithoutSendingRoleValues() throws Exception {
-        enqueueLookup();
-        expectedEaasRequest = "{\"relyingPartyEaas\":[]}";
-        enqueue("PATCH", "/v2/instances/" + relyingPartyResource.id() + "/eaas", "{}");
-
-        mockMvc.perform(post("/eaas/edit/" + relyingPartyResource.id()).with(login(false)).with(csrf()))
-            .andExpect(status().is3xxRedirection());
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"GET", "POST"})
-    @DisplayName("Should deny editing EAA types for another organization")
-    void shouldDenyEditingEaaTypesForAnotherOrganization(String method) throws Exception {
-        enqueueLookup();
-        var request = method.equals("GET") ? get("/eaas/edit/" + relyingPartyResource.id())
-            : post("/eaas/edit/" + relyingPartyResource.id()).with(csrf());
-
-        mockMvc.perform(request.with(SecurityTestUtils.oidcLoginForOrgno("987654321")))
-            .andExpectAll(status().isNotFound(), view().name("error/404"));
-    }
-
-    @Test
-    @DisplayName("Should keep EAA input when the register rejects the change")
-    void shouldKeepEaaInputWhenRegisterRejectsChange() throws Exception {
-        enqueueLookup();
-        expectedRequests.add("PATCH /v2/instances/" + relyingPartyResource.id() + "/eaas");
-        server.enqueue(new MockResponse().setResponseCode(400).setHeader("Content-Type", "application/json")
-            .setBody("{\"error\":\"bad_request\",\"error_description\":\"Invalid EAA\"}"));
-
-        mockMvc.perform(post("/eaas/edit/" + relyingPartyResource.id()).with(login(false)).with(csrf())
-                .param("eaas[0].namespace", "ns").param("eaas[0].intent", "purpose"))
-            .andExpectAll(status().isOk(), view().name("eaas_form_view"),
-                model().attributeHasErrors("editFormAttr"));
-    }
-
-    @Test
     @DisplayName("Should save service information from the overview edit link")
     void shouldSaveServiceInformationFromTheOverviewEditLink() throws Exception {
         enqueueRelyingParty("Original alias");
@@ -1632,7 +1555,6 @@ class RegistrationWorkflowTests {
                         relyingPartyEntitlement.displayName(),
                         relyingPartyEntitlement.credentialIssuerUrl()))
                     .toList(),
-                relyingPartyResource.relyingPartyEaas(),
                 relyingPartyResource.accessCertificates(),
                 relyingPartyResource.issuerCertificates(),
                 relyingPartyResource.createdMs(),
