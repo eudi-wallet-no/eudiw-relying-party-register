@@ -29,8 +29,4 @@ public class EntitlementService {
                    .orElseThrow(() -> new NotFoundException("Entitlement does not exist"));
     }
 
-    @Transactional(readOnly = true)
-    public String getDefaultCaForEntitlementUri(String entitlementUri) {
-        return this.findByEntitlementUri(entitlementUri).getCaId();
-    }
 }

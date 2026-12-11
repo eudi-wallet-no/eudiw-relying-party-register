@@ -68,7 +68,7 @@ class RegistrationStatusConcurrencyTest {
     void setUp() {
         partyRepository.deleteAll();
         entitlementRepository.findByEntitlement(ENTITLEMENT).ifPresent(entitlementRepository::delete);
-        entitlementRepository.saveAndFlush(new Entitlement(ENTITLEMENT, true, "Test", "test-ca"));
+        entitlementRepository.saveAndFlush(new Entitlement(ENTITLEMENT, true, "Test"));
     }
 
     @Test

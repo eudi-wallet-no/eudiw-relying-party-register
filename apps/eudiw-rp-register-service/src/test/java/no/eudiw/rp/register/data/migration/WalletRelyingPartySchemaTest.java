@@ -149,6 +149,32 @@ class WalletRelyingPartySchemaTest {
     }
 
     @Test
+    @DisplayName("Should drop entitlement CA ID and preserve existing entitlement data")
+    void shouldDropEntitlementCaIdAndPreserveExistingEntitlementData() {
+        flyway.clean();
+        Flyway.configure().configuration(flyway.getConfiguration()).target("47").load().migrate();
+        jdbc.update("""
+            INSERT INTO entitlement (id, entitlement, active, display_name, ca_id)
+            VALUES ('test-entitlement', 'urn:test:entitlement', TRUE, 'Test entitlement', 'test-ca')
+            """);
+
+        assertEquals(1, flyway.migrate().migrationsExecuted);
+
+        assertEquals(0, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME = 'entitlement'
+              AND COLUMN_NAME = 'ca_id'
+            """, Integer.class));
+        assertEquals(1, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM entitlement
+            WHERE id = 'test-entitlement'
+              AND entitlement = 'urn:test:entitlement'
+              AND display_name = 'Test entitlement'
+            """, Integer.class));
+    }
+
+    @Test
     @DisplayName("Should remove legacy EAA data and preserve other registration data")
     void shouldRemoveLegacyEaaDataAndPreserveOtherRegistrationData() {
         flyway.clean();
@@ -373,7 +399,7 @@ class WalletRelyingPartySchemaTest {
             """);
         var certificatesBefore = jdbc.queryForList("SELECT * FROM relying_party_certificates");
 
-        assertEquals(2, flyway.migrate().migrationsExecuted);
+        assertEquals(3, flyway.migrate().migrationsExecuted);
 
         assertEquals(2, jdbc.queryForObject(
             "SELECT COUNT(*) FROM relying_party_instance WHERE revoked_at IS NULL", Integer.class));
@@ -412,7 +438,7 @@ class WalletRelyingPartySchemaTest {
             """);
         var certificatesBefore = jdbc.queryForList("SELECT * FROM relying_party_certificates");
 
-        assertEquals(2, flyway.migrate().migrationsExecuted);
+        assertEquals(3, flyway.migrate().migrationsExecuted);
 
         assertNull(jdbc.queryForObject(
             "SELECT revoked_at FROM relying_party_instance WHERE id = 'instance'", LocalDate.class));

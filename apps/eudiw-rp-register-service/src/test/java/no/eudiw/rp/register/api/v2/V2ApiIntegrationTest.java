@@ -327,7 +327,7 @@ class V2ApiIntegrationTest {
         String orgno = TestDataGenerator.generateValidOrgno();
         String entitlement = "urn:test:registration";
         testEntitlement = entitlementRepository.saveAndFlush(
-            new Entitlement(entitlement, true, "Registration", "test-ca"));
+            new Entitlement(entitlement, true, "Registration"));
         String request = """
             {"orgno":"%s","serviceTradeName":"Test service",
              "relyingPartyEntitlements":[{"entitlement":"%s"}]}
@@ -526,7 +526,7 @@ class V2ApiIntegrationTest {
         Registration registration = createRegistration();
         JsonNode relyingParty = read(put(registration.relyingPartyPath()), RELYING_PARTY);
         String role = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(role, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(role, true, "Issuer"));
         registerServiceEntitlements(registration, role);
 
         JsonNode searchResult = read(get("/v2/services")
@@ -605,9 +605,9 @@ class V2ApiIntegrationTest {
         Registration bothRoles = createRegistration();
         String firstRole = "urn:test:issuer:" + UUID.randomUUID();
         String secondRole = firstRole + ":second";
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(firstRole, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(firstRole, true, "Issuer"));
         Entitlement secondEntitlement = entitlementRepository.saveAndFlush(
-            new Entitlement(secondRole, true, "Reader", "test-ca"));
+            new Entitlement(secondRole, true, "Reader"));
         registerServiceEntitlements(bothRoles, firstRole, secondRole);
         Registration oneRole = createRegistration();
         registerServiceEntitlements(oneRole, firstRole);
@@ -912,7 +912,7 @@ class V2ApiIntegrationTest {
             .andExpect(status().isBadRequest());
         String siblingRole = "urn:test:sibling-role:" + UUID.randomUUID();
         String siblingUrl = "https://sibling.example.test/Issuer";
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(siblingRole, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(siblingRole, true, "Issuer"));
         registerServiceEntitlements(registration, siblingRole);
         setServiceIssuerUrl(registration, siblingRole, siblingUrl);
         read(patch(siblingPath + "/entitlements"),
@@ -1268,8 +1268,8 @@ class V2ApiIntegrationTest {
         Registration registration = createRegistration();
         String firstRole = "urn:test:issuer:" + UUID.randomUUID();
         String secondRole = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(firstRole, true, "Issuer", "test-ca"));
-        secondTestEntitlement = entitlementRepository.saveAndFlush(new Entitlement(secondRole, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(firstRole, true, "Issuer"));
+        secondTestEntitlement = entitlementRepository.saveAndFlush(new Entitlement(secondRole, true, "Issuer"));
         String firstUrl = "https://issuer.example.test/Issuer";
         String secondUrl = "https://second.example.test/Issuer";
         String roles = """
@@ -1322,7 +1322,7 @@ class V2ApiIntegrationTest {
     void shouldKeepInactiveRolesButRejectChangesToTheirIssuerUrls() throws Exception {
         Registration registration = createRegistration();
         String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer"));
         String roles = """
             {"relyingPartyEntitlements":[{"entitlement":"%s","credentialIssuerUrl":"https://issuer.example.test"}]}
             """.formatted(entitlementValue);
@@ -1348,7 +1348,7 @@ class V2ApiIntegrationTest {
     void shouldRejectMissingOrNullInstanceListsWithoutDeletingData() throws Exception {
         Registration registration = createRegistration();
         String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer"));
         registerServiceEntitlements(registration, entitlementValue);
         setServiceIssuerUrl(registration, entitlementValue, "https://issuer.example.test/Issuer");
         read(patch(registration.relyingPartyInstancePath() + "/entitlements"),
@@ -1385,7 +1385,7 @@ class V2ApiIntegrationTest {
     void shouldEditInstanceEntitlementsUnderASuspendedService() throws Exception {
         Registration registration = createRegistration();
         String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer"));
         registerServiceEntitlements(registration, entitlementValue);
         setServiceIssuerUrl(registration, entitlementValue, "https://issuer.example.test/Issuer");
         suspendService(registration);
@@ -1404,7 +1404,7 @@ class V2ApiIntegrationTest {
     void shouldRejectIssuerAddressesThatAreNotHttpsAddressesWithAHostWithoutChangingTheRegistration(String issuerUrl) throws Exception {
         Registration registration = createRegistration();
         String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer"));
         registerServiceEntitlements(registration, entitlementValue);
         setServiceIssuerUrl(registration, entitlementValue, "https://issuer.example.test/original");
         String content = objectMapper.writeValueAsString(Map.of(
@@ -1433,7 +1433,7 @@ class V2ApiIntegrationTest {
     void shouldRegisterAnIssuerWithAnHttpsAddressAndAllowItsAddressToBeOmitted() throws Exception {
         Registration registration = createRegistration();
         String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer"));
         String content = """
             {"relyingPartyEntitlements":[{"entitlement":"%s","credentialIssuerUrl":"https://issuer.example.test/Issuer"}]}
             """.formatted(entitlementValue);
@@ -1474,7 +1474,7 @@ class V2ApiIntegrationTest {
     void shouldPreserveCertificatesAndTheirEntitlementWhenIssuerUrlsChange(boolean revoked) throws Exception {
         Registration registration = createRegistration();
         String entitlementValue = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer"));
         registerServiceEntitlements(registration, entitlementValue);
         read(patch(registration.relyingPartyInstancePath() + "/entitlements"),
             "{\"relyingPartyEntitlements\":[{\"entitlement\":\"" + entitlementValue + "\"}]}");
@@ -1544,7 +1544,7 @@ class V2ApiIntegrationTest {
         String content;
         if (resource.startsWith("certificates/")) {
             String entitlement = "urn:test:concurrent-issuer:" + UUID.randomUUID();
-            testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlement, true, "Issuer", "test-ca"));
+            testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlement, true, "Issuer"));
             registerServiceEntitlements(registration, entitlement);
             read(put(registration.relyingPartyInstancePath()), """
                 {"relyingPartyEntitlements":[{"entitlement":"%s"}]}
@@ -1692,7 +1692,7 @@ class V2ApiIntegrationTest {
         Registration registration = createRegistration();
         String orgno = read(get(registration.relyingPartyPath())).get("orgno").asString();
         String entitlementUri = "urn:test:registration-details";
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementUri, false, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementUri, false, "Issuer"));
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.executeWithoutResult(state -> {
             var service = relyingPartyServiceRepository.findById(UUID.fromString(registration.relyingPartyServiceId())).orElseThrow();
@@ -1830,10 +1830,10 @@ class V2ApiIntegrationTest {
     void shouldKeepServiceUrlsAndRejectInstanceUrlChangesWithoutStoringOtherChanges() throws Exception {
         Registration registration = createRegistration();
         String entitlement = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlement, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlement, true, "Issuer"));
         String addedRole = entitlement + ":added";
         Entitlement addedEntitlement = entitlementRepository.saveAndFlush(
-            new Entitlement(addedRole, true, "Reader", "test-ca"));
+            new Entitlement(addedRole, true, "Reader"));
         registerServiceEntitlements(registration, entitlement, addedRole);
         setServiceIssuerUrl(registration, entitlement, "https://issuer.example.test");
 
@@ -1868,7 +1868,7 @@ class V2ApiIntegrationTest {
     void shouldShareServiceUrlsByExactRoleAndKeepUrlsWhenAllInstancesRemoveTheRole() throws Exception {
         Registration registration = createRegistration();
         String entitlement = "urn:test:issuer:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlement, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlement, true, "Issuer"));
         String roles = "{\"relyingPartyEntitlements\":[{\"entitlement\":\"" + entitlement + "\"}]}";
         String issuerUrl = "https://shared.example.test/Issuer";
         registerServiceEntitlements(registration, entitlement);
@@ -1934,7 +1934,7 @@ class V2ApiIntegrationTest {
         request(patch("/v2/services/" + UUID.randomUUID() + "/credential-issuer-urls"), "[]")
             .andExpect(status().isNotFound());
         testEntitlement = entitlementRepository.saveAndFlush(
-            new Entitlement("urn:test:retained", true, "Issuer", "test-ca"));
+            new Entitlement("urn:test:retained", true, "Issuer"));
         registerServiceEntitlements(registration, "urn:test:retained");
         setServiceIssuerUrl(registration, "urn:test:retained", "https://original.example.test");
         JsonNode before = read(get(path));
@@ -1959,7 +1959,7 @@ class V2ApiIntegrationTest {
     void shouldRegisterServiceRolesBeforeInstanceSelectionAndKeepReferencedRoles() throws Exception {
         Registration registration = createRegistration();
         String role = "urn:test:service-role:" + UUID.randomUUID();
-        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(role, true, "Issuer", "test-ca"));
+        testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(role, true, "Issuer"));
         request(patch(registration.relyingPartyServicePath() + "/credential-issuer-urls"),
             "[{\"entitlement\":\"" + role + "\",\"credentialIssuerUrl\":\"https://issuer.example.test\"}]")
             .andExpect(status().isBadRequest());
@@ -2111,7 +2111,7 @@ class V2ApiIntegrationTest {
     private void assertRejectedServiceEntitlementsChange(String body) throws Exception {
         Registration registration = createRegistration();
         testEntitlement = entitlementRepository.saveAndFlush(
-            new Entitlement("urn:test:issuer", true, "Issuer", "test-ca"));
+            new Entitlement("urn:test:issuer", true, "Issuer"));
 
         request(patch(registration.relyingPartyServicePath() + "/entitlements"), body)
             .andExpect(status().isBadRequest());
