@@ -1,10 +1,11 @@
 package no.idporten.eudiw.rp.register.lookup.web.resource;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.With;
 import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.IntendedUseResource;
+import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.MultiLangStringResource;
 
 import java.util.List;
 import java.util.UUID;
@@ -25,10 +26,12 @@ public record RelyingPartyResource(
     @JsonProperty(value = "serviceTradeName", required = true)
     String tradeName,
 
-    @JsonProperty("isPSB")
-    Boolean publicSector,
+    UUID partyId,
+    boolean partyRevoked,
+    String status,
+    List<String> entitlements,
 
-    @JsonProperty(value = "relyingPartyEntitlements", required = true)
+    @JsonIgnore
     List<RelyingPartyEntitlementResource> relyingPartyEntitlements,
 
     @JsonProperty(value = "createdMs", required = true)
@@ -37,9 +40,8 @@ public record RelyingPartyResource(
     @JsonProperty(value = "lastUpdatedMs", required = true)
     long lastUpdatedMs,
 
-    @JsonProperty("serviceId")
-    @JsonAlias("relyingPartyServiceId")
-    UUID serviceId,
+    String serviceIdentifier,
+    List<MultiLangStringResource> srvDescription,
 
     /**
      * An empty list means that the service has no intended uses. The value is {@code null} if
@@ -47,4 +49,30 @@ public record RelyingPartyResource(
      */
     @JsonProperty("intendedUses")
     List<IntendedUseResource> intendedUses
-) { }
+) {
+    public List<RelyingPartyEntitlementResource> relyingPartyEntitlements() {
+        if (relyingPartyEntitlements != null) {
+            return relyingPartyEntitlements;
+        }
+
+        return entitlements == null ? List.of() : entitlements.stream()
+            .map(RelyingPartyEntitlementResource::new)
+            .toList();
+    }
+
+    public String effectiveStatus() {
+        return partyRevoked ? "revoked" : status;
+    }
+
+    public List<IntendedUseResource> activeIntendedUses() {
+        return intendedUses == null ? List.of() : intendedUses.stream()
+            .filter(IntendedUseResource::active)
+            .toList();
+    }
+
+    public List<IntendedUseResource> previousIntendedUses() {
+        return intendedUses == null ? List.of() : intendedUses.stream()
+            .filter(intendedUse -> !intendedUse.active())
+            .toList();
+    }
+}

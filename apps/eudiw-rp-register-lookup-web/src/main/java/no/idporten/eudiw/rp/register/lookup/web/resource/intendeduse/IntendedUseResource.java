@@ -7,6 +7,9 @@ import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record IntendedUseResource(
+    @JsonProperty("createdAt")
+    String createdAt,
+
     @JsonProperty("revokedAt")
     String revokedAt,
 

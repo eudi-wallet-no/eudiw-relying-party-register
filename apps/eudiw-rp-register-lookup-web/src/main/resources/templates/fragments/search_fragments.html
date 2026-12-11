@@ -2,10 +2,11 @@
 <form id="search_form"
       th:fragment="search_form_fragment"
       th:object="${searchFormAttr}"
-      th:with="activeFilters=${#lists.size(searchFormAttr.getRequiredEntitlements()) + (searchFormAttr.hideSyntheticOrgnos ? 1 : 0)}"
+      th:with="activeFilters=${#lists.size(searchFormAttr.getRequiredEntitlements()) + (searchFormAttr.hideSyntheticOrgnos ? 1 : 0) + (searchFormAttr.includeInactive ? 1 : 0)}"
       th:action="@{/relying-parties}"
       method="GET"
       class="lookup-search-form">
+    <input type="hidden" name="sort" th:value="${orderingAttr}">
     <div class="ds-field">
         <label for="search_term" class="ds-label ds-sr-only">Søk på org.nr. eller namn</label>
         <div class="lookup-search-form__controls">
@@ -51,9 +52,12 @@
     <dialog id="filter-dialog" class="ds-dialog" closedby="any" tabindex="0" autofocus aria-labelledby="filter-dialog-title">
         <div class="ds-dialog__block">
             <h3 id="filter-dialog-title" class="ds-heading" data-size="sm">Filter</h3>
-            <p class="ds-paragraph filter-dialog__description" data-size="sm">
-                Avgrens søket etter rolle og syntetiske orgnummer.
-            </p>
+            <div class="ds-field">
+                <label class="ds-chip">
+                    <input th:field="*{includeInactive}" type="checkbox">
+                    <span>Ta med suspenderte og revokerte tenester</span>
+                </label>
+            </div>
             <div class="ds-field filter-dialog__synthetic">
                 <label class="ds-chip">
                     <input id="syntetiskOrg"
@@ -68,7 +72,6 @@
         <div class="ds-dialog__block">
             <fieldset class="ds-fieldset">
                 <legend class="ds-label">Rolle</legend>
-                <p class="ds-paragraph" data-size="sm" data-field="description">Vel rolle for å filtrere brukarstader.</p>
                 <div class="filter-dialog__roles">
                     <label class="ds-chip" th:each="e : ${@relyingPartiesService.getValidEntitlements()}">
                         <!--/*@thymesVar id="e" type="no.idporten.eudiw.rp.register.lookup.web.resource.entitlement.EntitlementResource"*/-->
@@ -98,51 +101,52 @@
 
 <div th:fragment="results_table_fragment">
     <div th:with="resultsPage=${resultsPageAttr},
-                  activeFilters=${#lists.size(searchFormAttr.getRequiredEntitlements()) + (searchFormAttr.hideSyntheticOrgnos ? 1 : 0)},
+                  activeFilters=${#lists.size(searchFormAttr.getRequiredEntitlements()) + (searchFormAttr.hideSyntheticOrgnos ? 1 : 0) + (searchFormAttr.includeInactive ? 1 : 0)},
                   currentOrdering=${orderingAttr},
                   orderingOpts=${T(no.idporten.eudiw.rp.register.lookup.web.search.resultsview.RelyingPartyOrdering)}">
         <div th:if="${#lists.isEmpty(resultsPage)}"
              class="ds-alert lookup-results__empty"
              data-color="info"
              role="status">
-            <p class="ds-paragraph">Fann ingen brukarstader som matcher søket.</p>
+            <p class="ds-paragraph">Fann ingen tenester som passar til søket.</p>
         </div>
 
         <div th:unless="${#lists.isEmpty(resultsPage)}">
             <p class="ds-paragraph lookup-results__count" data-size="sm"
-               th:text="|${#lists.size(resultsPage)} av ${totalElementsAttr} brukarstader|"></p>
-            <div class="table-wrapper">
+               th:text="|${#lists.size(resultsPage)} av ${totalElementsAttr} tenester|"></p>
+            <div class="table-wrapper" role="region" aria-label="Brukarstader og tenester" tabindex="0">
             <table class="ds-table lookup-table--full-width"
                    data-border="true"
                    data-hover="true">
+                <caption class="ds-sr-only">Brukarstader og tenester</caption>
                 <thead class="clickableHeaders">
                 <tr>
-                    <th th:class="${currentOrdering == orderingOpts.ORGNO_ASC ? 'focused' : ''}"
+                    <th scope="col" th:class="${currentOrdering == orderingOpts.ORGNO_ASC ? 'focused' : ''}"
                         th:attr="aria-sort=${currentOrdering == orderingOpts.ORGNO_ASC ? 'ascending' : 'none'}">
-                        <a th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, sort=|${orderingOpts.ORGNO_ASC}|)}" class="ds-link">
+                        <a th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, includeInactive=${searchFormAttr.includeInactive}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, sort=|${orderingOpts.ORGNO_ASC}|)}" class="ds-link">
                             Org.nr.
                         </a>
                     </th>
-                    <th>Organisasjon</th>
-                    <th th:class="${currentOrdering == orderingOpts.NAME_ASC ? 'focused' : ''}"
+                    <th scope="col">Brukarstad</th>
+                    <th scope="col" th:class="${currentOrdering == orderingOpts.NAME_ASC ? 'focused' : ''}"
                         th:attr="aria-sort=${currentOrdering == orderingOpts.NAME_ASC ? 'ascending' : 'none'}">
-                        <a th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, sort=|${orderingOpts.NAME_ASC}|)}" class="ds-link">
-                            Brukarstad
+                        <a th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, includeInactive=${searchFormAttr.includeInactive}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, sort=|${orderingOpts.NAME_ASC}|)}" class="ds-link">
+                            Teneste
                         </a>
                     </th>
-                    <th>Roller</th>
+                    <th scope="col">Roller</th>
+                    <th scope="col" th:attr="aria-sort=${currentOrdering == orderingOpts.STATUS_ASC ? 'ascending' : 'none'}">
+                        <a th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, includeInactive=${searchFormAttr.includeInactive}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, sort=${orderingOpts.STATUS_ASC})}" class="ds-link">Status</a>
+                    </th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="rp : ${resultsPage}"
-                    th:attr="data-clickdelegatefor=${'rp-link-' + rp.id}, aria-label=${'Opne brukarstad ' + rp.tradeName}"
-                    class="lookup-clickable-row"
-                    tabindex="0">
+                <tr th:each="rp : ${resultsPage}">
                     <td th:text="${rp.orgno}"></td>
-                    <td th:text="${rp.orgName}"></td>
+                    <td><a th:href="@{|/relying-parties/${rp.partyId}|}" class="ds-link" th:text="${rp.orgName}"></a></td>
                     <td>
                         <a th:id="${'rp-link-' + rp.id}"
-                           th:href="@{|/details/${rp.id}|}"
+                           th:href="@{|/services/${rp.id}|}"
                            class="ds-link">
                             <span th:text="${rp.tradeName}"></span>
                         </a>
@@ -153,6 +157,7 @@
                                 th:text="${e.displayName}"></li>
                         </ul>
                     </td>
+                    <td><span th:replace="~{fragments/status_fragments :: status_tag(${rp.effectiveStatus()})}"></span></td>
                 </tr>
                 </tbody>
             </table>
@@ -179,7 +184,7 @@
          aria-label="Bla i sider">
         <ul class="lookup-pagination__list">
             <li th:unless="${#arrays.contains(pageWindow, 1)}">
-                <a th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, page=1, sort=${orderingAttr})}"
+                <a th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, includeInactive=${searchFormAttr.includeInactive}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, page=1, sort=${orderingAttr})}"
                    class="ds-button"
                    data-variant="tertiary"
                    aria-label="Første side">
@@ -189,14 +194,14 @@
 
             <li th:each="pageNum : ${pageWindow}">
                 <a th:if="${pageNum == currentPageNum}"
-                   th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, page=${pageNum}, sort=${orderingAttr})}"
+                   th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, includeInactive=${searchFormAttr.includeInactive}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, page=${pageNum}, sort=${orderingAttr})}"
                    class="ds-button"
                    data-variant="primary"
                    th:attr="aria-current='true', aria-label='Side ' + ${pageNum}">
                     <span th:text="${pageNum}"></span>
                 </a>
                 <a th:unless="${pageNum == currentPageNum}"
-                   th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, page=${pageNum}, sort=${orderingAttr})}"
+                   th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, includeInactive=${searchFormAttr.includeInactive}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, page=${pageNum}, sort=${orderingAttr})}"
                    class="ds-button"
                    data-variant="tertiary"
                    th:attr="aria-label='Side ' + ${pageNum}">
@@ -205,7 +210,7 @@
             </li>
 
             <li th:unless="${#arrays.contains(pageWindow, numPages)}">
-                <a th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, page=${numPages}, sort=${orderingAttr})}"
+                <a th:href="@{/relying-parties(searchTerm=${searchFormAttr.searchTerm}, hideSyntheticOrgnos=${searchFormAttr.hideSyntheticOrgnos}, includeInactive=${searchFormAttr.includeInactive}, requiredEntitlements=${searchFormAttr.requiredEntitlements}, page=${numPages}, sort=${orderingAttr})}"
                    class="ds-button"
                    data-variant="tertiary"
                    aria-label="Siste side">

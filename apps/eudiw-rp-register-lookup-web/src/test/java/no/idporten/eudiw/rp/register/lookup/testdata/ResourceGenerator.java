@@ -42,11 +42,15 @@ public class ResourceGenerator extends TestDataGenerator {
             generateValidOrgno(),
             generateName(),
             generateName(),
-            generateBoolean(),
-            generateListBy(ResourceGenerator::generateRelyingPartyEntitlementResource),
-            timeNow,
-            timeNow,
             UUID.randomUUID(),
+            false,
+            "active",
+            List.of("https://uri.etsi.org/19475/Entitlement/Service_Provider"),
+            null,
+            timeNow,
+            timeNow,
+            null,
+            List.of(),
             List.of()
         );
     }

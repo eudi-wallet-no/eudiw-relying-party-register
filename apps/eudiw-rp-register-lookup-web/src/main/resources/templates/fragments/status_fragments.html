@@ -1,0 +1,3 @@
+<span th:fragment="status_tag(status)" class="ds-tag"
+      th:attr="data-color=${status == 'revoked' ? 'danger' : (status == 'suspended' ? 'warning' : (status == 'active' ? 'success' : 'neutral'))}"
+      th:text="${status == 'revoked' ? 'Revokert' : (status == 'suspended' ? 'Suspendert' : (status == 'active' ? 'Aktiv' : 'Ukjend'))}"></span>
