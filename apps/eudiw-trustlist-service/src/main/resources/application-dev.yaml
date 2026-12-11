@@ -103,7 +103,7 @@ trustlist-service:
               te-electronic-address:
                 email: mailto:pki@kantega.no
                 web: https://www.kantega.no
-                phone-number: 12345678
+                phone-number: "tel:12345678"
             information-uri:
               a: https://kantega.id/lommebok/vilkar
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO

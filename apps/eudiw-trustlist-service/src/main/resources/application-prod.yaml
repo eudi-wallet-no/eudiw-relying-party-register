@@ -56,7 +56,7 @@ trustlist-service:
               te-electronic-address:
                 email: mailto:servicedesk@digdir.no
                 web: https://www.digdir.no/
-                phone-number: "22451000"
+                phone-number: "tel:22451000"
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/lommebok_om.html
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO

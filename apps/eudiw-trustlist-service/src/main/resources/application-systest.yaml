@@ -91,7 +91,7 @@ trustlist-service:
                 country: "NO"
               te-electronic-address:
                 email: mailto:servicedesk@digdir.no
-                phone-number: "12345678"
+                phone-number: "tel:12345678"
                 web: https://www.digdir.no/
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html

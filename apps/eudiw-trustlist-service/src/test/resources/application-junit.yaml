@@ -109,7 +109,7 @@ trustlist-service:
               te-electronic-address:
                 email: mailto:wallet@example.org
                 web: https://wallet.example.org
-                phone-number: 12345678
+                phone-number: "tel:12345678"
             information-uri:
               a: https://github.com/eudi-wallet-no
               c: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
