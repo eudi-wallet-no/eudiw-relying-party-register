@@ -72,6 +72,16 @@ trustlist-service:
           trusted-entity-information:
             te-name: EUDI Wallet Reference Implementation
             te-trade-name: "LEIEU-123456789"
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/EU
