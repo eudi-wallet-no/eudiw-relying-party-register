@@ -3,7 +3,7 @@
     <!--/*@thymesVar id="credentialsByType" type="java.util.Map<String, no.idporten.eudiw.rp.register.lookup.web.resource.credentials.CredentialResource>"*/-->
     <div class="lookup-details">
     <div class="lookup-details__summary lookup-stack">
-        <h2 class="ds-heading" data-size="md">Om brukarstaden</h2>
+        <h2 class="ds-heading" data-size="md">Om tenesta</h2>
         <div class="table-wrapper">
             <table class="ds-table lookup-table--full-width" data-border="true">
                 <tbody>
@@ -12,16 +12,21 @@
                     <td th:text="${rp.orgno}"></td>
                 </tr>
                 <tr>
-                    <th scope="row">Organisasjon</th>
-                    <td th:text="${rp.orgName}"></td>
+                    <th scope="row">Brukarstad</th>
+                    <td><a th:href="@{|/relying-parties/${rp.partyId}|}" class="ds-link" th:text="${rp.orgName}"></a></td>
                 </tr>
                 <tr>
                     <th scope="row">Namn</th>
                     <td th:text="${rp.tradeName}"></td>
                 </tr>
-                <tr>
-                    <th scope="row">Sektor</th>
-                    <td th:text="${rp.publicSector ? 'offentleg' : 'privat'}"></td>
+                <tr th:if="${rp.serviceIdentifier != null}">
+                    <th scope="row">Tenesteidentifikator</th>
+                    <td class="lookup-details__namespace" th:text="${rp.serviceIdentifier}"></td>
+                </tr>
+                <tr th:if="${rp.srvDescription != null and not #lists.isEmpty(rp.srvDescription)}">
+                    <th scope="row">Omtale</th>
+                    <td><p th:each="description : ${rp.srvDescription}" class="ds-paragraph"
+                           th:lang="${description.lang}" th:text="${description.content}"></p></td>
                 </tr>
                 <tr>
                     <th scope="row">Oppretta</th>
@@ -63,10 +68,25 @@
                     <em>Føremåla kunne ikkje hentast no. Prøv å lasta sida på nytt.</em>
                 </p>
                 <p th:if="${rp.intendedUses != null and #lists.isEmpty(rp.intendedUses)}" class="ds-paragraph">
-                    <em>Brukarstaden har ikkje registrert noko føremål for bruken av opplysningane dine.</em>
+                    <em>Tenesta har ikkje registrert noko føremål for bruken av opplysningane dine.</em>
                 </p>
                 <th:block th:if="${rp.intendedUses != null}">
-                    <div th:each="intendedUse : ${rp.intendedUses}" class="ds-card lookup-intended-use" data-color="neutral">
+                    <th:block th:replace="~{:: intended_use_cards_fragment(${rp.activeIntendedUses()}, ${credentialsByType})}"></th:block>
+                    <details th:if="${not #lists.isEmpty(rp.previousIntendedUses())}" class="ds-details" id="previous-intended-uses">
+                        <summary th:text="|Tidlegare føremål (${#lists.size(rp.previousIntendedUses())})|">Tidlegare føremål</summary>
+                        <div class="lookup-intended-uses">
+                            <th:block th:replace="~{:: intended_use_cards_fragment(${rp.previousIntendedUses()}, ${credentialsByType})}"></th:block>
+                        </div>
+                    </details>
+                </th:block>
+            </div>
+        </details>
+    </div>
+    </div>
+</div>
+
+<th:block th:fragment="intended_use_cards_fragment(intendedUses, credentialsByType)">
+                    <div th:each="intendedUse : ${intendedUses}" class="ds-card lookup-intended-use" data-color="neutral">
                         <div class="lookup-intended-use__purpose">
                             <div class="lookup-intended-use__header">
                                 <div th:unless="${#lists.isEmpty(intendedUse.purpose)}"
@@ -81,6 +101,10 @@
                                     <span class="ds-tag"
                                           th:attr="data-color=${intendedUse.active() ? 'success' : 'danger'}"
                                           th:text="${intendedUse.active() ? 'Aktiv' : 'Revokert'}"></span>
+                                    <span th:if="${intendedUse.createdAt != null}" class="lookup-intended-use__date">Oppretta
+                                        <time th:datetime="${intendedUse.createdAt}" th:text="${intendedUse.createdAt}"></time>
+                                    </span>
+                                    <span th:unless="${intendedUse.active()}" class="ds-sr-only">Revokert</span>
                                     <time th:unless="${intendedUse.active()}"
                                           class="lookup-intended-use__date"
                                           th:datetime="${intendedUse.revokedAt}"
@@ -137,9 +161,4 @@
                             </ul>
                         </section>
                     </div>
-                </th:block>
-            </div>
-        </details>
-    </div>
-    </div>
-</div>
+</th:block>

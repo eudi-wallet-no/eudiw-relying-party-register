@@ -9,6 +9,7 @@ import no.idporten.eudiw.rp.register.lookup.web.search.resultsview.RelyingPartyO
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 @With
@@ -26,6 +27,9 @@ public class SearchRelyingPartyResource {
 
     @JsonProperty("hide_synthetic_orgnos")
     private boolean hideSyntheticOrgnos;
+
+    private boolean includeInactive;
+    private UUID partyId;
 
     @JsonProperty("required_entitlements")
     @NotNull

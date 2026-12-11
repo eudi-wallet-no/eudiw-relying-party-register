@@ -24,6 +24,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -70,7 +72,10 @@ public class GlobalSearchControllerTests {
                 .andExpect(model().attribute(GlobalSearchController.credentialsAttrId, List.of(credential)))
                 .andExpect(model().attribute(GlobalSearchController.totalHitsAttrId, 2))
                 .andExpect(content().string(containsString("Brukarstader")))
-                .andExpect(content().string(containsString("Beviskatalog")));
+                .andExpect(content().string(containsString("Beviskatalog")))
+                .andExpect(content().string(containsString("href=\"/services/" + rp.id() + "\"")));
+
+            verify(lookupService).search(argThat(search -> search.pageSize() == 25 && !search.includeInactive()));
         }
 
         @Test
@@ -86,7 +91,7 @@ public class GlobalSearchControllerTests {
                 .andExpect(model().attribute(GlobalSearchController.relyingPartiesAttrId, List.of()))
                 .andExpect(model().attribute(GlobalSearchController.credentialsAttrId, List.of()))
                 .andExpect(model().attribute(GlobalSearchController.totalHitsAttrId, 0))
-                .andExpect(content().string(containsString("Fann ingen brukarstader som matcher søket.")))
+                .andExpect(content().string(containsString("Fann ingen tenester som passar til søket.")))
                 .andExpect(content().string(containsString("Fann ingen bevistypar som matcher søket.")));
         }
 
@@ -112,7 +117,7 @@ public class GlobalSearchControllerTests {
                 .andExpect(model().attribute(GlobalSearchController.credentialsAttrId, List.of()))
                 .andExpect(model().attribute(GlobalSearchController.totalHitsAttrId, 0))
                 .andExpect(content().string(containsString("index-search__box")))
-                .andExpect(content().string(containsString("Fann ingen brukarstader som matcher søket.")))
+                .andExpect(content().string(containsString("Fann ingen tenester som passar til søket.")))
                 .andExpect(content().string(containsString("Fann ingen bevistypar som matcher søket.")));
 
             verifyNoInteractions(lookupService, mockCredentialsService);

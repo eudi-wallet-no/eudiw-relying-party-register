@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="nn">
+<head>
+    <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
+    <title th:text="|Detaljar for ${party.displayName()}|"></title>
+</head>
+<body data-color-scheme="light" data-size="md">
+    <header th:replace="~{fragments/general :: page_header_fragment}"></header>
+    <main id="hovudinnhald" tabindex="-1">
+        <nav aria-label="Du er her" class="ds-breadcrumbs">
+            <a th:href="@{/relying-parties}" class="ds-link">Brukarstader og tenester</a>
+            <ol>
+                <li><a th:href="@{/}" class="ds-link">Heim</a></li>
+                <li><a th:href="@{/relying-parties}" class="ds-link">Brukarstader og tenester</a></li>
+                <li><span aria-current="page" th:text="${party.displayName()}"></span></li>
+            </ol>
+        </nav>
+        <div class="page-intro">
+            <div class="lookup-details__heading">
+                <h1 class="ds-heading lookup-details__title" data-size="xl" th:text="${party.displayName()}"></h1>
+                <span th:replace="~{fragments/status_fragments :: status_tag(${party.effectiveStatus()})}"></span>
+            </div>
+            <p class="ds-paragraph lookup-page__lead" data-size="lg">Brukarstad</p>
+        </div>
+        <div class="lookup-details lookup-stack">
+            <h2 class="ds-heading" data-size="md">Om brukarstaden</h2>
+            <div class="table-wrapper">
+                <table class="ds-table lookup-table--full-width" data-border="true">
+                    <tbody>
+                    <tr><th scope="row">Org.nr.</th><td th:text="${party.orgno}"></td></tr>
+                    <tr><th scope="row">Sektor</th><td th:text="${party.publicSector ? 'Offentleg' : 'Privat'}"></td></tr>
+                    <tr th:if="${party.country != null}"><th scope="row">Land</th><td th:text="${party.country}"></td></tr>
+                    <tr><th scope="row">Oppretta</th><td th:text="${@timestampFormatter.formatEpochMillis(party.createdMs)}"></td></tr>
+                    <tr><th scope="row">Sist endra</th><td th:text="${@timestampFormatter.formatEpochMillis(party.lastUpdatedMs)}"></td></tr>
+                    <tr th:if="${party.revokedAt != null}"><th scope="row">Revokert</th><td><time th:datetime="${party.revokedAt}" th:text="${party.revokedAt}"></time></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <section class="lookup-stack" aria-labelledby="party-services-heading">
+            <h2 id="party-services-heading" class="ds-heading" data-size="md">Tenester</h2>
+            <p th:if="${#lists.isEmpty(services.content)}" class="ds-paragraph">Ingen registrerte tenester.</p>
+            <th:block th:unless="${#lists.isEmpty(services.content)}">
+                <p class="ds-paragraph" data-size="sm" th:text="|${#lists.size(services.content)} av ${services.page.totalElements} tenester|"></p>
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Tenester">
+                    <table class="ds-table lookup-table--full-width" data-border="true">
+                        <caption class="ds-sr-only">Tenester under brukarstaden</caption>
+                        <thead><tr><th scope="col">Teneste</th><th scope="col">Roller</th><th scope="col">Status</th></tr></thead>
+                        <tbody>
+                        <tr th:each="service : ${services.content}">
+                            <td><a class="ds-link" th:href="@{|/services/${service.id}|}" th:text="${service.tradeName}"></a></td>
+                            <td><ul class="lookup-results__list"><li th:each="role : ${service.relyingPartyEntitlements()}" th:text="${role.displayName}"></li></ul></td>
+                            <td><span th:replace="~{fragments/status_fragments :: status_tag(${party.revokedAt != null ? party.effectiveStatus() : service.effectiveStatus()})}"></span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <nav th:if="${services.page.totalPages > 1}" class="lookup-tags" aria-label="Bla i tenester">
+                    <a th:if="${services.page.number > 0}" class="ds-button" data-variant="secondary"
+                       th:href="@{/relying-parties/{id}(id=${party.id}, page=${services.page.number})}">Førre side</a>
+                    <a th:if="${services.page.number + 1 < services.page.totalPages}" class="ds-button" data-variant="secondary"
+                       th:href="@{/relying-parties/{id}(id=${party.id}, page=${services.page.number + 2})}">Neste side</a>
+                </nav>
+            </th:block>
+        </section>
+    </main>
+    <footer th:replace="~{fragments/general :: page_footer_fragment}"></footer>
+</body>
+</html>
