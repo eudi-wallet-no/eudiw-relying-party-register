@@ -1,6 +1,5 @@
 package no.idporten.eudiw.credential.registry.integration;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import jakarta.validation.Validator;
 import no.idporten.eudiw.credential.registry.integration.model.Claims;
 import no.idporten.eudiw.credential.registry.integration.model.CredentialIssuer;
@@ -43,13 +42,12 @@ public class CredentialIssuerDataTest {
 
     @DisplayName("That the metadata can be read into the issuer object")
     @Test
-    public void testSetMetadata() throws JsonProcessingException {
-
+    public void testSetMetadata() {
           CredentialIssuer credentialIssuer = objectMapper.readValue(METADATA, CredentialIssuer.class);
           assertAll(
                   () -> assertEquals("https://utsteder.test.eidas2sandkasse.net", credentialIssuer.getCredentialIssuer()),
-                  () -> assertEquals("Digital kontaktinformasjon", credentialIssuer.getCredentialConfiguration().get("no.kontaktregisteret.kontaktinformasjon_mso_mdoc").getCredentialMetadata().getDisplay().get(0).getName()),
-                  () -> assertEquals("personal_administrative_number", credentialIssuer.getCredentialConfiguration().get("no.minid.mpid_sd_jwt_vc").getCredentialMetadata().getClaims().get(0).getPath().get(0))
+                  () -> assertEquals("Digital kontaktinformasjon", credentialIssuer.getCredentialConfiguration().get("no.kontaktregisteret.kontaktinformasjon_mso_mdoc").getCredentialMetadata().getDisplay().getFirst().getName()),
+                  () -> assertEquals("personal_administrative_number", credentialIssuer.getCredentialConfiguration().get("no.minid.mpid_sd_jwt_vc").getCredentialMetadata().getClaims().getFirst().getPath().getFirst())
           );
     }
 
