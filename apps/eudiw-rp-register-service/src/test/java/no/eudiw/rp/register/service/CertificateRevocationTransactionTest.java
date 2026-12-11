@@ -9,6 +9,7 @@ import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 import no.eudiw.rp.register.exception.BadRequestException;
 import no.eudiw.rp.register.exception.ErrorResponseException;
 import no.eudiw.rp.register.exception.NotFoundException;
+import no.eudiw.rp.register.exception.RegisterServiceException;
 import no.eudiw.rp.register.integrations.certificateservice.CertificateServiceClient;
 import no.eudiw.rp.register.repository.AccessCertificateRepository;
 import no.eudiw.rp.register.repository.IssuerCertificateRepository;
@@ -102,22 +103,48 @@ class CertificateRevocationTransactionTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void persistsRevocationAfterCaConfirms(boolean issuer) {
+    @DisplayName("Should persist revocation after the CA confirms the selected certificate")
+    void shouldPersistRevocationAfterTheCaConfirmsTheSelectedCertificate(boolean issuer) {
         when(client.revokeCertificate(anyString(), anyInt(), anyString())).thenReturn(HttpStatus.NO_CONTENT);
 
         revoke(issuer);
 
         assertEquals(0, storedStatus(issuer));
+        assertEquals(-1, storedStatus(!issuer));
+        var certificate = issuer ? issuerCertificate : accessCertificate;
+        verify(client).revokeCertificate(certificate.getSerialNo(), 0, certificate.getCaId());
+        verifyNoMoreInteractions(client);
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void unexpectedCaSuccessDoesNotRevokeLocally(boolean issuer) {
+    @DisplayName("Should reject HTTP 200 from the CA without recording local revocation")
+    void shouldRejectHttp200FromTheCaWithoutRecordingLocalRevocation(boolean issuer) {
         when(client.revokeCertificate(anyString(), anyInt(), anyString())).thenReturn(HttpStatus.OK);
 
-        assertThrows(BadRequestException.class, () -> revoke(issuer));
+        var exception = assertThrows(BadRequestException.class, () -> revoke(issuer));
 
+        assertEquals("Error when in contact with CA", exception.getMessage());
         assertEquals(-1, storedStatus(issuer));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("Should reject an already revoked certificate without contacting the CA or changing its status")
+    void shouldRejectAnAlreadyRevokedCertificateWithoutContactingTheCaOrChangingItsStatus(boolean issuer) {
+        if (issuer) {
+            issuerCertificate.revoke(1);
+            issuerCertificates.saveAndFlush(issuerCertificate);
+        } else {
+            accessCertificate.revoke(1);
+            accessCertificates.saveAndFlush(accessCertificate);
+        }
+
+        var exception = assertThrows(RegisterServiceException.class, () -> revoke(issuer));
+
+        assertEquals("Certificate has already been revoked", exception.getMessage());
+        assertEquals(1, storedStatus(issuer));
+        verifyNoInteractions(client);
     }
 
     @ParameterizedTest
