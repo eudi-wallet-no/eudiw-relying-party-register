@@ -160,16 +160,10 @@ public class RelyingPartyCertificateService {
             throw new RegisterServiceException("Certificate has already been revoked");
         }
 
-        HttpStatusCode statusCode =
-                certificateServiceClient.revokeCertificate(certificate.getSerialNo(), 0, certificate.getCaId());
-        if (statusCode == HttpStatus.NO_CONTENT) {
-            certificate.revoke(0);
-            accessCertificateRepository.saveAndFlush(certificate);
-            return;
-        }
-        log.warn("Error when certificate with id {} was tried revoked through CA. Status code from CA is {}",
-                certificateId, statusCode);
-        throw new BadRequestException("Error when in contact with CA");
+        revokeCertificateInCa(certificateId, certificate.getSerialNo(), certificate.getCaId());
+
+        certificate.revoke(0);
+        accessCertificateRepository.saveAndFlush(certificate);
     }
 
     @Transactional
@@ -186,13 +180,19 @@ public class RelyingPartyCertificateService {
             throw new RegisterServiceException("Certificate has already been revoked");
         }
 
-        HttpStatusCode statusCode =
-                certificateServiceClient.revokeCertificate(certificate.getSerialNo(), 0, certificate.getCaId());
+        revokeCertificateInCa(certificateId, certificate.getSerialNo(), certificate.getCaId());
+
+        certificate.revoke(0);
+        issuerCertificateRepository.saveAndFlush(certificate);
+    }
+
+    private void revokeCertificateInCa(UUID certificateId, String serialNo, String caId) {
+        HttpStatusCode statusCode = certificateServiceClient.revokeCertificate(serialNo, 0, caId);
+
         if (statusCode == HttpStatus.NO_CONTENT) {
-            certificate.revoke(0);
-            issuerCertificateRepository.saveAndFlush(certificate);
             return;
         }
+
         log.warn("Error when certificate with id {} was tried revoked through CA. Status code from CA is {}",
                 certificateId, statusCode);
         throw new BadRequestException("Error when in contact with CA");
