@@ -10,7 +10,6 @@ import no.eudiw.rp.register.repository.EntitlementRepository;
 import no.eudiw.rp.register.repository.RelyingPartyInstanceRepository;
 import no.eudiw.rp.register.repository.WalletRelyingPartyRepository;
 import no.eudiw.rp.register.repository.WalletRelyingPartyServiceRepository;
-import no.eudiw.rp.register.testdata.EntityGenerator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,7 +45,7 @@ class RelyingPartyServiceTest {
         WalletRelyingParty walletRelyingParty = new WalletRelyingParty("Entity", "123456789", false, List.of());
         RelyingPartyEntitlement entitlement = new RelyingPartyEntitlement("active-entitlement");
         when(entitlementRepository.findAllByActive(true)).thenReturn(
-            List.of(new Entitlement("active-entitlement", true, "Active", "test-ca")));
+            List.of(new Entitlement("active-entitlement", true, "Active")));
         when(walletRelyingPartyLookupService.findWalletRelyingPartyForOrgno("123456789"))
             .thenReturn(Optional.of(walletRelyingParty));
         when(repository.saveAndFlush(any(RelyingPartyInstance.class))).thenAnswer(call -> call.getArgument(0));
@@ -100,7 +99,7 @@ class RelyingPartyServiceTest {
         String submittedEntitlement = "https://uri.etsi.org/19475/Entitlement/service_provider";
         when(entitlementRepository.existsByEntitlementAndActive(submittedEntitlement, true)).thenReturn(true);
         when(entitlementRepository.findAllByActive(true)).thenReturn(
-            List.of(new Entitlement(canonicalEntitlement, true, "Service provider", "test-ca")));
+            List.of(new Entitlement(canonicalEntitlement, true, "Service provider")));
 
         assertThrows(BadRequestException.class,
             () -> service.validateEntitlements(List.of(new RelyingPartyEntitlement(submittedEntitlement))));

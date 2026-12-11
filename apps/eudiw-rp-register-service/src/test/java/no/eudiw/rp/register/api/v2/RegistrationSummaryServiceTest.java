@@ -50,8 +50,8 @@ class RegistrationSummaryServiceTest {
             new RegistrationSummaryRow(
                 withoutRoles, partyId, serviceId, "Anna teneste", 1700086400000L, 1710000000000L, null, null)));
         when(entitlementService.findAllEntitlements(true)).thenReturn(List.of(
-            new Entitlement("urn:issuer", false, "Utferdar", "test-ca"),
-            new Entitlement("urn:blank", true, " ", "test-ca")));
+            new Entitlement("urn:issuer", false, "Utferdar"),
+            new Entitlement("urn:blank", true, " ")));
 
         assertEquals(List.of(
             new RegistrationSummaryResponse(issuerInstance, partyId, serviceId, "Kontrollteneste",
