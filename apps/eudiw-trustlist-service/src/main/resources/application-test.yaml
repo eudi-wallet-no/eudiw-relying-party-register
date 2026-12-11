@@ -375,7 +375,7 @@ trustlist-service:
                 locality: Oslo
                 country: "NO"
               te-electronic-address:
-                phone-number: "tel:12345678"
+                phone-number: "tel:+4712345678"
                 email: mailto:pki@kantega.no
                 web: https://www.kantega.no
             information-uri:
