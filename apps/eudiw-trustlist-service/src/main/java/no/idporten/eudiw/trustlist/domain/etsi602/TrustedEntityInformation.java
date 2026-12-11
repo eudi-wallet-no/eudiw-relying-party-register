@@ -9,6 +9,6 @@ public record TrustedEntityInformation(
         @NotBlank String teName,
         @NotBlank String teTradeName,
         @Valid @NotNull InformationUri informationUri,
-        TeAddress teAddress // this exists for pid phone number
+        @Valid @NotNull TeAddress teAddress
         ) {
 }

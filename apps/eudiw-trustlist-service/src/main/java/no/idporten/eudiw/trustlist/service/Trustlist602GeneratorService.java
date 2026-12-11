@@ -3,7 +3,6 @@ package no.idporten.eudiw.trustlist.service;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import no.idporten.eudiw.trustlist.config.DigdirProperties;
 import no.idporten.eudiw.trustlist.config.Trustlist602Properties;
 import no.idporten.eudiw.trustlist.domain.etsi602.Trustlist;
 import no.idporten.eudiw.trustlist.etsi119602.pojo.LoTE;
@@ -23,11 +22,9 @@ import static no.idporten.eudiw.trustlist.service.Common602Converter.*;
 public class Trustlist602GeneratorService {
 
     private final Trustlist602Properties trustlistProperties;
-    private final DigdirProperties digdirProperties;
 
-    public Trustlist602GeneratorService(Trustlist602Properties trustlistProperties, DigdirProperties digdirProperties) {
+    public Trustlist602GeneratorService(Trustlist602Properties trustlistProperties) {
         this.trustlistProperties = trustlistProperties;
-        this.digdirProperties = digdirProperties;
     }
 
     public LoTE generateTrustlist(String trustlist) {
@@ -37,20 +34,19 @@ public class Trustlist602GeneratorService {
         }
         LoTE lote = new LoTE();
 
-        lote.setListAndSchemeInformation(createListAndSchemeInformation(list.schemeInformation(), digdirProperties));
+        lote.setListAndSchemeInformation(createListAndSchemeInformation(list.schemeInformation()));
         if (list.trustedEntities() != null) {
-            lote.setTrustedEntitiesList(createListOfTrustedEntity(list.trustedEntities(), digdirProperties));
+            lote.setTrustedEntitiesList(createListOfTrustedEntity(list.trustedEntities()));
         }
         return lote;
     }
 
-
-    private static List<TrustedEntity> createListOfTrustedEntity(@Valid @NotNull Map<String, no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntity> trustedEntityMap, DigdirProperties digdirProperties) {
+    private static List<TrustedEntity> createListOfTrustedEntity(@Valid @NotNull Map<String, no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntity> trustedEntityMap) {
 
         List<TrustedEntity> finishedList = new ArrayList<>();
         for (no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntity entity : trustedEntityMap.values()) {
             TrustedEntity trustedEntity = new TrustedEntity();
-            TrustedEntityInformation trustedEntityInformation = populateTrustedEntityInformation(digdirProperties, entity.trustedEntityInformation());
+            TrustedEntityInformation trustedEntityInformation = populateTrustedEntityInformation(entity.trustedEntityInformation());
             trustedEntity.setTrustedEntityInformation(trustedEntityInformation);
 
             if (entity.trustedEntityServices() != null) {
