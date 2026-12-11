@@ -144,6 +144,10 @@ class Common602ConverterTest {
             assertEquals(URI.create("mailto:entity@example.org"), result.getTEAddress().getTEElectronicAddress().getFirst().getUriValue());
             assertEquals(URI.create("https://entity.example.org"), result.getTEAddress().getTEElectronicAddress().get(2).getUriValue());
             assertEquals(URI.create("tel:+4712345678"), result.getTEAddress().getTEElectronicAddress().get(4).getUriValue());
+            assertEquals("Testveien 1", result.getTEAddress().getTEPostalAddress().getFirst().getStreetAddress());
+            assertEquals("1234", result.getTEAddress().getTEPostalAddress().getFirst().getPostalCode());
+            assertEquals("Oslo", result.getTEAddress().getTEPostalAddress().getFirst().getLocality());
+            assertEquals("NO", result.getTEAddress().getTEPostalAddress().getFirst().getCountry());
             assertEquals(2, result.getTEName().size());
             assertEquals(2, result.getTETradeName().size());
         }
