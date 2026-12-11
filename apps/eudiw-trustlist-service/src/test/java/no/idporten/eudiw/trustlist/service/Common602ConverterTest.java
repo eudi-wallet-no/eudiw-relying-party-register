@@ -4,10 +4,13 @@ import no.idporten.eudiw.trustlist.config.DigdirProperties;
 import no.idporten.eudiw.trustlist.domain.Address;
 import no.idporten.eudiw.trustlist.domain.TSName;
 import no.idporten.eudiw.trustlist.domain.etsi602.TeAddress;
+import no.idporten.eudiw.trustlist.domain.etsi602.TeElectronicAddress;
+import no.idporten.eudiw.trustlist.domain.etsi602.SchemeOperator;
 import no.idporten.eudiw.trustlist.etsi119602.pojo.MultiLangString;
 import no.idporten.eudiw.trustlist.etsi119602.pojo.NonEmptyMultiLangURI;
 import no.idporten.eudiw.trustlist.etsi119602.pojo.PostalAddress;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 
 import java.math.BigInteger;
 import java.net.URI;
@@ -24,7 +27,7 @@ class Common602ConverterTest {
     void testCreateListOfElectronicAddresses() {
         DigdirProperties digdirProperties = new DigdirProperties("Testnavn NO", "Testnavn EN", "my@test.org", "https://www.test.org", null);
 
-        List<NonEmptyMultiLangURI> listOfElectronicAddresses = Common602Converter.createListOfElectronicAddresses(digdirProperties.email(), digdirProperties.web());
+        List<NonEmptyMultiLangURI> listOfElectronicAddresses = Common602Converter.createListOfElectronicAddresses(digdirProperties.email(), URI.create(digdirProperties.web()));
         assertNotNull(listOfElectronicAddresses);
         assertEquals(4, listOfElectronicAddresses.size());
 
@@ -88,9 +91,6 @@ class Common602ConverterTest {
         @Test
         void testCreateListAndSchemeInformation() {
             Address adr = new Address("Testveien 1", "1234", "Oslo", "NO");
-            DigdirProperties digdirProperties =
-                    new DigdirProperties("Testnavn NO", "Testnavn EN", "my@test.org", "https://www.test.org", adr);
-
             no.idporten.eudiw.trustlist.domain.etsi602.ListAndSchemeInformation domainInfo =
                     new no.idporten.eudiw.trustlist.domain.etsi602.ListAndSchemeInformation(
                             new TSName("Ordning NO", "Scheme EN"),
@@ -99,36 +99,40 @@ class Common602ConverterTest {
                             URI.create("http://PID"),
                             new no.idporten.eudiw.trustlist.domain.TSUri("https://example.no/info", "https://example.com/info"),
                             URI.create("urn://MANUAL"),
-                            "https://example.com/rules"
+                            "https://example.com/rules",
+                            new SchemeOperator(new TSName("Operator NO", "Operator EN"), adr, "mailto:operator@example.org", "https://operator.example.org"),
+                            URI.create("https://example.org/policy")
                     );
 
             no.idporten.eudiw.trustlist.etsi119602.pojo.ListAndSchemeInformation result =
-                    Common602Converter.createListAndSchemeInformation(domainInfo, digdirProperties);
+                    Common602Converter.createListAndSchemeInformation(domainInfo);
 
             assertNotNull(result);
             assertEquals(1, result.getLoTEVersionIdentifier());
             assertEquals(1, result.getLoTESequenceNumber());
             assertNotNull(result.getSchemeOperatorName());
             assertNotNull(result.getSchemeOperatorAddress());
+            assertEquals("Operator NO", result.getSchemeOperatorName().getFirst().getValue());
+            assertEquals(URI.create("mailto:operator@example.org"), result.getSchemeOperatorAddress().getSchemeOperatorElectronicAddress().getFirst().getUriValue());
+            assertEquals(URI.create("https://example.org/policy"),
+                    ((no.idporten.eudiw.trustlist.domain.etsi602.pojo.LoTEPolicy) result.getPolicyOrLegalNotice().getFirst()).loTEPolicy().getUriValue());
             assertNotNull(result.getSchemeName());
             assertNotNull(result.getSchemeInformationURI());
         }
 
         @Test
-        void testPopulateTrustedEntityInformationWithPhone() {
+        @DisplayName("Should publish the configured entity address with phone number")
+        void shouldPublishTheConfiguredEntityAddressWithPhoneNumber() {
             Address adr = new Address("Testveien 1", "1234", "Oslo", "NO");
-            DigdirProperties digdirProperties =
-                    new DigdirProperties("Testnavn NO", "Testnavn EN", "my@test.org", "https://www.test.org", adr);
-
             no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityInformation domainInfo =
                     new no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityInformation(
                             "Entity Name",
                             "Entity Trade Name",
                             new no.idporten.eudiw.trustlist.domain.etsi602.InformationUri("https://a.no", null, "https://c.com"),
-                            new TeAddress("55555555")
+                            new TeAddress(new TeElectronicAddress("mailto:entity@example.org", URI.create("https://entity.example.org"), "tel:+4712345678"), adr)
                     );
 
-            var result = Common602Converter.populateTrustedEntityInformation(digdirProperties, domainInfo);
+            var result = Common602Converter.populateTrustedEntityInformation(domainInfo);
 
             assertNotNull(result);
             assertNotNull(result.getTEName());
@@ -137,24 +141,25 @@ class Common602ConverterTest {
             assertNotNull(result.getTEInformationURI());
             assertNotNull(result.getTEAddress().getTEElectronicAddress());
             assertEquals(6, result.getTEAddress().getTEElectronicAddress().size());
+            assertEquals(URI.create("mailto:entity@example.org"), result.getTEAddress().getTEElectronicAddress().getFirst().getUriValue());
+            assertEquals(URI.create("https://entity.example.org"), result.getTEAddress().getTEElectronicAddress().get(2).getUriValue());
+            assertEquals(URI.create("tel:+4712345678"), result.getTEAddress().getTEElectronicAddress().get(4).getUriValue());
             assertEquals(2, result.getTEName().size());
             assertEquals(2, result.getTETradeName().size());
         }
         @Test
-        void testPopulateTrustedEntityInformationWithoutPhone() {
+        @DisplayName("Should publish the configured entity address without phone number")
+        void shouldPublishTheConfiguredEntityAddressWithoutPhoneNumber() {
             Address adr = new Address("Testveien 1", "1234", "Oslo", "NO");
-            DigdirProperties digdirProperties =
-                    new DigdirProperties("Testnavn NO", "Testnavn EN", "my@test.org", "https://www.test.org", adr);
-
             no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityInformation domainInfo =
                     new no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityInformation(
                             "Entity Name",
                             "Entity Trade Name",
                             new no.idporten.eudiw.trustlist.domain.etsi602.InformationUri("https://a.no", null, "https://c.com"),
-                            null
+                            new TeAddress(new TeElectronicAddress("mailto:entity@example.org", URI.create("https://entity.example.org"), null), adr)
                     );
 
-            var result = Common602Converter.populateTrustedEntityInformation(digdirProperties, domainInfo);
+            var result = Common602Converter.populateTrustedEntityInformation(domainInfo);
 
             assertNotNull(result);
             assertNotNull(result.getTEName());

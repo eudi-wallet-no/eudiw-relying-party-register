@@ -293,7 +293,15 @@ trustlist-service:
             te-name: DIGITALISERINGSDIREKTORATET
             te-trade-name: "NTRNO-NOFOR.991825827"
             te-address:
-              phone-number: "tel:+4722451000"
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/lommebok_om.html
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO
@@ -322,6 +330,16 @@ trustlist-service:
             te-name: EUDI Wallet Reference Implementation
             te-trade-name: "LEIEU-123456789"
             te-address:
+                postal-address:
+                    street-address: Lørenfaret 1C
+                    postal-code: "0580"
+                    locality: Oslo
+                    country: "NO"
+                te-electronic-address:
+                    email: mailto:servicedesk@digdir.no
+                    web: https://www.digdir.no/
+                    phone-number: "tel:+4722451000"
+
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/EU
@@ -356,6 +374,10 @@ trustlist-service:
                 postal-code: "0153"
                 locality: Oslo
                 country: "NO"
+              te-electronic-address:
+                phone-number: 12345678
+                email: mailto:pki@kantega.no
+                web: https://www.kantega.no
             information-uri:
               a: https://kantega.id/lommebok/vilkar
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO

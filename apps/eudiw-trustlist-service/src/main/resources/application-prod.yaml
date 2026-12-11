@@ -47,6 +47,16 @@ trustlist-service:
           trusted-entity-information:
             te-name: DIGITALISERINGSDIREKTORATET
             te-trade-name: "NTRNO-NOFOR.991825827"
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "22451000"
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/lommebok_om.html
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO

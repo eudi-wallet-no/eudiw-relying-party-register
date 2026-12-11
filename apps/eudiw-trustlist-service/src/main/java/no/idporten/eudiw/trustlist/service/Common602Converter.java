@@ -4,7 +4,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import no.idporten.eudiw.trustlist.config.DigdirProperties;
 import no.idporten.eudiw.trustlist.domain.Address;
 import no.idporten.eudiw.trustlist.domain.TSUri;
 import no.idporten.eudiw.trustlist.domain.etsi602.*;
@@ -16,8 +15,6 @@ import no.idporten.eudiw.trustlist.etsi119602.pojo.ServiceInformation;
 import no.idporten.eudiw.trustlist.etsi119602.pojo.TrustedEntityInformation;
 import no.idporten.eudiw.trustlist.etsi119602.pojo.TrustedEntityService;
 import org.jspecify.annotations.NonNull;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.time.ZonedDateTime;
@@ -30,17 +27,15 @@ import static no.idporten.eudiw.trustlist.service.LangCode.NO;
 
 public class Common602Converter {
 
-    private static final Logger log = LoggerFactory.getLogger(Common602Converter.class);
-
-    protected static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank String web) {
+    protected static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank URI web) {
         return createListOfElectronicAddresses(email, web, null);
     }
 
-    private static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank String web, String phoneNumber) {
+    private static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank URI web, String phoneNumber) {
         NonEmptyMultiLangURI emailNo = createNonEmptyMultiLangURI(NO.getCode(), email);
         NonEmptyMultiLangURI emailEn = createNonEmptyMultiLangURI(EN.getCode(), email);
-        NonEmptyMultiLangURI webPageNo = createNonEmptyMultiLangURI(NO.getCode(), web);
-        NonEmptyMultiLangURI webPageEn = createNonEmptyMultiLangURI(EN.getCode(), web);
+        NonEmptyMultiLangURI webPageNo = createNonEmptyMultiLangURIFromUri(NO.getCode(), web);
+        NonEmptyMultiLangURI webPageEn = createNonEmptyMultiLangURIFromUri(EN.getCode(), web);
 
         if (phoneNumber == null) {
             return List.of(emailNo, emailEn, webPageNo, webPageEn);
@@ -68,6 +63,13 @@ public class Common602Converter {
         return langURI;
     }
 
+    protected static NonEmptyMultiLangURI createNonEmptyMultiLangURIFromUri(String lang, URI uri) {
+        NonEmptyMultiLangURI langURI = new NonEmptyMultiLangURI();
+        langURI.setLang(lang);
+        langURI.setUriValue(uri);
+        return langURI;
+    }
+
     protected static MultiLangString createMultiLangString(String lang, @NotEmpty String value) {
         MultiLangString langString = new MultiLangString();
         langString.setLang(lang);
@@ -75,13 +77,14 @@ public class Common602Converter {
         return langString;
     }
 
-    public static no.idporten.eudiw.trustlist.etsi119602.pojo.ListAndSchemeInformation createListAndSchemeInformation(ListAndSchemeInformation schemaProps, DigdirProperties digdirProperties) {
+    public static no.idporten.eudiw.trustlist.etsi119602.pojo.ListAndSchemeInformation createListAndSchemeInformation(ListAndSchemeInformation schemaProps) {
         no.idporten.eudiw.trustlist.etsi119602.pojo.ListAndSchemeInformation listAndSchemeInformation = new no.idporten.eudiw.trustlist.etsi119602.pojo.ListAndSchemeInformation();
 
         listAndSchemeInformation.setLoTEVersionIdentifier(1);
         listAndSchemeInformation.setLoTESequenceNumber(schemaProps.sequenceNumber().intValue());
-        listAndSchemeInformation.setSchemeOperatorName(createSchemeOperatorName(digdirProperties.nameNo(), digdirProperties.nameEn()));
-        listAndSchemeInformation.setSchemeOperatorAddress(createSchemeOperatorAddress(digdirProperties));
+        SchemeOperator operator = schemaProps.schemeOperator();
+        listAndSchemeInformation.setSchemeOperatorName(createSchemeOperatorName(operator.name().langNo(), operator.name().langEn()));
+        listAndSchemeInformation.setSchemeOperatorAddress(createSchemeOperatorAddress(operator));
         listAndSchemeInformation.setSchemeName(createSchemaName(schemaProps));
         return getListAndSchemeInformation(schemaProps, listAndSchemeInformation, createInformationURIs(schemaProps.informationUris()));
     }
@@ -93,7 +96,7 @@ public class Common602Converter {
         listAndSchemeInformation.setStatusDeterminationApproach(schemaProps.statusDeterminationApproach());
         listAndSchemeInformation.setSchemeTypeCommunityRules(List.of(createNonEmptyMultiLangURI(EN.getCode(), schemaProps.schemeTypeCommunityRules())));
         listAndSchemeInformation.setSchemeTerritory("NO");
-        listAndSchemeInformation.setPolicyOrLegalNotice(createPolicyOrLegalNotice());
+        listAndSchemeInformation.setPolicyOrLegalNotice(createPolicyOrLegalNotice(schemaProps.policyUri()));
         ZonedDateTime issuedDateTime = schemaProps.listIssueDateTime();
         listAndSchemeInformation.setListIssueDateTime(Date.from(issuedDateTime.toInstant()));
         listAndSchemeInformation.setNextUpdate(Date.from(issuedDateTime.plusMonths(6).toInstant()));
@@ -101,10 +104,10 @@ public class Common602Converter {
         return listAndSchemeInformation;
     }
 
-    private static @NonNull List<Object> createPolicyOrLegalNotice() {
+    private static @NonNull List<Object> createPolicyOrLegalNotice(URI policyUri) {
         //String policy = "TODO: Venter på godkjenning av Endringsforordning (EU) 2024/1183 (eIDAS 2.0/endringsforordningen)";
         //LoTELegalNotice legalNotice = new LoTELegalNotice(createMultiLangString(NO.getCode(), policy));
-        LoTEPolicy loTEPolicy = new LoTEPolicy(createNonEmptyMultiLangURI(NO.getCode(), "https://samarbeid.digdir.no/digital-lommebok/bruksvilkar-og-samarbeidsavtaler-eidas-sandkassen/3288"));
+        LoTEPolicy loTEPolicy = new LoTEPolicy(createNonEmptyMultiLangURI(NO.getCode(), policyUri.toString()));
         // DSS lib validerer ikkje LoTELegalNotice, berre LoTEPolicy ok (dvs url, ikkje tekst direkte i lista).
         return List.of(loTEPolicy);
     }
@@ -132,13 +135,13 @@ public class Common602Converter {
         return List.of(createNonEmptyMultiLangURI("no", tsUri.langNo()), createNonEmptyMultiLangURI("no", tsUri.langEn()));
     }
 
-    private static SchemeOperatorAddress createSchemeOperatorAddress(DigdirProperties digdirProperties) {
+    private static SchemeOperatorAddress createSchemeOperatorAddress(SchemeOperator operator) {
         SchemeOperatorAddress schemeOperatorAddress = new SchemeOperatorAddress();
 
-        PostalAddress postalAddress = createPostalAddress(digdirProperties.postalAddress());
+        PostalAddress postalAddress = createPostalAddress(operator.postalAddress());
         schemeOperatorAddress.setSchemeOperatorPostalAddress(List.of(postalAddress));
 
-        List<NonEmptyMultiLangURI> electronicAddresses = createListOfElectronicAddresses(digdirProperties.email(), digdirProperties.web());
+        List<NonEmptyMultiLangURI> electronicAddresses = createListOfElectronicAddresses(operator.email(), URI.create(operator.web()));
         schemeOperatorAddress.setSchemeOperatorElectronicAddress(electronicAddresses);
 
         return schemeOperatorAddress;
@@ -151,80 +154,22 @@ public class Common602Converter {
                 teTradeName)));
     }
 
-    public static TrustedEntityInformation populateTrustedEntityInformation(DigdirProperties digdirProperties, @Valid no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityInformation entityInformation) {
+    public static TrustedEntityInformation populateTrustedEntityInformation(@Valid no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityInformation entityInformation) {
         TrustedEntityInformation trustedEntityInformation = new TrustedEntityInformation();
         trustedEntityInformation.setTEName(addSameNameForNoEn(entityInformation.teName()));
         trustedEntityInformation.setTETradeName(addSameNameForNoEn(entityInformation.teTradeName()));
 
         TeAddress address = entityInformation.teAddress();
-
-        Address postalAddress = digdirProperties.postalAddress();
-        String email = digdirProperties.email();
-        String web = digdirProperties.web();
-        String phone = null;
-
-        if (address != null) {
-            if (address.postalAddress() != null) {
-                postalAddress = address.postalAddress();
-            }
-
-            TeElectronicAddress electronicAddress = address.teElectronicAddress();
-
-            if (electronicAddress != null) {
-                if (electronicAddress.email() != null) {
-                    email = electronicAddress.email();
-                }
-                if (electronicAddress.web() != null) {
-                    web = electronicAddress.web().toString();
-                }
-                phone = electronicAddress.phoneNumber();
-            }
-        }
-        trustedEntityInformation.setTEAddress(
-                createTEAddress(postalAddress, email, web, phone)
-        );
-        trustedEntityInformation.getTEAddress().setTEElectronicAddress(
-                createListOfElectronicAddresses(email, web, phone)
-        );
-//        // Should be possible to configure address and number for wallet providers.
-//        if(entityInformation.teAddress() != null && entityInformation.teAddress().postalAddress() != null){
-//            log.info("Using configured postal address for trusted entity: {}", entityInformation.teAddress().postalAddress());
-//            trustedEntityInformation.setTEAddress(createTEAddress(entityInformation.teAddress().postalAddress(),
-//                    entityInformation.teAddress().teElectronicAddress().email(),
-//                    String.valueOf(entityInformation.teAddress().teElectronicAddress().web())));
-//            // Ikkje krav om telefonnummer for ACA (men for PID)
-//        } else if (entityInformation.teAddress() != null && entityInformation.teAddress().teElectronicAddress().phoneNumber() != null) {
-//            trustedEntityInformation.setTEAddress(createTEAddress(digdirProperties.postalAddress(), digdirProperties.email(), digdirProperties.web(), entityInformation.teAddress().teElectronicAddress().phoneNumber()));
-//        } else {
-//            trustedEntityInformation.setTEAddress(createTEAddress(digdirProperties.postalAddress(), digdirProperties.email(), digdirProperties.web()));
-//        }
+        trustedEntityInformation.setTEAddress(createTEAddress(address.postalAddress(), address.teElectronicAddress()));
         trustedEntityInformation.setTEInformationURI(populateTEInformationUri(entityInformation.informationUri()));
         return trustedEntityInformation;
     }
 
-    /**
-     *
-     * @param address
-     * @param email
-     * @param website
-     * @return etsi602 spec object of the trusted entity address.
-     */
-    private static TEAddress createTEAddress(@Valid @NotNull Address address, @NotBlank String email, @NotBlank String website) {
-        return createTEAddress(address, email, website, null);
-    }
-
-    /**
-     *
-     * @param address
-     * @param email
-     * @param website
-     * @param phoneNumber
-     * @return etsi602 spec object of the trusted entity address.
-     */
-    private static TEAddress createTEAddress(@Valid @NotNull Address address, @NotBlank String email, @NotBlank String website, String phoneNumber) {
+    private static TEAddress createTEAddress(@Valid @NotNull Address address, TeElectronicAddress electronicAddress) {
 
         PostalAddress postalAddress = createPostalAddress(address);
-        List<NonEmptyMultiLangURI> electronicAddresses = createListOfElectronicAddresses(email, website, phoneNumber);
+        List<NonEmptyMultiLangURI> electronicAddresses = createListOfElectronicAddresses(electronicAddress.email(),
+                electronicAddress.web(), electronicAddress.phoneNumber());
         TEAddress teAddress = new TEAddress();
         teAddress.setTEElectronicAddress(electronicAddresses);
         teAddress.setTEPostalAddress(List.of(postalAddress));
