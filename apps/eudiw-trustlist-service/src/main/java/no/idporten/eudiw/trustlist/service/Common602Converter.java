@@ -27,21 +27,21 @@ import static no.idporten.eudiw.trustlist.service.LangCode.NO;
 
 public class Common602Converter {
 
-    protected static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank String web) {
-        return createListOfElectronicAddresses(email, web, null);
+    protected static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank String phoneNumber) {
+        return createListOfElectronicAddresses(email, null, phoneNumber);
     }
 
-    private static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email, @NotBlank String web, String phoneNumber) {
+    private static List<NonEmptyMultiLangURI> createListOfElectronicAddresses(@NotBlank String email,String web, @NotBlank String phoneNumber) {
         NonEmptyMultiLangURI emailNo = createNonEmptyMultiLangURI(NO.getCode(), email);
         NonEmptyMultiLangURI emailEn = createNonEmptyMultiLangURI(EN.getCode(), email);
-        NonEmptyMultiLangURI webPageNo = createNonEmptyMultiLangURI(NO.getCode(), web);
-        NonEmptyMultiLangURI webPageEn = createNonEmptyMultiLangURI(EN.getCode(), web);
+        NonEmptyMultiLangURI phoneNumberNo = createNonEmptyMultiLangURI(NO.getCode(), phoneNumber);
+        NonEmptyMultiLangURI phoneNumberEn = createNonEmptyMultiLangURI(EN.getCode(), phoneNumber);
 
-        if (phoneNumber == null) {
-            return List.of(emailNo, emailEn, webPageNo, webPageEn);
+        if (web == null) {
+            return List.of(emailNo, emailEn, phoneNumberNo, phoneNumberEn);
         } else {
-            NonEmptyMultiLangURI phoneNumberNo = createNonEmptyMultiLangURI(NO.getCode(), phoneNumber);
-            NonEmptyMultiLangURI phoneNumberEn = createNonEmptyMultiLangURI(EN.getCode(), phoneNumber);
+            NonEmptyMultiLangURI webPageNo = createNonEmptyMultiLangURI(NO.getCode(), web);
+            NonEmptyMultiLangURI webPageEn = createNonEmptyMultiLangURI(EN.getCode(), web);
             return List.of(emailNo, emailEn, webPageNo, webPageEn, phoneNumberNo, phoneNumberEn);
         }
     }

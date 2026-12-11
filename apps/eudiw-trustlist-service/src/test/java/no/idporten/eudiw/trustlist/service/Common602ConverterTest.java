@@ -148,7 +148,7 @@ class Common602ConverterTest {
             assertEquals(2, result.getTETradeName().size());
         }
         @Test
-        @DisplayName("Should publish the configured entity address without phone number")
+        @DisplayName("Should publish the configured entity address without web address")
         void shouldPublishTheConfiguredEntityAddressWithoutPhoneNumber() {
             Address adr = new Address("Testveien 1", "1234", "Oslo", "NO");
             no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityInformation domainInfo =
@@ -156,8 +156,7 @@ class Common602ConverterTest {
                             "Entity Name",
                             "Entity Trade Name",
                             new no.idporten.eudiw.trustlist.domain.etsi602.InformationUri("https://a.no", null, "https://c.com"),
-                            new TeAddress(new TeElectronicAddress("mailto:entity@example.org", "https://entity.example.org", null), adr)
-                    );
+                            new TeAddress(new TeElectronicAddress("mailto:entity@example.org",  null, "tel:+4712345678"), adr));
 
             var result = Common602Converter.populateTrustedEntityInformation(domainInfo);
 
