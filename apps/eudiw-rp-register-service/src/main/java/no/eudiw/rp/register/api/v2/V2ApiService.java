@@ -41,6 +41,7 @@ import no.eudiw.rp.register.repository.WalletRelyingPartyRepository;
 import no.eudiw.rp.register.repository.WalletRelyingPartyServiceRepository;
 import no.eudiw.rp.register.service.EntitlementService;
 import no.eudiw.rp.register.service.RelyingPartyCertificateService;
+import no.eudiw.rp.register.service.RelyingPartyRegistrationLookupService;
 import no.eudiw.rp.register.service.RelyingPartyService;
 import no.eudiw.rp.register.service.WalletRelyingPartyLookupService;
 import org.springframework.data.domain.Page;
@@ -73,6 +74,7 @@ public class V2ApiService {
     private final WalletRelyingPartyServiceRepository walletRelyingPartyServiceRepository;
     private final RelyingPartyInstanceRepository relyingPartyInstanceRepository;
     private final WalletRelyingPartyLookupService walletRelyingPartyLookupService;
+    private final RelyingPartyRegistrationLookupService registrationLookupService;
     private final RegistryProperties registryProperties;
     private final SupervisoryAuthorityProperties supervisoryAuthorityProperties;
     private final EntitlementService entitlementService;
@@ -341,13 +343,8 @@ public class V2ApiService {
         UUID relyingPartyServiceId,
         RelyingPartyInstanceRequest request
     ) {
-        walletRelyingPartyRepository
-            .findByActiveServiceIdForUpdate(relyingPartyServiceId)
-            .orElseThrow(() -> new NotFoundException("Service not found or inactive"));
-
-        WalletRelyingPartyService relyingPartyServiceEntity = walletRelyingPartyServiceRepository
-            .findActiveById(relyingPartyServiceId)
-            .orElseThrow(() -> new NotFoundException("Service not found or inactive"));
+        WalletRelyingPartyService relyingPartyServiceEntity =
+            findActiveRelyingPartyServiceForUpdate(relyingPartyServiceId);
 
         var relyingPartyEntitlements = request.toDomainRelyingPartyEntitlements();
         relyingPartyEntitlements.forEach(selection ->
@@ -566,16 +563,8 @@ public class V2ApiService {
     }
 
     private RelyingPartyInstance findRelyingPartyInstanceForUpdate(UUID relyingPartyInstanceId) {
-        walletRelyingPartyRepository.findByInstanceIdForUpdate(relyingPartyInstanceId)
+        return registrationLookupService.findEditableInstanceForUpdate(relyingPartyInstanceId)
             .orElseThrow(() -> new NotFoundException("RelyingPartyInstance not found"));
-
-        RelyingPartyInstance instance = findRelyingPartyInstance(relyingPartyInstanceId);
-        requireNotRevoked(instance.getWalletRelyingPartyService());
-        if (!instance.isActive()) {
-            throw new BadRequestException("A revoked instance cannot be changed");
-        }
-
-        return instance;
     }
 
     private void validateCredentialIssuerUrls(
@@ -612,24 +601,13 @@ public class V2ApiService {
     }
 
     private WalletRelyingPartyService findRevocableRelyingPartyServiceForUpdate(UUID relyingPartyServiceId) {
-        walletRelyingPartyRepository.findByServiceIdForUpdate(relyingPartyServiceId)
+        return registrationLookupService.findRevocableServiceForUpdate(relyingPartyServiceId)
             .orElseThrow(() -> new NotFoundException("Service not found"));
-
-        return findRelyingPartyService(relyingPartyServiceId);
     }
 
     private WalletRelyingPartyService findEditableRelyingPartyServiceForUpdate(UUID relyingPartyServiceId) {
-        WalletRelyingPartyService service = findRevocableRelyingPartyServiceForUpdate(relyingPartyServiceId);
-        requireNotRevoked(service);
-
-        return service;
-    }
-
-    private void requireNotRevoked(WalletRelyingPartyService service) {
-        requireNotRevoked(service.getWalletRelyingParty());
-        if (WalletRelyingPartyService.STATUS_REVOKED.equals(service.getStatus())) {
-            throw new BadRequestException("A revoked service cannot be changed");
-        }
+        return registrationLookupService.findEditableServiceForUpdate(relyingPartyServiceId)
+            .orElseThrow(() -> new NotFoundException("Service not found"));
     }
 
     private void requireNotRevoked(WalletRelyingParty relyingParty) {
@@ -639,10 +617,7 @@ public class V2ApiService {
     }
 
     private WalletRelyingPartyService findActiveRelyingPartyServiceForUpdate(UUID relyingPartyServiceId) {
-        walletRelyingPartyRepository.findByActiveServiceIdForUpdate(relyingPartyServiceId)
-            .orElseThrow(() -> new NotFoundException("Service not found or inactive"));
-
-        return walletRelyingPartyServiceRepository.findActiveById(relyingPartyServiceId)
+        return registrationLookupService.findActiveServiceForUpdate(relyingPartyServiceId)
             .orElseThrow(() -> new NotFoundException("Service not found or inactive"));
     }
 

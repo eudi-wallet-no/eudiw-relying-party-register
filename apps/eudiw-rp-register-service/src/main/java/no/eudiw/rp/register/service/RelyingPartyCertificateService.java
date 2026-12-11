@@ -13,7 +13,6 @@ import no.eudiw.rp.register.integrations.certificateservice.config.RelyingPartyC
 import no.eudiw.rp.register.repository.AccessCertificateRepository;
 import no.eudiw.rp.register.repository.IssuerCertificateRepository;
 import no.eudiw.rp.register.repository.RelyingPartyInstanceRepository;
-import no.eudiw.rp.register.repository.WalletRelyingPartyRepository;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +34,7 @@ public class RelyingPartyCertificateService {
 
     private final RelyingPartyCertificateServiceProperties properties;
     private final RelyingPartyInstanceRepository relyingPartyRepository;
-    private final WalletRelyingPartyRepository walletRelyingPartyRepository;
+    private final RelyingPartyRegistrationLookupService registrationLookupService;
     private final AccessCertificateRepository accessCertificateRepository;
     private final IssuerCertificateRepository issuerCertificateRepository;
 
@@ -137,18 +136,13 @@ public class RelyingPartyCertificateService {
     }
 
     private RelyingPartyInstance getActiveRelyingPartyForUpdate(UUID relyingPartyId) {
-        // Lock the owning WalletRelyingParty first: registration state is only reliable after the lock is held.
-        walletRelyingPartyRepository.findByActiveInstanceIdForUpdate(relyingPartyId)
-                .orElseThrow(() -> new NotFoundException("Certificate registree does not exist or is inactive"));
-
-        return relyingPartyRepository
-                .findActiveRegistrationById(relyingPartyId)
-                .orElseThrow(() -> new NotFoundException("Certificate registree does not exist or is inactive"));
+        return registrationLookupService.findActiveInstanceForUpdate(relyingPartyId)
+            .orElseThrow(() -> new NotFoundException("Certificate registree does not exist or is inactive"));
     }
 
     @Transactional
     public void revokeAccessCertificate(UUID certificateId, UUID relyingPartyId) {
-        walletRelyingPartyRepository.findByInstanceIdForUpdate(relyingPartyId)
+        registrationLookupService.lockInstanceOwner(relyingPartyId)
             .orElseThrow(() -> new NotFoundException("Certificate holder does not exist"));
 
         AccessCertificate certificate = accessCertificateRepository
@@ -168,7 +162,7 @@ public class RelyingPartyCertificateService {
 
     @Transactional
     public void revokeIssuerCertificate(UUID certificateId, UUID relyingPartyId) {
-        walletRelyingPartyRepository.findByInstanceIdForUpdate(relyingPartyId)
+        registrationLookupService.lockInstanceOwner(relyingPartyId)
             .orElseThrow(() -> new NotFoundException("Certificate holder does not exist"));
 
         IssuerCertificate certificate = issuerCertificateRepository

@@ -37,6 +37,7 @@ public class RelyingPartyService {
     private final RelyingPartyInstanceRepository relyingPartyInstanceRepository;
     private final WalletRelyingPartyRepository walletRelyingPartyRepository;
     private final WalletRelyingPartyLookupService walletRelyingPartyLookupService;
+    private final RelyingPartyRegistrationLookupService registrationLookupService;
     private final WalletRelyingPartyServiceRepository walletRelyingPartyServiceRepository;
     private final RelyingPartyCertificateService certificateService;
 
@@ -77,19 +78,18 @@ public class RelyingPartyService {
     }
 
     public void revokeRelyingPartyService(UUID serviceId) {
-        walletRelyingPartyRepository.findByServiceIdForUpdate(serviceId)
+        WalletRelyingPartyService relyingPartyService = registrationLookupService
+            .findRevocableServiceForUpdate(serviceId)
             .orElseThrow(() -> new NotFoundException("Service not found"));
-        WalletRelyingPartyService relyingPartyService = walletRelyingPartyServiceRepository.findById(serviceId)
-            .orElseThrow(() -> new NotFoundException("Service not found"));
+
         revokeServiceAndInstances(relyingPartyService);
         walletRelyingPartyServiceRepository.saveAndFlush(relyingPartyService);
     }
 
     public void revokeRelyingPartyInstance(UUID instanceId) {
-        walletRelyingPartyRepository.findByInstanceIdForUpdate(instanceId)
+        RelyingPartyInstance instance = registrationLookupService.findRevocableInstanceForUpdate(instanceId)
             .orElseThrow(() -> new NotFoundException("Relying party not found"));
-        RelyingPartyInstance instance = relyingPartyInstanceRepository.findById(instanceId)
-            .orElseThrow(() -> new NotFoundException("Relying party not found"));
+
         revokeInstanceAndCertificates(instance);
         relyingPartyInstanceRepository.saveAndFlush(instance);
     }
