@@ -19,6 +19,10 @@ public record PartyResource(
     long lastUpdatedMs,
     LegalPerson legalPerson
 ) {
+    public ServiceStatus effectiveStatus() {
+        return revokedAt == null ? ServiceStatus.ACTIVE : ServiceStatus.REVOKED;
+    }
+
     public String displayName() {
         if (legalPerson != null && legalPerson.legalName() != null && !legalPerson.legalName().isEmpty()) {
             return legalPerson.legalName().getFirst();

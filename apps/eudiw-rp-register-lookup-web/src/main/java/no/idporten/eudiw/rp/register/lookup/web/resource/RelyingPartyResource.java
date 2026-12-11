@@ -28,7 +28,7 @@ public record RelyingPartyResource(
 
     UUID partyId,
     boolean partyRevoked,
-    String status,
+    ServiceStatus status,
     List<String> entitlements,
 
     @JsonIgnore
@@ -60,8 +60,12 @@ public record RelyingPartyResource(
             .toList();
     }
 
-    public String effectiveStatus() {
-        return partyRevoked ? "revoked" : status;
+    public ServiceStatus effectiveStatus() {
+        if (partyRevoked) {
+            return ServiceStatus.REVOKED;
+        }
+
+        return status == null ? ServiceStatus.UNKNOWN : status;
     }
 
     public List<IntendedUseResource> activeIntendedUses() {

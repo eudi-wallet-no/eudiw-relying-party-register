@@ -9,6 +9,7 @@ import no.idporten.eudiw.rp.register.lookup.web.form.SearchForm;
 import no.idporten.eudiw.rp.register.lookup.web.resource.PagedResponse;
 import no.idporten.eudiw.rp.register.lookup.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.RelyingPartyResource;
+import no.idporten.eudiw.rp.register.lookup.web.resource.ServiceStatus;
 import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.IntendedUseResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.MultiLangStringResource;
 import okhttp3.mockwebserver.MockResponse;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -48,6 +50,25 @@ public class RelyingPartiesServiceTest {
 
     @Autowired
     private MockWebServer mockWebServer;
+
+    @DisplayName("Should preserve service status and show unknown register values as unknown")
+    @ParameterizedTest(name = "Register status {0} is shown as {1}")
+    @CsvSource({"active, ACTIVE", "suspended, SUSPENDED", "revoked, REVOKED", "future-status, UNKNOWN", ", UNKNOWN"})
+    void shouldPreserveServiceStatusAndShowUnknownRegisterValuesAsUnknown(String status, ServiceStatus expected) {
+        var id = UUID.randomUUID();
+        var statusJson = status == null ? "null" : "\"" + status + "\"";
+        mockWebServer.enqueue(new MockResponse().setResponseCode(200)
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"id": "%s", "orgno": "123456789", "organizationName": "Party",
+                 "serviceTradeName": "Service", "partyRevoked": false, "status": %s,
+                 "entitlements": [], "createdMs": 1, "lastUpdatedMs": 2}
+                """.formatted(id, statusJson)));
+
+        var service = lookupService.get(id);
+
+        assertEquals(expected, service.effectiveStatus());
+    }
 
     @DisplayName("then the ResponseErrorHandler properly handles valid 401 response")
     @Test
@@ -94,7 +115,7 @@ public class RelyingPartiesServiceTest {
         var service = result.content().getFirst();
         assertEquals(serviceId, service.id());
         assertEquals(partyId, service.partyId());
-        assertEquals("revoked", service.effectiveStatus());
+        assertEquals(ServiceStatus.REVOKED, service.effectiveStatus());
         assertEquals(List.of(new RelyingPartyEntitlementResource("role-one", "Verifier"),
             new RelyingPartyEntitlementResource("unknown-role", "unknown-role")), service.relyingPartyEntitlements());
         assertEquals(31, result.page().totalElements());
@@ -164,7 +185,7 @@ public class RelyingPartiesServiceTest {
 
         var service = lookupService.get(serviceId);
 
-        assertEquals("revoked", service.effectiveStatus());
+        assertEquals(ServiceStatus.REVOKED, service.effectiveStatus());
         assertEquals(List.of(new RelyingPartyEntitlementResource("role-one", "Verifier"),
             new RelyingPartyEntitlementResource("unknown-role", "unknown-role")), service.relyingPartyEntitlements());
         assertEquals("true", takeRequest("/v2/entitlements").getRequestUrl().queryParameter("includeInactive"));

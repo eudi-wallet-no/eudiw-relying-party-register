@@ -44,7 +44,7 @@ public class ResourceGenerator extends TestDataGenerator {
             generateName(),
             UUID.randomUUID(),
             false,
-            "active",
+            ServiceStatus.ACTIVE,
             List.of("https://uri.etsi.org/19475/Entitlement/Service_Provider"),
             null,
             timeNow,

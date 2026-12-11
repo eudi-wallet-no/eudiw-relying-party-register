@@ -94,7 +94,7 @@ public class LookupControllerTests {
         @DisplayName("Should show separate party and service links and revoked status for a service under a revoked party")
         void shouldShowSeparatePartyAndServiceLinksAndRevokedStatusForAServiceUnderARevokedParty() throws Exception {
             var service = ResourceGenerator.generateRelyingPartyResource()
-                .withStatus("active")
+                .withStatus(ServiceStatus.ACTIVE)
                 .withPartyRevoked(true);
 
             String table = RenderedPageRegions.between(renderedSearchResult(service),
@@ -111,7 +111,7 @@ public class LookupControllerTests {
         @Test
         @DisplayName("Should retain inactive results, search and roles when sorting or changing result page")
         void shouldRetainInactiveResultsSearchAndRolesWhenSortingOrChangingResultPage() throws Exception {
-            var service = ResourceGenerator.generateRelyingPartyResource().withStatus("suspended");
+            var service = ResourceGenerator.generateRelyingPartyResource().withStatus(ServiceStatus.SUSPENDED);
             doReturn(new PagedResponse<>(List.of(service), new PagedResponse.PageMetadata(25, 1, 60, 3)))
                 .when(lookupService).searchWithEntitlementDisplayNames(any());
 

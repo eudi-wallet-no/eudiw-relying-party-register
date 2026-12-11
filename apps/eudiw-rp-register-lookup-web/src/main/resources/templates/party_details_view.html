@@ -18,7 +18,7 @@
         <div class="page-intro">
             <div class="lookup-details__heading">
                 <h1 class="ds-heading lookup-details__title" data-size="xl" th:text="${party.displayName()}"></h1>
-                <span th:replace="~{fragments/status_fragments :: status_tag(${party.revokedAt == null ? 'active' : 'revoked'})}"></span>
+                <span th:replace="~{fragments/status_fragments :: status_tag(${party.effectiveStatus()})}"></span>
             </div>
             <p class="ds-paragraph lookup-page__lead" data-size="lg">Brukarstad</p>
         </div>
@@ -50,7 +50,7 @@
                         <tr th:each="service : ${services.content}">
                             <td><a class="ds-link" th:href="@{|/services/${service.id}|}" th:text="${service.tradeName}"></a></td>
                             <td><ul class="lookup-results__list"><li th:each="role : ${service.relyingPartyEntitlements()}" th:text="${role.displayName}"></li></ul></td>
-                            <td><span th:replace="~{fragments/status_fragments :: status_tag(${party.revokedAt != null ? 'revoked' : service.effectiveStatus()})}"></span></td>
+                            <td><span th:replace="~{fragments/status_fragments :: status_tag(${party.revokedAt != null ? party.effectiveStatus() : service.effectiveStatus()})}"></span></td>
                         </tr>
                         </tbody>
                     </table>

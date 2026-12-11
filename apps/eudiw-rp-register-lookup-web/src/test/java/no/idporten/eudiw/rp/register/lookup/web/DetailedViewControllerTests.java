@@ -86,7 +86,7 @@ public class DetailedViewControllerTests {
         UUID partyId = UUID.randomUUID();
         var party = new PartyResource(partyId, "999888777", "Testorganisasjonen AS", false,
             "NO", LocalDate.of(2025, 3, 1), 1736899200000L, 1736899200000L, null);
-        var service = ResourceGenerator.generateRelyingPartyResource().withStatus("active").withPartyId(partyId);
+        var service = ResourceGenerator.generateRelyingPartyResource().withStatus(ServiceStatus.ACTIVE).withPartyId(partyId);
         when(mockRpService.getParty(partyId)).thenReturn(party);
         when(mockRpService.searchWithEntitlementDisplayNames(any()))
             .thenReturn(new PagedResponse<>(List.of(service), new PagedResponse.PageMetadata(25, 1, 60, 3)));
