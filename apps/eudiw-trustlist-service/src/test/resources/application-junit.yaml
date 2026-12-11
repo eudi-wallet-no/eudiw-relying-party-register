@@ -49,6 +49,17 @@ trustlist-service:
       keystore: signing-602
       trusted-entities:
         digdir:
+          trusted-entity-information:
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
           trusted-entity-services:
             - service-information:
                 service-type-identifier:
@@ -71,6 +82,17 @@ trustlist-service:
       keystore: signing-602-pid
       trusted-entities:
         digdir:
+          trusted-entity-information:
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
           trusted-entity-services:
             - service-information:
                 service-type-identifier:
