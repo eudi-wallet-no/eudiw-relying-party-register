@@ -160,7 +160,7 @@ class V2ServiceRolesAndIssuerUrlsApiIntegrationTest extends V2ApiIntegrationTest
             testEntitlement = entitlementRepository.saveAndFlush(new Entitlement(entitlementValue, true, "Issuer"));
             registerServiceEntitlements(registration, entitlementValue);
             setServiceIssuerUrl(registration, entitlementValue, "https://issuer.example.test/Issuer");
-            suspendService(registration);
+            suspendService(registration.relyingPartyServiceId());
             read(patch(registration.relyingPartyInstancePath() + "/entitlements"),
                 "{\"relyingPartyEntitlements\":[{\"entitlement\":\"" + entitlementValue + "\"}]}");
 

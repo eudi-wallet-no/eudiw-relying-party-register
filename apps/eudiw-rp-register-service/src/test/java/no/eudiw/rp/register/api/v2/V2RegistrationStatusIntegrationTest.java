@@ -24,11 +24,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
@@ -49,9 +46,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("junit")
 @DisplayName("Registration status")
 class V2RegistrationStatusIntegrationTest extends V2ApiIntegrationTestSupport {
 
@@ -186,7 +180,7 @@ class V2RegistrationStatusIntegrationTest extends V2ApiIntegrationTestSupport {
         void shouldRevokeASuspendedServiceAndItsInstancesAndCertificates() throws Exception {
             DomainRegistration registration = createDomainRegistration();
             UUID serviceId = registration.walletRelyingPartyService().getId();
-            suspendService(serviceId);
+            suspendService(serviceId.toString());
 
             changeRegistrationStatus("/v2/services/%s/revoke".formatted(serviceId));
 
@@ -326,7 +320,8 @@ class V2RegistrationStatusIntegrationTest extends V2ApiIntegrationTestSupport {
             switch (level) {
                 case WALLET_RELYING_PARTY -> changeRegistrationStatus(
                     "/v2/relying-parties/%s/revoke".formatted(registration.walletRelyingParty().getId()));
-                case WALLET_RELYING_PARTY_SERVICE -> suspendService(registration.walletRelyingPartyService().getId());
+                case WALLET_RELYING_PARTY_SERVICE ->
+                    suspendService(registration.walletRelyingPartyService().getId().toString());
                 case RELYING_PARTY_INSTANCE -> changeRegistrationStatus(
                     "/v2/instances/%s/revoke".formatted(registration.relyingPartyInstance().getId()));
             }
@@ -373,7 +368,7 @@ class V2RegistrationStatusIntegrationTest extends V2ApiIntegrationTestSupport {
         @DisplayName("Should read and revoke both certificate types through V2 when the entire hierarchy is inactive")
         void shouldReadAndRevokeCertificatesThroughV2ForInactiveRegistration() throws Exception {
             DomainRegistration registration = createDomainRegistration();
-            suspendService(registration.walletRelyingPartyService().getId());
+            suspendService(registration.walletRelyingPartyService().getId().toString());
             assertRegistrationStatus(registration, true, false, true, true, true, true);
 
             for (String certificateType : List.of("access", "issuer")) {
@@ -542,7 +537,7 @@ class V2RegistrationStatusIntegrationTest extends V2ApiIntegrationTestSupport {
             if (level.equals("relying-parties")) {
                 request(patch(registration.relyingPartyPath() + "/revoke")).andExpect(status().isNoContent());
             } else {
-                suspendService(registration);
+                suspendService(registration.relyingPartyServiceId());
             }
 
             request(post(registration.relyingPartyServicePath() + "/instances"), RELYING_PARTY_INSTANCE)
@@ -639,12 +634,6 @@ class V2RegistrationStatusIntegrationTest extends V2ApiIntegrationTestSupport {
     private void changeRegistrationStatus(String path) throws Exception {
         mockMvc.perform(patch(path).header(API_KEY_HEADER, API_KEY))
             .andExpect(status().isNoContent());
-    }
-
-    private void suspendService(UUID serviceId) {
-        jdbcTemplate.update(
-            "UPDATE wallet_relying_party_service SET status = ?, suspended_at = ? WHERE id = ?",
-            WalletRelyingPartyService.STATUS_SUSPENDED, LocalDate.now(ZoneOffset.UTC), serviceId.toString());
     }
 
     private void assertCertificateRequestsRejected(DomainRegistration registration) throws Exception {

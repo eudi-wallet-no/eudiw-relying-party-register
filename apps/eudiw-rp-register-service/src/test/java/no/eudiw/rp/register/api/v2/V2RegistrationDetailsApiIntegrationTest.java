@@ -343,7 +343,7 @@ class V2RegistrationDetailsApiIntegrationTest extends V2ApiIntegrationTestSuppor
             revokeParty(revokedParentService.relyingPartyId());
             request(patch(revokedService.relyingPartyServicePath() + "/revoke"))
                 .andExpect(status().isNoContent());
-            suspendService(suspendedService);
+            suspendService(suspendedService.relyingPartyServiceId());
 
             List<String> orderedServices = new ArrayList<>();
             for (int page = 0; page < 4; page++) {
@@ -405,7 +405,7 @@ class V2RegistrationDetailsApiIntegrationTest extends V2ApiIntegrationTestSuppor
         @DisplayName("Should exclude a deactivated service from service search by default")
         void shouldExcludeDeactivatedServiceFromServiceSearchByDefault() throws Exception {
             Registration registration = createRegistration();
-            suspendService(registration);
+            suspendService(registration.relyingPartyServiceId());
 
             JsonNode defaultServices = read(get("/v2/services"));
             JsonNode allServices = read(get("/v2/services").param("includeInactive", "true"));
@@ -418,7 +418,7 @@ class V2RegistrationDetailsApiIntegrationTest extends V2ApiIntegrationTestSuppor
         @DisplayName("Should include suspended services when the party filter omits the inactive filter")
         void shouldIncludeSuspendedServicesWhenThePartyFilterOmitsTheInactiveFilter() throws Exception {
             Registration registration = createRegistration();
-            suspendService(registration);
+            suspendService(registration.relyingPartyServiceId());
 
             JsonNode services = read(get("/v2/services").param("partyId", registration.relyingPartyId()));
 
@@ -430,7 +430,7 @@ class V2RegistrationDetailsApiIntegrationTest extends V2ApiIntegrationTestSuppor
         @DisplayName("Should exclude suspended services when the party filter requests active services")
         void shouldExcludeSuspendedServicesWhenThePartyFilterRequestsActiveServices() throws Exception {
             Registration registration = createRegistration();
-            suspendService(registration);
+            suspendService(registration.relyingPartyServiceId());
 
             JsonNode services = read(get("/v2/services")
                 .param("partyId", registration.relyingPartyId())

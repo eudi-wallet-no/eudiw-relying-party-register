@@ -256,7 +256,7 @@ class V2IntendedUseApiIntegrationTest extends V2ApiIntegrationTestSupport {
             Registration registration = createRegistration();
             JsonNode intendedUse = read(post(registration.intendedUsesPath()), INTENDED_USE);
             String intendedUsePath = registration.intendedUsesPath() + "/" + intendedUse.get("id").asString();
-            suspendService(registration);
+            suspendService(registration.relyingPartyServiceId());
 
             JsonNode revoked = read(patch(intendedUsePath + "/revoke"));
 

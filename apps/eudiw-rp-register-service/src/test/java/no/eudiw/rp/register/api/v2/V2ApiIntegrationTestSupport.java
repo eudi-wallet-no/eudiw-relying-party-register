@@ -30,7 +30,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -161,10 +160,10 @@ abstract class V2ApiIntegrationTestSupport {
         relyingPartyRepository.saveAndFlush(relyingParty);
     }
 
-    protected void suspendService(Registration registration) {
+    protected void suspendService(String relyingPartyServiceId) {
         jdbcTemplate.update(
             "UPDATE wallet_relying_party_service SET status = ?, suspended_at = ? WHERE id = ?",
-            WalletRelyingPartyService.STATUS_SUSPENDED, LocalDate.now(ZoneOffset.UTC), registration.relyingPartyServiceId());
+            WalletRelyingPartyService.STATUS_SUSPENDED, LocalDate.now(ZoneOffset.UTC), relyingPartyServiceId);
     }
 
     protected void clearIntendedUseRevocation(Registration registration, String intendedUseId) {
@@ -211,6 +210,5 @@ abstract class V2ApiIntegrationTestSupport {
         String relyingPartyServicePath() { return "/v2/services/" + relyingPartyServiceId; }
         String relyingPartyInstancePath() { return "/v2/instances/" + relyingPartyInstanceId; }
         String intendedUsesPath() { return relyingPartyServicePath() + "/intended-uses"; }
-        List<String> resourcePaths() { return List.of(relyingPartyPath(), relyingPartyServicePath(), relyingPartyInstancePath()); }
     }
 }
