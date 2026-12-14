@@ -308,7 +308,7 @@ trustlist-service:
 
     tsl-wallet:
       scheme-information:
-        list-issue-date-time: 2026-12-11T00:00:00.00Z
+        list-issue-date-time: 2026-12-14T00:00:00.00Z
       trusted-entities:
         digdir:
           trusted-entity-information:
@@ -397,7 +397,7 @@ trustlist-service:
                 locality: Oslo
                 country: "NO"
               te-electronic-address:
-                phone-number: "tel:+4712345678"
+                phone-number: "tel:+4793060301"
                 email: mailto:pki@kantega.no
                 web: https://www.kantega.no
             information-uri:
