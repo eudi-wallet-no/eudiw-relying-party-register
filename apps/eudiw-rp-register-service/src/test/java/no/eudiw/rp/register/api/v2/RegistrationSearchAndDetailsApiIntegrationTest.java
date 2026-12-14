@@ -18,12 +18,12 @@ import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEntitlement;
 import no.eudiw.rp.register.testdata.CertificatesGenerator;
 import no.eudiw.rp.register.testdata.EntityGenerator;
 import no.eudiw.rp.register.testdata.TestDataGenerator;
+import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
@@ -43,7 +43,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @DisplayName("Registration details")
-class V2RegistrationDetailsApiIntegrationTest extends V2ApiIntegrationTestSupport {
+class RegistrationSearchAndDetailsApiIntegrationTest extends ApiIntegrationTestSupport {
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     @Nested
     @DisplayName("Retrieve registrations")
@@ -480,80 +483,15 @@ class V2RegistrationDetailsApiIntegrationTest extends V2ApiIntegrationTestSuppor
         }
     }
 
-    @Nested
-    @DisplayName("Service references")
-    class ServiceReferences {
+    private void setOrgno(Registration registration, String orgno) {
+        var relyingParty = relyingPartyRepository.findById(UUID.fromString(registration.relyingPartyId())).orElseThrow();
+        relyingParty.setOrgno(orgno);
+        relyingPartyRepository.saveAndFlush(relyingParty);
+    }
 
-        @ParameterizedTest
-        @ValueSource(strings = {"usesIntermediaries", "servedWRPServices"})
-        @DisplayName("Should keep service references for new and changed services")
-        void shouldPreserveServiceReferencesWhenCreatingAndUpdating(String field) throws Exception {
-            String reference = """
-                {"identifier":[{"type":"EUID","identifier":"NO-123"},
-                               {"type":"urn:example:identifier","identifier":"party-1"}],
-                 "serviceIdentifier":"referenced-service","registryURI":"https://other-registry.example/wrp"}
-                """;
-            String partyId = read(post("/v2/relying-parties"),
-                "{\"orgno\":\"" + TestDataGenerator.generateValidOrgno() + "\"}").get("id").asString();
-            String serviceId = read(post("/v2/relying-parties/" + partyId + "/services"),
-                serviceRequestWithReference(field, reference)).get("id").asString();
-            String instanceId = read(post("/v2/services/" + serviceId + "/instances"), RELYING_PARTY_INSTANCE)
-                .get("id").asString();
-
-            assertEquals(objectMapper.readTree(reference), read(get("/v2/services/" + serviceId)).at("/" + field + "/0"));
-
-            String updatedReference = reference.replace("referenced-service", "updated-service")
-                .replace("other-registry.example", "updated-registry.example");
-            request(put("/v2/services/" + serviceId), serviceRequestWithReference(field, updatedReference))
-                .andExpect(status().isOk());
-
-            assertEquals(objectMapper.readTree(updatedReference),
-                read(get("/v2/services/" + serviceId)).at("/" + field + "/0"));
-            assertEquals(objectMapper.readTree(updatedReference),
-                read(get("/v2/registrations/" + instanceId)).at("/relyingPartyService/" + field + "/0"));
-        }
-
-        @ParameterizedTest
-        @ValueSource(strings = {
-            "null",
-            "{\"serviceIdentifier\":\"service\",\"registryURI\":\"https://registry.example/wrp\"}",
-            "{\"identifier\":[],\"serviceIdentifier\":\"service\",\"registryURI\":\"https://registry.example/wrp\"}",
-            "{\"identifier\":[null],\"serviceIdentifier\":\"service\",\"registryURI\":\"https://registry.example/wrp\"}",
-            "{\"identifier\":[{\"type\":\"EUID\",\"identifier\":\" \"}],\"serviceIdentifier\":\"service\",\"registryURI\":\"https://registry.example/wrp\"}",
-            "{\"identifier\":[{\"type\":\" \",\"identifier\":\"party\"}],\"serviceIdentifier\":\"service\",\"registryURI\":\"https://registry.example/wrp\"}",
-            "{\"identifier\":[{\"type\":\"EUID\",\"identifier\":\"party\"}],\"registryURI\":\"https://registry.example/wrp\"}",
-            "{\"identifier\":[{\"type\":\"EUID\",\"identifier\":\"party\"}],\"serviceIdentifier\":\"service\"}",
-            "{\"identifier\":[{\"type\":\"EUID\",\"identifier\":\"party\"}],\"serviceIdentifier\":\"service\",\"registryURI\":\"/relative\"}",
-            "{\"identifier\":[{\"type\":\"EUID\",\"identifier\":\"party\"}],\"serviceIdentifier\":\"service\",\"registryURI\":\"https://invalid uri\"}"
-        })
-        @DisplayName("Should reject intermediary references without necessary data or with incorrect data")
-        void shouldRejectInvalidIntermediaryServiceReferences(String reference) throws Exception {
-            Registration registration = createRegistration();
-
-            request(put(registration.relyingPartyServicePath()), serviceRequestWithReference("usesIntermediaries", reference))
-                .andExpect(status().isBadRequest());
-            assertTrue(read(get(registration.relyingPartyServicePath())).get("usesIntermediaries").isEmpty());
-        }
-
-        @Test
-        @DisplayName("Should reject served service references without party identifiers")
-        void shouldValidateServedServiceReferences() throws Exception {
-            Registration registration = createRegistration();
-            String reference = """
-                {"identifier":[],"serviceIdentifier":"service","registryURI":"https://registry.example/wrp"}
-                """;
-
-            request(put(registration.relyingPartyServicePath()), serviceRequestWithReference("servedWRPServices", reference))
-                .andExpect(status().isBadRequest());
-            assertFalse(read(get(registration.relyingPartyServicePath())).get("isIntermediary").asBoolean());
-        }
-
-        private String serviceRequestWithReference(String field, String reference) {
-            ObjectNode request = (ObjectNode) objectMapper.readTree(RELYING_PARTY_SERVICE);
-            request.put("isIntermediary", "servedWRPServices".equals(field));
-            request.set(field, objectMapper.readTree("[" + reference + "]"));
-
-            return request.toString();
-        }
+    private void revokeParty(String relyingPartyId) {
+        var relyingParty = relyingPartyRepository.findById(UUID.fromString(relyingPartyId)).orElseThrow();
+        relyingParty.revoke();
+        relyingPartyRepository.saveAndFlush(relyingParty);
     }
 }

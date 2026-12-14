@@ -24,19 +24,17 @@ import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
-import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("junit")
-abstract class V2ApiIntegrationTestSupport {
+abstract class ApiIntegrationTestSupport {
 
     protected static final String API_KEY_HEADER = "X-API-KEY";
     protected static final String API_KEY = "junit-api-key";
@@ -56,20 +54,11 @@ abstract class V2ApiIntegrationTestSupport {
     protected static final String RELYING_PARTY_INSTANCE = """
         {"relyingPartyEntitlements":[]}
         """;
-    protected static final String PRIVACY_STATEMENT_TYPE = "http://data.europa.eu/eudi/policy/privacy-statement";
     protected static final String INTENDED_USE = """
         {"purpose":[{"lang":"en","content":"Verify identity"}],
          "privacyPolicy":[{"type":"http://data.europa.eu/eudi/policy/privacy-statement","policyURI":"https://example.test/privacy"}],
          "credentials":[{"format":"dc+sd-jwt","meta":{"vct_values":["urn:example:pid"]},
                          "claims":[{"path":["given_name"]}]}]}
-        """;
-
-    protected static final String MDOC_INTENDED_USE = """
-        {"purpose":[{"lang":"en","content":"Verify identity"}],
-         "privacyPolicy":[{"type":"http://data.europa.eu/eudi/policy/privacy-statement","policyURI":"https://example.test/privacy"}],
-         "credentials":[{"format":"mso_mdoc","displayName":"Driving licence",
-                         "meta":{"doctype":"org.iso.18013.5.1.mDL"},
-                         "claims":[{"path":["org.iso.18013.5.1","given_name"]}]}]}
         """;
 
     @Autowired
@@ -88,8 +77,6 @@ abstract class V2ApiIntegrationTestSupport {
     protected PlatformTransactionManager transactionManager;
     @Autowired
     protected JdbcTemplate jdbcTemplate;
-    @Autowired
-    protected EntityManagerFactory entityManagerFactory;
     @MockitoBean
     protected CertificateServiceClient certificateServiceClient;
 
@@ -123,15 +110,6 @@ abstract class V2ApiIntegrationTestSupport {
         relyingPartyRepository.deleteAll();
     }
 
-    protected void assertRejectedServiceEntitlementsChange(String body) throws Exception {
-        Registration registration = createRegistration();
-        testEntitlement = entitlementRepository.saveAndFlush(
-            new Entitlement("urn:test:issuer", true, "Issuer"));
-
-        request(patch(registration.relyingPartyServicePath() + "/entitlements"), body)
-            .andExpect(status().isBadRequest());
-    }
-
     protected void registerServiceEntitlements(Registration registration, String... entitlements) throws Exception {
         JsonNode service = read(get(registration.relyingPartyServicePath()));
         List<String> roles = new ArrayList<>();
@@ -148,29 +126,10 @@ abstract class V2ApiIntegrationTestSupport {
                 + (credentialIssuerUrl == null ? "null" : "\"" + credentialIssuerUrl + "\"") + "}]");
     }
 
-    protected void setOrgno(Registration registration, String orgno) {
-        var relyingParty = relyingPartyRepository.findById(UUID.fromString(registration.relyingPartyId())).orElseThrow();
-        relyingParty.setOrgno(orgno);
-        relyingPartyRepository.saveAndFlush(relyingParty);
-    }
-
-    protected void revokeParty(String relyingPartyId) {
-        var relyingParty = relyingPartyRepository.findById(UUID.fromString(relyingPartyId)).orElseThrow();
-        relyingParty.revoke();
-        relyingPartyRepository.saveAndFlush(relyingParty);
-    }
-
     protected void suspendService(String relyingPartyServiceId) {
         jdbcTemplate.update(
             "UPDATE wallet_relying_party_service SET status = ?, suspended_at = ? WHERE id = ?",
             WalletRelyingPartyService.STATUS_SUSPENDED, LocalDate.now(ZoneOffset.UTC), relyingPartyServiceId);
-    }
-
-    protected void clearIntendedUseRevocation(Registration registration, String intendedUseId) {
-        jdbcTemplate.update(
-            "UPDATE wallet_relying_party_service_intended_use SET revoked_at = NULL "
-                + "WHERE id = ? AND wallet_relying_party_service_id = ?",
-            intendedUseId, registration.relyingPartyServiceId());
     }
 
     protected Registration createRegistration() throws Exception {
@@ -206,7 +165,6 @@ abstract class V2ApiIntegrationTestSupport {
 
     protected record Registration(String relyingPartyId, String relyingPartyServiceId, String relyingPartyInstanceId) {
         String relyingPartyPath() { return "/v2/relying-parties/" + relyingPartyId; }
-        String informationPath() { return relyingPartyPath(); }
         String relyingPartyServicePath() { return "/v2/services/" + relyingPartyServiceId; }
         String relyingPartyInstancePath() { return "/v2/instances/" + relyingPartyInstanceId; }
         String intendedUsesPath() { return relyingPartyServicePath() + "/intended-uses"; }

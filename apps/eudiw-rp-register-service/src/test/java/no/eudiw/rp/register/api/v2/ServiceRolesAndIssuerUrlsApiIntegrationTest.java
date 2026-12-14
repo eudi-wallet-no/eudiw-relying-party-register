@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @DisplayName("Service roles and issuer URLs")
-class V2ServiceRolesAndIssuerUrlsApiIntegrationTest extends V2ApiIntegrationTestSupport {
+class ServiceRolesAndIssuerUrlsApiIntegrationTest extends ApiIntegrationTestSupport {
 
     @Nested
     @DisplayName("Update instance entitlements")

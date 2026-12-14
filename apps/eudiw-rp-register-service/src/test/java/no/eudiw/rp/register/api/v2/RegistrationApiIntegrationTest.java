@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @DisplayName("Relying party registration")
-class V2RegistrationApiIntegrationTest extends V2ApiIntegrationTestSupport {
+class RegistrationApiIntegrationTest extends ApiIntegrationTestSupport {
 
     @Nested
     @DisplayName("Register relying party and services")
@@ -268,11 +268,11 @@ class V2RegistrationApiIntegrationTest extends V2ApiIntegrationTestSupport {
             JsonNode beforeService = read(get(registration.relyingPartyServicePath()));
             JsonNode beforeIntendedUses = read(get(registration.intendedUsesPath()));
 
-            request(patch(registration.informationPath()), """
+            request(patch(registration.relyingPartyPath()), """
                 {"tradeName":" Digdir ","country":"SE","isPSB":true,
                  "legalPerson":{"legalName":["Overposted name"]},"active":true}
                 """).andExpect(status().isBadRequest());
-            read(patch(registration.informationPath()),
+            read(patch(registration.relyingPartyPath()),
                 "{\"tradeName\":\" Digdir \",\"country\":\"SE\"}");
             ObjectNode afterRelyingParty = (ObjectNode) read(get(registration.relyingPartyPath()));
             ObjectNode afterDetails = (ObjectNode) read(get("/v2/registrations/" + registration.relyingPartyInstanceId()));
@@ -289,7 +289,7 @@ class V2RegistrationApiIntegrationTest extends V2ApiIntegrationTestSupport {
             }
             assertEquals(beforeRelyingParty, afterRelyingParty);
             assertEquals(beforeDetails, afterDetails);
-            assertTrue(read(patch(registration.informationPath()),
+            assertTrue(read(patch(registration.relyingPartyPath()),
                 "{\"tradeName\":\"  \",\"country\":\"SE\"}").get("tradeName").isNull());
             assertTrue(read(get(registration.relyingPartyPath())).get("tradeName").isNull());
             verifyNoInteractions(certificateServiceClient);
@@ -306,7 +306,7 @@ class V2RegistrationApiIntegrationTest extends V2ApiIntegrationTestSupport {
                 "phone":["+4712345678"],"infoURI":["https://example.test/info"]
                 """));
 
-            JsonNode updated = read(patch(registration.informationPath()), """
+            JsonNode updated = read(patch(registration.relyingPartyPath()), """
                 {"tradeName":"Digdir","country":"SE","postalAddress":null,"email":["post@example.test"],
                  "phone":["+4711111111"],"infoURI":["https://example.test/info"]}
                 """);
@@ -317,7 +317,7 @@ class V2RegistrationApiIntegrationTest extends V2ApiIntegrationTestSupport {
             assertEquals("Street 1", updated.at("/postalAddress/0").asString());
             assertEquals("Street 2", updated.at("/postalAddress/1").asString());
 
-            read(patch(registration.informationPath()), "{\"tradeName\":\"Digdir\",\"country\":\"SE\",\"phone\":[]}");
+            read(patch(registration.relyingPartyPath()), "{\"tradeName\":\"Digdir\",\"country\":\"SE\",\"phone\":[]}");
             JsonNode after = read(get(registration.relyingPartyPath()));
             assertEquals(2, after.get("postalAddress").size());
             assertEquals("Street 1", after.at("/postalAddress/0").asString());
@@ -325,10 +325,10 @@ class V2RegistrationApiIntegrationTest extends V2ApiIntegrationTestSupport {
             assertEquals("post@example.test", after.at("/email/0").asString());
             assertEquals("https://example.test/info", after.at("/infoURI/0").asString());
             assertEquals(0, after.get("phone").size());
-            request(patch(registration.informationPath()),
+            request(patch(registration.relyingPartyPath()),
                 "{\"tradeName\":\"Digdir\",\"country\":\"SE\",\"infoURI\":[\"not-a-uri\"]}")
                 .andExpect(status().isBadRequest());
-            request(patch(registration.informationPath()),
+            request(patch(registration.relyingPartyPath()),
                 "{\"tradeName\":\"Digdir\",\"country\":\"SE\",\"email\":[\" \"]}")
                 .andExpect(status().isBadRequest());
             assertEquals(after, read(get(registration.relyingPartyPath())));
@@ -352,7 +352,7 @@ class V2RegistrationApiIntegrationTest extends V2ApiIntegrationTestSupport {
                 RELYING_PARTY.replace("\"country\":\"NO\"", "\"country\":\"Noreg\""))) {
                 request(put(registration.relyingPartyPath()), content).andExpect(status().isBadRequest());
             }
-            request(patch(registration.informationPath()), "{\"country\":\"Noreg\"}")
+            request(patch(registration.relyingPartyPath()), "{\"country\":\"Noreg\"}")
                 .andExpect(status().isBadRequest());
             request(put(registration.relyingPartyServicePath()),
                 RELYING_PARTY_SERVICE.replace("https://example.test/support", "invalid URI"))
@@ -429,6 +429,83 @@ class V2RegistrationApiIntegrationTest extends V2ApiIntegrationTestSupport {
 
             request(patch(path)).andExpect(status().isNotFound())
                 .andExpect(result -> assertInstanceOf(NoResourceFoundException.class, result.getResolvedException()));
+        }
+    }
+
+    @Nested
+    @DisplayName("Service references")
+    class ServiceReferences {
+
+        @ParameterizedTest
+        @ValueSource(strings = {"usesIntermediaries", "servedWRPServices"})
+        @DisplayName("Should keep service references for new and changed services")
+        void shouldPreserveServiceReferencesWhenCreatingAndUpdating(String field) throws Exception {
+            String reference = """
+                {"identifier":[{"type":"EUID","identifier":"NO-123"},
+                               {"type":"urn:example:identifier","identifier":"party-1"}],
+                 "serviceIdentifier":"referenced-service","registryURI":"https://other-registry.example/wrp"}
+                """;
+            String partyId = read(post("/v2/relying-parties"),
+                "{\"orgno\":\"" + TestDataGenerator.generateValidOrgno() + "\"}").get("id").asString();
+            String serviceId = read(post("/v2/relying-parties/" + partyId + "/services"),
+                serviceRequestWithReference(field, reference)).get("id").asString();
+            String instanceId = read(post("/v2/services/" + serviceId + "/instances"), RELYING_PARTY_INSTANCE)
+                .get("id").asString();
+
+            assertEquals(objectMapper.readTree(reference), read(get("/v2/services/" + serviceId)).at("/" + field + "/0"));
+
+            String updatedReference = reference.replace("referenced-service", "updated-service")
+                .replace("other-registry.example", "updated-registry.example");
+            request(put("/v2/services/" + serviceId), serviceRequestWithReference(field, updatedReference))
+                .andExpect(status().isOk());
+
+            assertEquals(objectMapper.readTree(updatedReference),
+                read(get("/v2/services/" + serviceId)).at("/" + field + "/0"));
+            assertEquals(objectMapper.readTree(updatedReference),
+                read(get("/v2/registrations/" + instanceId)).at("/relyingPartyService/" + field + "/0"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+            "null",
+            "{\"serviceIdentifier\":\"service\",\"registryURI\":\"https://registry.example/wrp\"}",
+            "{\"identifier\":[],\"serviceIdentifier\":\"service\",\"registryURI\":\"https://registry.example/wrp\"}",
+            "{\"identifier\":[null],\"serviceIdentifier\":\"service\",\"registryURI\":\"https://registry.example/wrp\"}",
+            "{\"identifier\":[{\"type\":\"EUID\",\"identifier\":\" \"}],\"serviceIdentifier\":\"service\",\"registryURI\":\"https://registry.example/wrp\"}",
+            "{\"identifier\":[{\"type\":\" \",\"identifier\":\"party\"}],\"serviceIdentifier\":\"service\",\"registryURI\":\"https://registry.example/wrp\"}",
+            "{\"identifier\":[{\"type\":\"EUID\",\"identifier\":\"party\"}],\"registryURI\":\"https://registry.example/wrp\"}",
+            "{\"identifier\":[{\"type\":\"EUID\",\"identifier\":\"party\"}],\"serviceIdentifier\":\"service\"}",
+            "{\"identifier\":[{\"type\":\"EUID\",\"identifier\":\"party\"}],\"serviceIdentifier\":\"service\",\"registryURI\":\"/relative\"}",
+            "{\"identifier\":[{\"type\":\"EUID\",\"identifier\":\"party\"}],\"serviceIdentifier\":\"service\",\"registryURI\":\"https://invalid uri\"}"
+        })
+        @DisplayName("Should reject intermediary references without necessary data or with incorrect data")
+        void shouldRejectInvalidIntermediaryServiceReferences(String reference) throws Exception {
+            Registration registration = createRegistration();
+
+            request(put(registration.relyingPartyServicePath()), serviceRequestWithReference("usesIntermediaries", reference))
+                .andExpect(status().isBadRequest());
+            assertTrue(read(get(registration.relyingPartyServicePath())).get("usesIntermediaries").isEmpty());
+        }
+
+        @Test
+        @DisplayName("Should reject served service references without party identifiers")
+        void shouldValidateServedServiceReferences() throws Exception {
+            Registration registration = createRegistration();
+            String reference = """
+                {"identifier":[],"serviceIdentifier":"service","registryURI":"https://registry.example/wrp"}
+                """;
+
+            request(put(registration.relyingPartyServicePath()), serviceRequestWithReference("servedWRPServices", reference))
+                .andExpect(status().isBadRequest());
+            assertFalse(read(get(registration.relyingPartyServicePath())).get("isIntermediary").asBoolean());
+        }
+
+        private String serviceRequestWithReference(String field, String reference) {
+            ObjectNode request = (ObjectNode) objectMapper.readTree(RELYING_PARTY_SERVICE);
+            request.put("isIntermediary", "servedWRPServices".equals(field));
+            request.set(field, objectMapper.readTree("[" + reference + "]"));
+
+            return request.toString();
         }
     }
 }

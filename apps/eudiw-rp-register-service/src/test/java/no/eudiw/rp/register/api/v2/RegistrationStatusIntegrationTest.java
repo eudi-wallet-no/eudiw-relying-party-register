@@ -47,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @DisplayName("Registration status")
-class V2RegistrationStatusIntegrationTest extends V2ApiIntegrationTestSupport {
+class RegistrationStatusIntegrationTest extends ApiIntegrationTestSupport {
 
     @Autowired
     private AccessCertificateRepository accessCertificateRepository;
@@ -452,7 +452,7 @@ class V2RegistrationStatusIntegrationTest extends V2ApiIntegrationTestSupport {
             JsonNode instanceBefore = read(get(registration.relyingPartyInstancePath()));
 
             request(put(registration.relyingPartyPath()), RELYING_PARTY).andExpect(status().isBadRequest());
-            request(patch(registration.informationPath()), "{\"tradeName\":\"Changed\",\"country\":\"NO\"}")
+            request(patch(registration.relyingPartyPath()), "{\"tradeName\":\"Changed\",\"country\":\"NO\"}")
                 .andExpect(status().isBadRequest());
             request(put(registration.relyingPartyServicePath()), RELYING_PARTY_SERVICE).andExpect(status().isBadRequest());
             request(patch(registration.relyingPartyServicePath()),

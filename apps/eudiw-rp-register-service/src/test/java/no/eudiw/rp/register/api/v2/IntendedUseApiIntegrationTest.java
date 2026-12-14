@@ -21,7 +21,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @DisplayName("Intended use")
-class V2IntendedUseApiIntegrationTest extends V2ApiIntegrationTestSupport {
+class IntendedUseApiIntegrationTest extends ApiIntegrationTestSupport {
+
+    private static final String PRIVACY_STATEMENT_TYPE = "http://data.europa.eu/eudi/policy/privacy-statement";
+    private static final String MDOC_INTENDED_USE = """
+        {"purpose":[{"lang":"en","content":"Verify identity"}],
+         "privacyPolicy":[{"type":"http://data.europa.eu/eudi/policy/privacy-statement","policyURI":"https://example.test/privacy"}],
+         "credentials":[{"format":"mso_mdoc","displayName":"Driving licence",
+                         "meta":{"doctype":"org.iso.18013.5.1.mDL"},
+                         "claims":[{"path":["org.iso.18013.5.1","given_name"]}]}]}
+        """;
 
     @Nested
     @DisplayName("Create intended use")
@@ -365,5 +374,12 @@ class V2IntendedUseApiIntegrationTest extends V2ApiIntegrationTestSupport {
             assertEquals(1, stored.size());
             assertEquals(original, stored.get(0));
         }
+    }
+
+    private void clearIntendedUseRevocation(Registration registration, String intendedUseId) {
+        jdbcTemplate.update(
+            "UPDATE wallet_relying_party_service_intended_use SET revoked_at = NULL "
+                + "WHERE id = ? AND wallet_relying_party_service_id = ?",
+            intendedUseId, registration.relyingPartyServiceId());
     }
 }
