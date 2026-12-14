@@ -26,6 +26,7 @@ public class SearchForm {
 
     private String searchTerm = "";
     private boolean hideSyntheticOrgnos = false;
+    private boolean includeInactive = false;
 
 
     public void setSearchTerm(String searchTerm) {
@@ -43,6 +44,7 @@ public class SearchForm {
         return new SearchRelyingPartyResource()
                    .withSearchTerm(this.searchTerm)
                    .withHideSyntheticOrgnos(this.hideSyntheticOrgnos)
+                   .withIncludeInactive(this.includeInactive)
                    .withRequiredEntitlements(this.requiredEntitlements);
     }
 }

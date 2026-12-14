@@ -859,15 +859,6 @@ main:focus-visible {
     font-size: var(--ds-font-size-minus-1);
 }
 
-.lookup-clickable-row {
-    cursor: pointer;
-}
-
-.lookup-clickable-row:focus-visible {
-    outline: var(--dsc-focus-outline);
-    outline-offset: calc(-1 * var(--ds-border-width-focus));
-}
-
 .lookup-results__filtered {
     display: flex;
     align-items: center;
@@ -911,4 +902,16 @@ main:focus-visible {
     .credentials-catalogue__search {
         flex-basis: 100%;
     }
+}
+
+.lookup-details__heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ds-size-4);
+}
+
+.table-wrapper:focus-visible {
+    outline: var(--dsc-focus-outline);
+    outline-offset: var(--ds-size-1);
 }

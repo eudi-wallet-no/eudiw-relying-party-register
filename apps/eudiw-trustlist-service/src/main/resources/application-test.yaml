@@ -256,6 +256,17 @@ trustlist-service:
     tsl-aca:
       trusted-entities:
         digdir:
+          trusted-entity-information:
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
           trusted-entity-services:
             - service-information:
                 service-type-identifier:
@@ -272,6 +283,17 @@ trustlist-service:
     tsl-pid:
       trusted-entities:
         digdir:
+          trusted-entity-information:
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
           trusted-entity-services:
            - service-information:
                 service-type-identifier:
@@ -286,14 +308,22 @@ trustlist-service:
 
     tsl-wallet:
       scheme-information:
-        list-issue-date-time: 2026-12-03T00:00:00.00Z
+        list-issue-date-time: 2026-12-11T00:00:00.00Z
       trusted-entities:
         digdir:
           trusted-entity-information:
             te-name: DIGITALISERINGSDIREKTORATET
             te-trade-name: "NTRNO-NOFOR.991825827"
             te-address:
-              phone-number: "tel:+4722451000"
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/lommebok_om.html
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO
@@ -321,6 +351,17 @@ trustlist-service:
           trusted-entity-information:
             te-name: EUDI Wallet Reference Implementation
             te-trade-name: "LEIEU-123456789"
+            te-address:
+                postal-address:
+                    street-address: Lørenfaret 1C
+                    postal-code: "0580"
+                    locality: Oslo
+                    country: "NO"
+                te-electronic-address:
+                    email: mailto:servicedesk@digdir.no
+                    web: https://www.digdir.no/
+                    phone-number: "tel:+4722451000"
+
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/EU
@@ -345,3 +386,39 @@ trustlist-service:
                   certs:
                     - MIIDbDCCAxKgAwIBAgIUe4Kzlw4Ssz8pooCGrSEpkjacV/EwCgYIKoZIzj0EAwIwVzEZMBcGA1UEAwwQUElEIElzc3VlciBDQSAwMjEtMCsGA1UECgwkRVVESSBXYWxsZXQgUmVmZXJlbmNlIEltcGxlbWVudGF0aW9uMQswCQYDVQQGEwJMVTAeFw0yNjA5MjkxMjAxMjFaFw0yNzEyMjMxMjAxMjBaMHExGTAXBgNVBAMMEFBJRCBEUyAtIDAwMyBERVYxGDAWBgNVBGEMD0xFSUVVLTEyMzQ1Njc4OTEtMCsGA1UECgwkRVVESSBXYWxsZXQgUmVmZXJlbmNlIEltcGxlbWVudGF0aW9uMQswCQYDVQQGEwJMVTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABORnbm/HI77Uib1+xkP6lJ68zsrLv0G8DcTYAomX/wF48wOCIps9L6I2DuxE+8L5TQiloXIuOGP1A5wAqfbq33GjggGgMIIBnDAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFFxi+9GmJnpnPzVXFDj4B1jgh7PwMFkGCCsGAQUFBwEBBE0wSzBJBggrBgEFBQcwAoY9aHR0cHM6Ly9wcmVwcm9kLnBraS5ldWRpdy5kZXYvYWlhL1BJRElzc3VlckNBMDItTFUuY2FjZXJ0LnBlbTAqBgNVHREEIzAhhh9odHRwczovL2VjLmRldi5pc3N1ZXIuZXVkaXcuZGV2MC4GA1UdIAQnMCUwIwYDKgMEMBwwGgYIKwYBBQUHAgEWDmV4YW1wbGUucG9saWN5MBsGA1UdJQQUMBIGByiBjF0FAQIGByiBtTQEAQIwQwYDVR0fBDwwOjA4oDagNIYyaHR0cHM6Ly9wcmVwcm9kLnBraS5ldWRpdy5kZXYvY3JsL3BpZF9DQV9MVV8wMi5jcmwwHQYDVR0OBBYEFLoPAUp/N1j54IHVy0T9SpX+8Wk5MA4GA1UdDwEB/wQEAwIHgDAjBggrBgEFBQcBAwQXMBUwEwYGBACORgEGMAkGBwQAi+xOAQEwCgYIKoZIzj0EAwIDSAAwRQIhAIg5MqvG9q06gf782ys0IKPbPQNawEkIzV+0Z8JmwIl/AiAGCdqzEgH2pFxxsYJ+vEilJ3QV72xOsSKnPdfWrMsqAQ==
                     - MIIDYTCCAwegAwIBAgIUbhZb3tD3wYKD8x2RWQW2MsQTWOEwCgYIKoZIzj0EAwIwVzEZMBcGA1UEAwwQUElEIElzc3VlciBDQSAwMjEtMCsGA1UECgwkRVVESSBXYWxsZXQgUmVmZXJlbmNlIEltcGxlbWVudGF0aW9uMQswCQYDVQQGEwJMVTAeFw0yNjA5MjkxMjA2MzBaFw0yNzEyMjMxMjA2MjlaMG0xFTATBgNVBAMMDFBJRCBEUyAtIDAwMzEYMBYGA1UEYQwPTEVJRVUtMTIzNDU2Nzg5MS0wKwYDVQQKDCRFVURJIFdhbGxldCBSZWZlcmVuY2UgSW1wbGVtZW50YXRpb24xCzAJBgNVBAYTAkxVMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEocQtPhTJRA03rYOjzf669Vl3HT6SmNaQAHLvamxb6TXKyHJOwlLybhPw4HBkga9zdJPi/KRTEn+HC5dZBnAlfKOCAZkwggGVMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUXGL70aYmemc/NVcUOPgHWOCHs/AwWQYIKwYBBQUHAQEETTBLMEkGCCsGAQUFBzAChj1odHRwczovL3ByZXByb2QucGtpLmV1ZGl3LmRldi9haWEvUElESXNzdWVyQ0EwMi1MVS5jYWNlcnQucGVtMCMGA1UdEQQcMBqGGGh0dHBzOi8vaXNzdWVyLmV1ZGl3LmRldjAuBgNVHSAEJzAlMCMGAyoDBDAcMBoGCCsGAQUFBwIBFg5leGFtcGxlLnBvbGljeTAbBgNVHSUEFDASBgcogYxdBQECBgcogbU0BAECMEMGA1UdHwQ8MDowOKA2oDSGMmh0dHBzOi8vcHJlcHJvZC5wa2kuZXVkaXcuZGV2L2NybC9waWRfQ0FfTFVfMDIuY3JsMB0GA1UdDgQWBBR/KTHliK/tP+QKhNEEeNxF1FM5VjAOBgNVHQ8BAf8EBAMCB4AwIwYIKwYBBQUHAQMEFzAVMBMGBgQAjkYBBjAJBgcEAIvsTgEBMAoGCCqGSM49BAMCA0gAMEUCIQDgOGhZKzoiJ39UvACdPMiLKRJDgTQDN2JByvi5N+ausQIgVBDCzh93khZkYhMHG7CRtHimlIEBUWQi58UDcAexHtQ=
+        kantega:
+          trusted-entity-information:
+            te-name: KANTEGA AS
+            te-trade-name: "NTRNO-985815534"
+            te-address:
+              postal-address:
+                street-address: Kirkegata 5
+                postal-code: "0153"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                phone-number: "tel:+4712345678"
+                email: mailto:pki@kantega.no
+                web: https://www.kantega.no
+            information-uri:
+              a: https://kantega.id/lommebok/vilkar
+              c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO
+          trusted-entity-services:
+            - service-information:
+                service-type-identifier:
+                  a: http://uri.etsi.org/19602/SvcType/WalletSolution/Issuance
+                service-name:
+                  lang-no: Kantega Lommebok
+                  lang-en: Kantega Lommebok
+                service-digital-identity:
+                  certs:
+                    - MIIDJDCCAsqgAwIBAgIUFhM/ytw6DUrSBCTy3cdx/Jkmu5owCgYIKoZIzj0EAwIwXzELMAkGA1UEBhMCTk8xEzARBgNVBAoMCktBTlRFR0EgQVMxGDAWBgNVBGEMD05UUk5PLTk4NTgxNTUzNDEhMB8GA1UEAwwYS2FudGVnYSBMb21tZWJvayBDQSBURVNUMB4XDTI2MTEyNjE1MDEyNFoXDTI3MTEyNjE1MDEyNFowZzELMAkGA1UEBhMCTk8xEzARBgNVBAoMCktBTlRFR0EgQVMxKTAnBgNVBAMMIEthbnRlZ2EgTG9tbWVib2sgTGV2ZXJhbmRvciBURVNUMRgwFgYDVQRhDA9OVFJOTy05ODU4MTU1MzQwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS7tmEsVows0hJWk9UOMyGgszNLsjsrZb1WYfNH+8LaQk+p1HrB20NpTmg/XK2+Irml6dnAnXt3+gFOz1Vbp7n5o4IBWjCCAVYwDgYDVR0PAQH/BAQDAgeAMB0GA1UdDgQWBBSgqJpGWQFbc75kQTynIZaT+V5sjjAfBgNVHSMEGDAWgBQlcPlcnQVWeXM5r715NaP2RvrXojAjBggrBgEFBQcBAwQXMBUwEwYGBACORgEGMAkGBwQAi+xOAQIwGAYDVR0gBBEwDzANBgsrBgEEAYSRLAEBATCBxAYIKwYBBQUHAQEEgbcwgbQwPgYIKwYBBQUHMAKGMmh0dHA6Ly93YWxsZXQtcGtpLmRldi5rYW50ZWdhLmlkL2thbnRlZ2EvY2EtZzEuY2VyMD8GCCsGAQUFBzAChjNodHRwczovL3dhbGxldC1wa2kuZGV2LmthbnRlZ2EuaWQva2FudGVnYS9jYS1nMS5jZXIwMQYIKwYBBQUHMAGGJWh0dHA6Ly93YWxsZXQtcGtpLmRldi5rYW50ZWdhLmlkL29jc3AwCgYIKoZIzj0EAwIDSAAwRQIgJNFjyLW1glNvqCnq+iR9VNwm+fHbiuN1pF9YwfCNGWMCIQDeDj+6bp6d4aYtn2nIe2m3P5FjFcnzPekzjCcCbzbaBA==
+            - service-information:
+                service-type-identifier:
+                  a: http://uri.etsi.org/19602/SvcType/WalletSolution/Revocation
+                service-name:
+                  lang-no: Kantega Lommebok - statuslister
+                  lang-en: Kantega Lommebok - status lists
+                service-digital-identity:
+                  certs:
+                    - MIIDJTCCAsugAwIBAgIUNPF9xL2rxOuyK6SQ+bNjliSq6f0wCgYIKoZIzj0EAwIwXzELMAkGA1UEBhMCTk8xEzARBgNVBAoMCktBTlRFR0EgQVMxGDAWBgNVBGEMD05UUk5PLTk4NTgxNTUzNDEhMB8GA1UEAwwYS2FudGVnYSBMb21tZWJvayBDQSBURVNUMB4XDTI2MTEyNjE1MDQyOVoXDTI3MTEyNjE1MDQyOVowaDELMAkGA1UEBhMCTk8xEzARBgNVBAoMCktBTlRFR0EgQVMxKjAoBgNVBAMMIUthbnRlZ2EgTG9tbWVib2sgU3RhdHVzbGlzdGUgVEVTVDEYMBYGA1UEYQwPTlRSTk8tOTg1ODE1NTM0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEoKxwVZ/BJljx27+KmKx9qmXF3itxN+7sCd16MW2E/7xLd3qF9AmaubBIYueYzGWNcD5PsRFP4pbvTDRlK5B/JKOCAVowggFWMA4GA1UdDwEB/wQEAwIHgDAdBgNVHQ4EFgQU3fnL7Fat0mu2Xbjr4kL5QtMnSBIwHwYDVR0jBBgwFoAUJXD5XJ0FVnlzOa+9eTWj9kb616IwIwYIKwYBBQUHAQMEFzAVMBMGBgQAjkYBBjAJBgcEAIvsTgECMBgGA1UdIAQRMA8wDQYLKwYBBAGEkSwBAQEwgcQGCCsGAQUFBwEBBIG3MIG0MD4GCCsGAQUFBzAChjJodHRwOi8vd2FsbGV0LXBraS5kZXYua2FudGVnYS5pZC9rYW50ZWdhL2NhLWcxLmNlcjA/BggrBgEFBQcwAoYzaHR0cHM6Ly93YWxsZXQtcGtpLmRldi5rYW50ZWdhLmlkL2thbnRlZ2EvY2EtZzEuY2VyMDEGCCsGAQUFBzABhiVodHRwOi8vd2FsbGV0LXBraS5kZXYua2FudGVnYS5pZC9vY3NwMAoGCCqGSM49BAMCA0gAMEUCICM33xa7q974Rx9YnAqfb8eTC5ZQmn47nkhkU4I1Mz0xAiEAiTYh5RX0oZ3uP4cT21ikDDfvGTe6OPI+KIqy/+kLTu0=

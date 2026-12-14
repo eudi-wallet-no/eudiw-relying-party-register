@@ -19,7 +19,9 @@ public record ListAndSchemeInformation(
         @NotNull @Valid URI loteType,
         @NotNull @Valid TSUri informationUris,
         @NotNull @Valid URI statusDeterminationApproach,
-        @NotBlank String schemeTypeCommunityRules
+        @NotBlank String schemeTypeCommunityRules,
+        @NotNull @Valid SchemeOperator schemeOperator,
+        @NotNull URI policyUri
         ) {
     public ListAndSchemeInformation {
         if (listIssueDateTime == null || listIssueDateTime.isAfter(ZonedDateTime.now())) {

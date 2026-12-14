@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="nb-no"
+<html xmlns:th="http://www.thymeleaf.org" lang="nn"
       th:with="rp=${detailedViewDataAttr}">
 <head>
     <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
@@ -10,17 +10,22 @@
     <header th:replace="~{fragments/general :: page_header_fragment}"></header>
 
     <main id="hovudinnhald" tabindex="-1">
-        <nav aria-label="Brødsmulesti" class="ds-breadcrumbs">
+        <nav aria-label="Du er her" class="ds-breadcrumbs">
+            <a th:href="@{|/relying-parties/${rp.partyId}|}" class="ds-link" th:text="${rp.orgName}"></a>
             <ol>
                 <li><a th:href="@{/}" class="ds-link">Heim</a></li>
-                <li><a th:href="@{/relying-parties}" class="ds-link">Brukarstader</a></li>
-                <li><a th:href="@{|/details/${rp.id}|}" class="ds-link" aria-current="page" th:text="${rp.tradeName}">Detaljar</a></li>
+                <li><a th:href="@{/relying-parties}" class="ds-link">Brukarstader og tenester</a></li>
+                <li><a th:href="@{|/relying-parties/${rp.partyId}|}" class="ds-link" th:text="${rp.orgName}"></a></li>
+                <li><span aria-current="page" th:text="${rp.tradeName}">Detaljar</span></li>
             </ol>
         </nav>
 
         <div class="page-intro">
-            <h1 class="ds-heading lookup-details__title" data-size="xl" th:text="${rp.tradeName}"></h1>
-            <p class="ds-paragraph lookup-page__lead" data-size="lg">Brukarstad</p>
+            <div class="lookup-details__heading">
+                <h1 class="ds-heading lookup-details__title" data-size="xl" th:text="${rp.tradeName}"></h1>
+                <span th:replace="~{fragments/status_fragments :: status_tag(${rp.effectiveStatus()})}"></span>
+            </div>
+            <p class="ds-paragraph lookup-page__lead" data-size="lg">Teneste</p>
         </div>
 
         <div

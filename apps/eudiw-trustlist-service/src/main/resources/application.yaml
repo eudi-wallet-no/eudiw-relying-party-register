@@ -88,6 +88,17 @@ trustlist-service:
       path: /no_eidas2sandkasse_${trustlist-service.environment-name}_aca
       keystore: signing-602
       scheme-information:
+        scheme-operator:
+          name:
+            lang-no: DIGITALISERINGSDIREKTORATET
+            lang-en: DIGITALISERINGSDIREKTORATET
+          email: mailto:servicedesk@digdir.no
+          web: https://www.digdir.no/
+          postal-address:
+            street-address: Lørenfaret 1C
+            postal-code: "0580"
+            locality: Oslo
+            country: "NO"
         scheme-name:
           lang-no: Tillitsliste for Access Certificate Authorities i eidas2sandkasse i ${trustlist-service.environment-name}
           lang-en: Trust list for Access Certificate Authorities in eidas2sandkasse in ${trustlist-service.environment-name}
@@ -95,16 +106,26 @@ trustlist-service:
         list-issue-date-time: 2026-11-04T00:00:00.00Z
         lote-type: http://uri.etsi.org/19602/LoTEType/EUWRPACProvidersList
         information-uris:
-          lang-no: ${trustlist-service.digdir.information-uris.lang-no}
-          lang-en: ${trustlist-service.digdir.information-uris.lang-en}
+          lang-no: https://docs.digdir.no/docs/lommebok/lommebok_om.html
+          lang-en: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
         status-determination-approach: http://uri.etsi.org/19602/WRPACProvidersList/StatusDetn/EU
         scheme-type-community-rules: http://uri.etsi.org/19602/WRPACProvidersList/schemerules/EU
+        policy-uri: https://samarbeid.digdir.no/digital-lommebok/bruksvilkar-og-samarbeidsavtaler-eidas-sandkassen/3288
 
       trusted-entities:
         digdir:
           trusted-entity-information:
             te-name: DIGITALISERINGSDIREKTORATET
             te-trade-name: "NTRNO-NOFOR.991825827"
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/lommebok_om.html
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WRPACProvider/NO
@@ -114,6 +135,17 @@ trustlist-service:
       path: /no_eidas2sandkasse_${trustlist-service.environment-name}_pid
       keystore: signing-602
       scheme-information:
+        scheme-operator:
+          name:
+            lang-no: DIGITALISERINGSDIREKTORATET
+            lang-en: DIGITALISERINGSDIREKTORATET
+          email: mailto:servicedesk@digdir.no
+          web: https://www.digdir.no/
+          postal-address:
+            street-address: Lørenfaret 1C
+            postal-code: "0580"
+            locality: Oslo
+            country: "NO"
         scheme-name:
           lang-no: Tillitsliste for Personal Identification Data tilbydere i eidas2sandkasse i ${trustlist-service.environment-name}
           lang-en: Trust list for Personal Identification Data providers in eidas2sandkasse in ${trustlist-service.environment-name}
@@ -121,10 +153,11 @@ trustlist-service:
         list-issue-date-time: 2026-11-16T00:00:00.00Z
         lote-type: http://uri.etsi.org/19602/LoTEType/EUPIDProvidersList
         information-uris:
-          lang-no: ${trustlist-service.digdir.information-uris.lang-no}
-          lang-en: ${trustlist-service.digdir.information-uris.lang-en}
+          lang-no: https://docs.digdir.no/docs/lommebok/lommebok_om.html
+          lang-en: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
         status-determination-approach: http://uri.etsi.org/19602/PIDProvidersList/StatusDetn/EU
         scheme-type-community-rules: http://uri.etsi.org/19602/PIDProviders/schemerules/EU
+        policy-uri: https://samarbeid.digdir.no/digital-lommebok/bruksvilkar-og-samarbeidsavtaler-eidas-sandkassen/3288
 
       trusted-entities:
         digdir:
@@ -132,7 +165,15 @@ trustlist-service:
             te-name: DIGITALISERINGSDIREKTORATET
             te-trade-name: "NTRNO-NOFOR.991825827"
             te-address:
-              phone-number: "tel:+4722451000"
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/lommebok_om.html
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/PIDProvider/NO
@@ -141,6 +182,17 @@ trustlist-service:
       path: /no_eidas2sandkasse_${trustlist-service.environment-name}_wallet
       keystore: signing-602
       scheme-information:
+        scheme-operator:
+          name:
+            lang-no: DIGITALISERINGSDIREKTORATET
+            lang-en: DIGITALISERINGSDIREKTORATET
+          email: mailto:servicedesk@digdir.no
+          web: https://www.digdir.no/
+          postal-address:
+            street-address: Lørenfaret 1C
+            postal-code: "0580"
+            locality: Oslo
+            country: "NO"
         scheme-name:
           lang-no: Tillitsliste for Wallet tilbydere i eidas2sandkasse i ${trustlist-service.environment-name}
           lang-en: Trust list for Wallet providers in eidas2sandkasse in ${trustlist-service.environment-name}
@@ -148,10 +200,11 @@ trustlist-service:
         list-issue-date-time: 2026-11-04T00:00:00.00Z
         lote-type: http://uri.etsi.org/19602/LoTEType/EUWalletProvidersList
         information-uris:
-          lang-no: ${trustlist-service.digdir.information-uris.lang-no}
-          lang-en: ${trustlist-service.digdir.information-uris.lang-en}
+          lang-no: https://docs.digdir.no/docs/lommebok/lommebok_om.html
+          lang-en: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html
         status-determination-approach: http://uri.etsi.org/19602/WalletProvidersList/StatusDetn/EU
         scheme-type-community-rules: http://uri.etsi.org/19602/WalletProvidersList/schemerules/EU
+        policy-uri: https://samarbeid.digdir.no/digital-lommebok/bruksvilkar-og-samarbeidsavtaler-eidas-sandkassen/3288
       # trusted-entities blir sett per profil, sidan wallet-tilbydarane er ulike i prod og andre miljø
 
 idporten-key-manager:

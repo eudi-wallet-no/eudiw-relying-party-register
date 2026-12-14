@@ -1,5 +1,7 @@
 package no.idporten.eudiw.rp.register.lookup.service;
 
+import no.idporten.eudiw.rp.register.lookup.exception.LookupServiceException;
+import no.idporten.eudiw.rp.register.lookup.service.exception.RelyingPartyNotFoundException;
 import no.idporten.eudiw.rp.register.lookup.service.exception.UnauthorizedRequestException;
 import no.idporten.eudiw.rp.register.lookup.service.exception.UnrecognizedErrorResponseException;
 import no.idporten.eudiw.rp.register.lookup.testdata.ResourceGenerator;
@@ -7,8 +9,7 @@ import no.idporten.eudiw.rp.register.lookup.web.form.SearchForm;
 import no.idporten.eudiw.rp.register.lookup.web.resource.PagedResponse;
 import no.idporten.eudiw.rp.register.lookup.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.RelyingPartyResource;
-import no.idporten.eudiw.rp.register.lookup.web.resource.entitlement.EntitlementResource;
-import no.idporten.eudiw.rp.register.lookup.web.resource.entitlement.EntitlementsResource;
+import no.idporten.eudiw.rp.register.lookup.web.resource.ServiceStatus;
 import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.IntendedUseResource;
 import no.idporten.eudiw.rp.register.lookup.web.resource.intendeduse.MultiLangStringResource;
 import okhttp3.mockwebserver.MockResponse;
@@ -19,20 +20,18 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
-import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -52,6 +51,25 @@ public class RelyingPartiesServiceTest {
     @Autowired
     private MockWebServer mockWebServer;
 
+    @DisplayName("Should preserve service status and show unknown register values as unknown")
+    @ParameterizedTest(name = "Register status {0} is shown as {1}")
+    @CsvSource({"active, ACTIVE", "suspended, SUSPENDED", "revoked, REVOKED", "future-status, UNKNOWN", ", UNKNOWN"})
+    void shouldPreserveServiceStatusAndShowUnknownRegisterValuesAsUnknown(String status, ServiceStatus expected) {
+        var id = UUID.randomUUID();
+        var statusJson = status == null ? "null" : "\"" + status + "\"";
+        mockWebServer.enqueue(new MockResponse().setResponseCode(200)
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"id": "%s", "orgno": "123456789", "organizationName": "Party",
+                 "serviceTradeName": "Service", "partyRevoked": false, "status": %s,
+                 "entitlements": [], "createdMs": 1, "lastUpdatedMs": 2}
+                """.formatted(id, statusJson)));
+
+        var service = lookupService.get(id);
+
+        assertEquals(expected, service.effectiveStatus());
+    }
+
     @DisplayName("then the ResponseErrorHandler properly handles valid 401 response")
     @Test
     void testErrorResponseExceptionThrownOnValidBadRequestResponse() {
@@ -65,77 +83,190 @@ public class RelyingPartiesServiceTest {
     }
 
     @Test
-    @DisplayName("then valid search result responses are properly deserialized")
-    void testCorrectDeserializationOfValidSearchResponse() throws Exception {
-        List<RelyingPartyResource> generatedContent = ResourceGenerator.generateRelyingPartiesResource();
-        Map<String, String> entitlementDisplayNames = generatedContent.stream()
-            .flatMap(relyingParty -> relyingParty.relyingPartyEntitlements().stream())
-            .map(RelyingPartyEntitlementResource::entitlement)
-            .distinct()
-            .collect(Collectors.toMap(
-                Function.identity(), entitlement -> "Role " + entitlement));
-        List<RelyingPartyResource> expectedContent = generatedContent.stream()
-            .map(relyingParty -> relyingParty.withPublicSector(null).withRelyingPartyEntitlements(
-                relyingParty.relyingPartyEntitlements().stream()
-                    .map(entitlement -> new RelyingPartyEntitlementResource(
-                        entitlement.entitlement(), entitlementDisplayNames.get(entitlement.entitlement())))
-                    .toList()))
-            .toList();
-        List<RelyingPartyResource> v2Content = expectedContent.stream()
-            .map(relyingParty -> relyingParty.withPublicSector(null).withRelyingPartyEntitlements(
-                relyingParty.relyingPartyEntitlements().stream()
-                    .map(entitlement -> new RelyingPartyEntitlementResource(entitlement.entitlement(), null))
-                    .toList()))
-            .toList();
-        PagedResponse<RelyingPartyResource> expectedSearchResultResource = new PagedResponse<>(
-            expectedContent,
-            new PagedResponse.PageMetadata(expectedContent.size(), 0, expectedContent.size(), 1)
-        );
-        PagedResponse<RelyingPartyResource> v2SearchResultResource = new PagedResponse<>(
-            v2Content,
-            new PagedResponse.PageMetadata(v2Content.size(), 0, v2Content.size(), 1)
-        );
-        String responseBody = new ObjectMapper().writer().writeValueAsString(v2SearchResultResource);
-
-        MockResponse mockValidResponse =
-            new MockResponse()
-                .setResponseCode(200)
-                .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-                .setBody(responseBody);
-        mockWebServer.enqueue(mockValidResponse);
-
-        EntitlementsResource entitlementCatalog = new EntitlementsResource(entitlementDisplayNames.entrySet().stream()
-            .map(entry -> new EntitlementResource(UUID.randomUUID(), entry.getKey(), entry.getValue(), false))
-            .toList());
+    @DisplayName("Should search services with inactive results, roles and paging while displaying catalog role names")
+    void shouldSearchServicesWithInactiveResultsRolesAndPagingWhileDisplayingCatalogRoleNames() throws Exception {
+        UUID serviceId = UUID.randomUUID();
+        UUID partyId = UUID.randomUUID();
         mockWebServer.enqueue(new MockResponse()
-            .setResponseCode(200)
             .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-            .setBody(new ObjectMapper().writer().writeValueAsString(entitlementCatalog)));
+            .setBody("""
+                {"content": [{"id": "%s", "partyId": "%s", "orgno": "999888777",
+                  "organizationName": "Testorganisasjonen AS", "serviceTradeName": "Testtenesta",
+                  "partyRevoked": true, "status": "suspended", "entitlements": ["role-one", "unknown-role"],
+                  "createdMs": 1736899200000, "lastUpdatedMs": 1736899200000,
+                  "instanceIds": ["%s"], "email": "internal@example.test"}],
+                 "page": {"size": 10, "number": 2, "totalElements": 31, "totalPages": 4}}
+                """.formatted(serviceId, partyId, UUID.randomUUID())));
+        mockWebServer.enqueue(new MockResponse()
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"entitlements": [{"id": "%s", "entitlement": "role-one", "displayName": "Verifier", "active": false}]}
+                """.formatted(UUID.randomUUID())));
 
-        PagedResponse<RelyingPartyResource> actualSearchResultResource =
-            lookupService.searchWithEntitlementDisplayNames(SearchForm.empty().toResource()
-                .withSearchTerm("register")
-                .withHideSyntheticOrgnos(true)
-                .withRequiredEntitlements(List.of("role-one", "role-two"))
-                .withPage(2)
-                .withPageSize(10)
-                .withOrdering("orgno"));
-        assertEquals(expectedSearchResultResource, actualSearchResultResource);
+        var result = lookupService.searchWithEntitlementDisplayNames(SearchForm.empty().toResource()
+            .withSearchTerm("register")
+            .withHideSyntheticOrgnos(true)
+            .withIncludeInactive(true)
+            .withRequiredEntitlements(List.of("role-one", "role-two"))
+            .withPage(2)
+            .withPageSize(10)
+            .withOrdering("orgno"));
 
-        var searchRequest = takeRequest("/v2/instances", "searchTerm", "register");
-        assertEquals("GET", searchRequest.getMethod());
-        assertEquals("/v2/instances", searchRequest.getRequestUrl().encodedPath());
-        assertEquals("register", searchRequest.getRequestUrl().queryParameter("searchTerm"));
-        assertEquals("true", searchRequest.getRequestUrl().queryParameter("hideSyntheticOrgnos"));
-        assertEquals(List.of("role-one", "role-two"),
-            searchRequest.getRequestUrl().queryParameterValues("requiredEntitlements"));
-        assertEquals("2", searchRequest.getRequestUrl().queryParameter("page"));
-        assertEquals("10", searchRequest.getRequestUrl().queryParameter("pageSize"));
-        assertEquals("orgno", searchRequest.getRequestUrl().queryParameter("sort"));
+        var service = result.content().getFirst();
+        assertEquals(serviceId, service.id());
+        assertEquals(partyId, service.partyId());
+        assertEquals(ServiceStatus.REVOKED, service.effectiveStatus());
+        assertEquals(List.of(new RelyingPartyEntitlementResource("role-one", "Verifier"),
+            new RelyingPartyEntitlementResource("unknown-role", "unknown-role")), service.relyingPartyEntitlements());
+        assertEquals(31, result.page().totalElements());
+        assertEquals(4, result.page().totalPages());
 
-        var entitlementRequest = takeRequest("/v2/entitlements", "includeInactive", "true");
-        assertEquals("/v2/entitlements", entitlementRequest.getRequestUrl().encodedPath());
-        assertEquals("true", entitlementRequest.getRequestUrl().queryParameter("includeInactive"));
+        var request = takeRequest("/v2/services", "searchTerm", "register");
+        assertEquals("GET", request.getMethod());
+        assertEquals("true", request.getRequestUrl().queryParameter("includeInactive"));
+        assertEquals("true", request.getRequestUrl().queryParameter("hideSyntheticOrgnos"));
+        assertEquals(List.of("role-one", "role-two"), request.getRequestUrl().queryParameterValues("requiredEntitlements"));
+        assertEquals("2", request.getRequestUrl().queryParameter("page"));
+        assertEquals("10", request.getRequestUrl().queryParameter("pageSize"));
+        assertEquals("orgno", request.getRequestUrl().queryParameter("sort"));
+        assertEquals("true", takeRequest("/v2/entitlements").getRequestUrl().queryParameter("includeInactive"));
+    }
+
+    @Test
+    @DisplayName("Should count active services without reading instances or role names")
+    void shouldCountActiveServicesWithoutReadingInstancesOrRoleNames() throws Exception {
+        mockWebServer.enqueue(new MockResponse()
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"content": [], "page": {"size": 1, "number": 0, "totalElements": 42, "totalPages": 42}}
+                """));
+
+        assertEquals(42, lookupService.count());
+
+        var request = takeRequest("/v2/services");
+        assertEquals("false", request.getRequestUrl().queryParameter("includeInactive"));
+        assertEquals("1", request.getRequestUrl().queryParameter("pageSize"));
+    }
+
+    @Test
+    @DisplayName("Should resolve an old registration link to its service without changing certificate data")
+    void shouldResolveAnOldRegistrationLinkToItsServiceWithoutChangingCertificateData() throws Exception {
+        UUID instanceId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+        mockWebServer.enqueue(new MockResponse()
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"id": "%s", "relyingPartyServiceId": "%s", "accessCertificates": [{"pem": "retained"}],
+                 "issuerCertificates": [{"pem": "retained"}], "revokedAt": "2025-03-01"}
+                """.formatted(instanceId, serviceId)));
+
+        assertEquals(serviceId, lookupService.getRegistrationServiceId(instanceId));
+        assertEquals("GET", takeRequest("/v2/registrations/" + instanceId).getMethod());
+    }
+
+    @Test
+    @DisplayName("Should show registered role names in service details including revoked roles")
+    void shouldShowRegisteredRoleNamesInServiceDetailsIncludingRevokedRoles() throws Exception {
+        UUID serviceId = UUID.randomUUID();
+        mockWebServer.enqueue(new MockResponse()
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"id": "%s", "partyId": "%s", "orgno": "999888777",
+                 "organizationName": "Testorganisasjonen AS", "serviceTradeName": "Testtenesta",
+                 "status": "revoked", "partyRevoked": false,
+                 "entitlements": ["role-one", "unknown-role"],
+                 "createdMs": 1736899200000, "lastUpdatedMs": 1736899200000}
+                """.formatted(serviceId, UUID.randomUUID())));
+        mockWebServer.enqueue(new MockResponse()
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"entitlements": [{"id": "%s", "entitlement": "role-one", "displayName": "Verifier", "active": false}]}
+                """.formatted(UUID.randomUUID())));
+
+        var service = lookupService.get(serviceId);
+
+        assertEquals(ServiceStatus.REVOKED, service.effectiveStatus());
+        assertEquals(List.of(new RelyingPartyEntitlementResource("role-one", "Verifier"),
+            new RelyingPartyEntitlementResource("unknown-role", "unknown-role")), service.relyingPartyEntitlements());
+        assertEquals("true", takeRequest("/v2/entitlements").getRequestUrl().queryParameter("includeInactive"));
+    }
+
+    @Test
+    @DisplayName("Should report a role catalogue error instead of a missing service")
+    void shouldReportARoleCatalogueErrorInsteadOfAMissingService() throws Exception {
+        UUID serviceId = UUID.randomUUID();
+        mockWebServer.enqueue(new MockResponse()
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"id": "%s", "partyId": "%s", "orgno": "999888777",
+                 "organizationName": "Testorganisasjonen AS", "serviceTradeName": "Testtenesta",
+                 "status": "active", "partyRevoked": false, "entitlements": ["role-one"],
+                 "createdMs": 1736899200000, "lastUpdatedMs": 1736899200000}
+                """.formatted(serviceId, UUID.randomUUID())));
+        mockWebServer.enqueue(new MockResponse().setResponseCode(404)
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"error": "not_found", "error_description": "Role catalogue is unavailable"}
+                """));
+
+        var error = assertThrowsExactly(LookupServiceException.class,
+            () -> lookupService.get(serviceId));
+
+        assertEquals("Role catalogue could not be read", error.getMessage());
+        assertEquals("Role catalogue is unavailable", error.getCause().getMessage());
+        assertEquals("GET", takeRequest("/v2/services/" + serviceId).getMethod());
+        assertEquals("GET", takeRequest("/v2/entitlements").getMethod());
+    }
+
+    @Test
+    @DisplayName("Should report a missing service when the service lookup returns not found")
+    void shouldReportAMissingServiceWhenTheServiceLookupReturnsNotFound() throws Exception {
+        UUID serviceId = UUID.randomUUID();
+        mockWebServer.enqueue(new MockResponse().setResponseCode(404)
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"error": "not_found", "error_description": "Service does not exist"}
+                """));
+
+        var error = assertThrowsExactly(RelyingPartyNotFoundException.class,
+            () -> lookupService.get(serviceId));
+
+        assertEquals(serviceId.toString(), error.getRequested());
+        assertEquals("Service does not exist", error.getErrorDescription());
+        assertEquals("GET", takeRequest("/v2/services/" + serviceId).getMethod());
+    }
+
+    @Test
+    @DisplayName("Should show a party's legal name when its trade name is absent")
+    void shouldShowAPartysLegalNameWhenItsTradeNameIsAbsent() {
+        UUID partyId = UUID.randomUUID();
+        mockWebServer.enqueue(new MockResponse()
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("""
+                {"id": "%s", "orgno": "999888777", "tradeName": null,
+                 "isPSB": false, "country": "NO", "revokedAt": null,
+                 "createdMs": 1736899200000, "lastUpdatedMs": 1736899200000,
+                 "legalPerson": {"legalName": ["Testorganisasjonen AS"], "establishedByLaw": []}}
+                """.formatted(partyId)));
+
+        var party = lookupService.getParty(partyId);
+
+        assertEquals(partyId, party.id());
+        assertEquals("Testorganisasjonen AS", party.displayName());
+    }
+
+    @Test
+    @DisplayName("Should report a register error when an old registration has no service link")
+    void shouldReportARegisterErrorWhenAnOldRegistrationHasNoServiceLink() {
+        UUID instanceId = UUID.randomUUID();
+        mockWebServer.enqueue(new MockResponse().setResponseCode(200)
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("{}"));
+
+        var error = assertThrowsExactly(LookupServiceException.class,
+            () -> lookupService.getRegistrationServiceId(instanceId));
+
+        assertEquals("Registration response has no service ID", error.getMessage());
     }
 
     private RecordedRequest takeRequest(String path, String queryParameter, String queryValue)
@@ -172,10 +303,10 @@ public class RelyingPartiesServiceTest {
             """;
 
         @Test
-        @DisplayName("Should fetch the intended use with the service ID of the instance response")
-        void shouldFetchTheIntendedUseWithTheServiceIdOfTheInstanceResponse() throws Exception {
+        @DisplayName("Should fetch intended uses for a service search result")
+        void shouldFetchIntendedUsesForAServiceSearchResult() throws Exception {
             UUID serviceId = UUID.randomUUID();
-            enqueueJsonResponse(instancesResponseJson(serviceId));
+            enqueueJsonResponse(servicesResponseJson(serviceId));
             enqueueJsonResponse(ENTITLEMENTS_RESPONSE_JSON);
             enqueueJsonResponse(intendedUsesResponseJson(intendedUseJson(serviceId, "Kontrollere alder", null)));
 
@@ -193,19 +324,20 @@ public class RelyingPartiesServiceTest {
         }
 
         @Test
-        @DisplayName("Should fetch the intended use with the service ID of the registration response")
-        void shouldFetchTheIntendedUseWithTheServiceIdOfTheRegistrationResponse() throws Exception {
-            UUID id = UUID.randomUUID();
+        @DisplayName("Should read active and revoked intended uses with their stored dates")
+        void shouldReadActiveAndRevokedIntendedUsesWithTheirStoredDates() throws Exception {
             UUID serviceId = UUID.randomUUID();
-            enqueueJsonResponse(relyingPartyJson(id, serviceId, "relyingPartyServiceId"));
+            enqueueJsonResponse(serviceJson(serviceId));
+            enqueueJsonResponse(ENTITLEMENTS_RESPONSE_JSON);
             enqueueJsonResponse(intendedUsesResponseJson(
                 intendedUseJson(serviceId, "Kontrollere alder", null),
                 intendedUseJson(serviceId, "Marknadsføring", "2025-03-01")));
 
-            RelyingPartyResource relyingParty = lookupService.withIntendedUses(lookupService.get(id));
+            RelyingPartyResource relyingParty = lookupService.withIntendedUses(lookupService.get(serviceId));
 
             assertEquals(2, relyingParty.intendedUses().size());
             assertEquals("2025-03-01", relyingParty.intendedUses().getLast().revokedAt());
+            assertEquals("2025-01-15", relyingParty.intendedUses().getFirst().createdAt());
             assertEquals(List.of(new MultiLangStringResource("nb", "Kontrollere alder")),
                 relyingParty.intendedUses().getFirst().purpose());
             assertEquals("GET", takeRequest("/v2/services/" + serviceId + "/intended-uses").getMethod());
@@ -215,7 +347,7 @@ public class RelyingPartiesServiceTest {
         @DisplayName("Should leave intended uses unavailable when fetching them from the register fails")
         void shouldLeaveIntendedUsesUnavailableWhenFetchingThemFromTheRegisterFails() throws Exception {
             UUID serviceId = UUID.randomUUID();
-            enqueueJsonResponse(instancesResponseJson(serviceId));
+            enqueueJsonResponse(servicesResponseJson(serviceId));
             enqueueJsonResponse(ENTITLEMENTS_RESPONSE_JSON);
             enqueueRegisterErrorResponse();
 
@@ -245,31 +377,23 @@ public class RelyingPartiesServiceTest {
                     """));
         }
 
-        private static String instancesResponseJson(UUID serviceId) {
+        private static String servicesResponseJson(UUID serviceId) {
             return """
                 {
                   "content": [%s],
                   "page": {"size": 1, "number": 0, "totalElements": 1, "totalPages": 1}
                 }
-                """.formatted(relyingPartyJson(UUID.randomUUID(), serviceId, "serviceId"));
+                """.formatted(serviceJson(serviceId));
         }
 
-        private static String relyingPartyJson(UUID id, UUID serviceId, String serviceIdField) {
+        private static String serviceJson(UUID serviceId) {
             return """
-                {
-                  "id": "%s",
-                  "orgno": "999888777",
-                  "organizationName": "Testorganisasjonen AS",
-                  "serviceTradeName": "Testtenesta",
-                  "isPSB": true,
-                  "relyingPartyEntitlements": [
-                    {"entitlement": "https://uri.etsi.org/19475/Entitlement/Service_Provider"}
-                  ],
-                  "createdMs": 1736899200000,
-                  "lastUpdatedMs": 1736899200000,
-                  "%s": "%s"
-                }
-                """.formatted(id, serviceIdField, serviceId);
+                {"id": "%s", "partyId": "%s", "orgno": "999888777",
+                 "organizationName": "Testorganisasjonen AS", "serviceTradeName": "Testtenesta",
+                 "status": "active", "partyRevoked": false,
+                 "entitlements": ["https://uri.etsi.org/19475/Entitlement/Service_Provider"],
+                 "createdMs": 1736899200000, "lastUpdatedMs": 1736899200000}
+                """.formatted(serviceId, UUID.randomUUID());
         }
 
         private static String intendedUseJson(UUID serviceId, String purpose, String revokedAt) {

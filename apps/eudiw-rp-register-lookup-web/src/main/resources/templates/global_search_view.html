@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="nb-no">
+<html xmlns:th="http://www.thymeleaf.org" lang="nn">
 <head>
     <th:block th:replace="~{fragments/general :: base_head_fragment}"></th:block>
     <title>Søkeresultat</title>
@@ -70,27 +70,30 @@
         </form>
 
         <section aria-labelledby="relying-parties-heading" class="global-search__section">
-            <h2 id="relying-parties-heading" class="ds-heading" data-size="md">Brukarstader</h2>
+            <h2 id="relying-parties-heading" class="ds-heading" data-size="md">Brukarstader og tenester</h2>
 
             <div th:if="${#lists.isEmpty(relyingPartiesAttr)}"
                  class="ds-alert"
                  data-color="info"
                  role="status">
-                <p class="ds-paragraph">Fann ingen brukarstader som matcher søket.</p>
+                <p class="ds-paragraph">Fann ingen tenester som passar til søket.</p>
             </div>
 
             <ul th:unless="${#lists.isEmpty(relyingPartiesAttr)}"
                 class="ds-list index-search__results global-search__results"
                 data-variant="unstyled">
                 <li th:each="rp : ${relyingPartiesAttr}">
-                    <a th:href="@{/details/{id}(id=${rp.id()})}"
+                    <a th:href="@{/services/{id}(id=${rp.id()})}"
                        class="ds-card index-card"
                        data-color="accent"
                        data-variant="default">
                         <div class="ds-card__block">
                             <div class="index-card__body">
                                 <div class="index-card__text">
-                                    <p class="ds-paragraph index-card__title" th:text="${rp.tradeName()}"></p>
+                                    <div class="index-card__title-row">
+                                        <p class="ds-paragraph index-card__title" th:text="${rp.tradeName()}"></p>
+                                        <span th:replace="~{fragments/status_fragments :: status_tag(${rp.effectiveStatus()})}"></span>
+                                    </div>
                                     <p class="ds-paragraph index-card__subtitle" data-size="sm" th:text="${rp.orgName()}"></p>
                                 </div>
                                 <svg class="index-card__chevron"

@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.register.lookup.web;
 
+import no.idporten.eudiw.rp.register.lookup.service.exception.RelyingPartyNotFoundException;
 import no.idporten.eudiw.rp.register.lookup.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.register.lookup.service.credentialsservice.CredentialsService;
 import no.idporten.eudiw.rp.register.lookup.testdata.RenderedPageRegions;
@@ -27,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -52,8 +54,65 @@ public class DetailedViewControllerTests {
     @MockitoBean
     private CredentialsService mockCredentialsService;
 
+    @Test
+    @DisplayName("Should redirect an old detail link to its service without showing instances")
+    void shouldRedirectAnOldDetailLinkToItsServiceWithoutShowingInstances() throws Exception {
+        UUID instanceId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+        when(mockRpService.getRegistrationServiceId(instanceId)).thenReturn(serviceId);
+
+        mockMvc.perform(get("/details/" + instanceId))
+            .andExpect(status().isFound())
+            .andExpect(redirectedUrl("/services/" + serviceId));
+
+        verify(mockRpService, never()).get(any());
+    }
+
+    @Test
+    @DisplayName("Should show not found for an old detail link whose registration does not exist")
+    void shouldShowNotFoundForAnOldDetailLinkWhoseRegistrationDoesNotExist() throws Exception {
+        UUID instanceId = UUID.randomUUID();
+        when(mockRpService.getRegistrationServiceId(instanceId))
+            .thenThrow(new RelyingPartyNotFoundException("Registration not found", instanceId.toString()));
+
+        mockMvc.perform(get("/details/" + instanceId))
+            .andExpect(status().isNotFound())
+            .andExpect(view().name("error/relying_party_not_found"));
+    }
+
+    @Test
+    @DisplayName("Should show a revoked party with its stored date and paginate all its services")
+    void shouldShowARevokedPartyWithItsStoredDateAndPaginateAllItsServices() throws Exception {
+        UUID partyId = UUID.randomUUID();
+        var party = new PartyResource(partyId, "999888777", "Testorganisasjonen AS", false,
+            "NO", LocalDate.of(2025, 3, 1), 1736899200000L, 1736899200000L, null);
+        var service = ResourceGenerator.generateRelyingPartyResource().withStatus(ServiceStatus.ACTIVE).withPartyId(partyId);
+        when(mockRpService.getParty(partyId)).thenReturn(party);
+        when(mockRpService.searchWithEntitlementDisplayNames(any()))
+            .thenReturn(new PagedResponse<>(List.of(service), new PagedResponse.PageMetadata(25, 1, 60, 3)));
+
+        String page = mockMvc.perform(get("/relying-parties/" + partyId).param("page", "2"))
+            .andExpect(status().isOk())
+            .andExpect(view().name("party_details_view"))
+            .andReturn().getResponse().getContentAsString();
+
+        verify(mockRpService).searchWithEntitlementDisplayNames(argThat(search ->
+            partyId.equals(search.partyId()) && search.includeInactive() && search.page() == 1));
+        assertTrue(page.contains("datetime=\"2025-03-01\">2025-03-01</time>"));
+        assertTrue(page.contains("href=\"/services/" + service.id() + "\""));
+        assertTrue(page.contains("href=\"/relying-parties/" + partyId + "?page=3\""));
+        assertTrue(page.contains("href=\"/relying-parties/" + partyId + "?page=1\""));
+        assertTrue(page.contains(">Revokert</span>"));
+        assertFalse(page.contains(">Aktiv</span>") || page.contains("/instances/"));
+
+        String breadcrumbs = RenderedPageRegions.between(page, "<nav aria-label=\"Du er her\"", "</nav>");
+        assertTrue(breadcrumbs.contains("<a href=\"/relying-parties\" class=\"ds-link\">Brukarstader og tenester</a>"));
+        assertTrue(breadcrumbs.contains("<span aria-current=\"page\">Testorganisasjonen AS</span>"));
+        assertFalse(breadcrumbs.contains("href=\"/relying-parties/" + partyId + "\""));
+    }
+
     @Nested
-    @DisplayName("when GET'ing the /details endpoint for a given RP ID ...")
+    @DisplayName("when GET'ing the /services endpoint for a given RP ID ...")
     class DetailsEndpointGetTests {
 
         private static final String PRIVACY_STATEMENT_TYPE =
@@ -68,19 +127,25 @@ public class DetailedViewControllerTests {
         }
 
         @Test
-        @DisplayName("then the correct view with the correct RP is loaded")
-        public void testCorrectViewAndModelAttributes()
+        @DisplayName("Should show service details with navigation to its party and no link to the current page")
+        void shouldShowServiceDetailsWithNavigationToItsPartyAndNoLinkToTheCurrentPage()
             throws Exception {
             RelyingPartyResource rpResource =
                 ResourceGenerator.generateRelyingPartyResource();
             UUID id = rpResource.id();
             when(mockRpService.get(id)).thenReturn(rpResource);
 
-            mockMvc.perform(get("/details/" + id))
-                   .andExpect(status().isOk())
-                   .andExpect(view().name("details_view"))
-                   .andExpect(model().attribute(DetailedViewController.detailedViewDataAttrId, rpResource));
+            String page = mockMvc.perform(get("/services/" + id))
+                .andExpect(status().isOk())
+                .andExpect(view().name("details_view"))
+                .andExpect(model().attribute(DetailedViewController.detailedViewDataAttrId, rpResource))
+                .andReturn().getResponse().getContentAsString();
 
+            String breadcrumbs = RenderedPageRegions.between(page, "<nav aria-label=\"Du er her\"", "</nav>");
+            assertTrue(breadcrumbs.contains("<a href=\"/relying-parties/" + rpResource.partyId() + "\" class=\"ds-link\">"));
+            assertTrue(breadcrumbs.contains(">Brukarstader og tenester</a>"));
+            assertTrue(breadcrumbs.contains("<span aria-current=\"page\">" + rpResource.tradeName() + "</span>"));
+            assertFalse(breadcrumbs.contains("href=\"/services/" + id + "\""));
             verify(mockRpService).get(eq(id));
         }
 
@@ -103,6 +168,7 @@ public class DetailedViewControllerTests {
             assertFalse(cards[2].contains("Kontrollere alder") || cards[2].contains("age_over_18"));
 
             assertTrue(purposeSection.contains(">Føremål (2)<"));
+            assertTrue(purposeSection.contains(">Tidlegare føremål (1)<"));
             assertTrue(purposeSection.contains("lang=\"nb\">Kontrollere alder</h3>"));
             assertTrue(purposeSection.contains("lang=\"en\">en: Check age</p>"));
             assertTrue(purposeSection.contains(">Personvernerklæring<"));
@@ -113,6 +179,7 @@ public class DetailedViewControllerTests {
             assertTrue(cards[2].contains("class=\"ds-tag\"")
                            && cards[2].contains("data-color=\"danger\">Revokert</span>"));
             assertTrue(cards[2].contains("datetime=\"2025-03-01\">2025-03-01</time>"));
+            assertTrue(cards[2].contains("datetime=\"2025-01-15\">2025-01-15</time>"));
             assertTrue(purposeSection.contains("lang=\"nb\">Marknadsføring</h3>"));
             assertTrue(purposeSection.contains(">https://example.test/tidlegare-personvern<"));
             assertFalse(purposeSection.contains("href=\"https://example.test/tidlegare-personvern\""));
@@ -142,6 +209,7 @@ public class DetailedViewControllerTests {
             RelyingPartyResource relyingParty = ResourceGenerator.generateRelyingPartyResource()
                 .withIntendedUses(List.of(new IntendedUseResource(
                     null,
+                    null,
                     List.of(new MultiLangStringResource("nb", "Kontrollere alder")),
                     List.of(new PolicyResource(PRIVACY_STATEMENT_TYPE, policyUri)),
                     List.of())));
@@ -170,6 +238,7 @@ public class DetailedViewControllerTests {
                                          List.of())))));
             RelyingPartyResource rpResource = ResourceGenerator.generateRelyingPartyResource()
                 .withIntendedUses(List.of(new IntendedUseResource(
+                    null,
                     null,
                     List.of(new MultiLangStringResource("nb", "Kontrollere alder")),
                     List.of(),
@@ -257,6 +326,7 @@ public class DetailedViewControllerTests {
 
         private IntendedUseResource intendedUseWithTwoCredentials() {
             return new IntendedUseResource(
+                    null,
                 null,
                 List.of(new MultiLangStringResource("nb", "Kontrollere alder"),
                     new MultiLangStringResource("en", "Check age")),
@@ -282,6 +352,7 @@ public class DetailedViewControllerTests {
 
         private IntendedUseResource historicalIntendedUse() {
             return new IntendedUseResource(
+                "2025-01-15",
                 "2025-03-01",
                 List.of(new MultiLangStringResource("nb", "Marknadsføring")),
                 List.of(new PolicyResource(PRIVACY_STATEMENT_TYPE, "https://example.test/tidlegare-personvern")),
@@ -296,7 +367,7 @@ public class DetailedViewControllerTests {
             UUID id = relyingParty.id();
             when(mockRpService.get(id)).thenReturn(relyingParty);
 
-            return mockMvc.perform(get("/details/" + id))
+            return mockMvc.perform(get("/services/" + id))
                           .andExpect(status().isOk())
                           .andReturn()
                           .getResponse()
