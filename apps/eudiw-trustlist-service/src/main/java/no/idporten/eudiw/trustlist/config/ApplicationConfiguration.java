@@ -1,5 +1,9 @@
 package no.idporten.eudiw.trustlist.config;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -11,6 +15,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.filter.ShallowEtagHeaderFilter;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +49,8 @@ public class ApplicationConfiguration {
                 = new FilterRegistrationBean<>(new ShallowEtagHeaderFilter());
         filterRegistrationBean.setUrlPatterns(trustlistUrlPatterns(props602));
         filterRegistrationBean.setName("etagFilter");
+        // Outermost: buffers the response, so the cache control filter can inspect the status before it is sent.
+        filterRegistrationBean.setOrder(Ordered.HIGHEST_PRECEDENCE);
         return filterRegistrationBean;
     }
 
@@ -57,19 +64,24 @@ public class ApplicationConfiguration {
         String headerValue = CacheControl.maxAge(maxAge).mustRevalidate().getHeaderValue();
         FilterRegistrationBean<OncePerRequestFilter> registration = new FilterRegistrationBean<>(new OncePerRequestFilter() {
             @Override
-            protected void doFilterInternal(jakarta.servlet.http.HttpServletRequest request,
-                                            jakarta.servlet.http.HttpServletResponse response,
-                                            jakarta.servlet.FilterChain filterChain)
-                    throws jakarta.servlet.ServletException, java.io.IOException {
-                if (HttpMethod.GET.matches(request.getMethod()) || HttpMethod.HEAD.matches(request.getMethod())) {
+            protected void doFilterInternal(HttpServletRequest request,
+                                            HttpServletResponse response,
+                                            FilterChain filterChain)
+                    throws ServletException, IOException {
+                filterChain.doFilter(request, response);
+                // Only successful responses and 304 are cacheable by us. Error responses (which may be
+                // temporary) must not get an explicit freshness lifetime, or caches could keep them for hours.
+                int status = response.getStatus();
+                boolean cacheable = (status >= 200 && status < 300) || status == HttpServletResponse.SC_NOT_MODIFIED;
+                if (cacheable && !response.isCommitted()
+                        && (HttpMethod.GET.matches(request.getMethod()) || HttpMethod.HEAD.matches(request.getMethod()))) {
                     response.setHeader(HttpHeaders.CACHE_CONTROL, headerValue);
                 }
-                filterChain.doFilter(request, response);
             }
         });
         registration.setUrlPatterns(trustlistUrlPatterns(props602));
         registration.setName("cacheControlFilter");
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
         return registration;
     }
 
