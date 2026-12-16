@@ -103,7 +103,7 @@ trustlist-service:
           lang-no: Tillitsliste for Access Certificate Authorities i eidas2sandkasse i ${trustlist-service.environment-name}
           lang-en: Trust list for Access Certificate Authorities in eidas2sandkasse in ${trustlist-service.environment-name}
         sequence-number: 1
-        list-issue-date-time: 2026-11-04T00:00:00.00Z
+        list-issue-date-time: 2026-12-16T00:00:00.00Z
         lote-type: http://uri.etsi.org/19602/LoTEType/EUWRPACProvidersList
         information-uris:
           lang-no: https://docs.digdir.no/docs/lommebok/lommebok_om.html
@@ -150,7 +150,7 @@ trustlist-service:
           lang-no: Tillitsliste for Personal Identification Data tilbydere i eidas2sandkasse i ${trustlist-service.environment-name}
           lang-en: Trust list for Personal Identification Data providers in eidas2sandkasse in ${trustlist-service.environment-name}
         sequence-number: 1
-        list-issue-date-time: 2026-11-16T00:00:00.00Z
+        list-issue-date-time: 2026-12-16T00:00:00.00Z
         lote-type: http://uri.etsi.org/19602/LoTEType/EUPIDProvidersList
         information-uris:
           lang-no: https://docs.digdir.no/docs/lommebok/lommebok_om.html
@@ -197,7 +197,7 @@ trustlist-service:
           lang-no: Tillitsliste for Wallet tilbydere i eidas2sandkasse i ${trustlist-service.environment-name}
           lang-en: Trust list for Wallet providers in eidas2sandkasse in ${trustlist-service.environment-name}
         sequence-number: 1
-        list-issue-date-time: 2026-11-04T00:00:00.00Z
+        list-issue-date-time: 2026-12-16T00:00:00.00Z
         lote-type: http://uri.etsi.org/19602/LoTEType/EUWalletProvidersList
         information-uris:
           lang-no: https://docs.digdir.no/docs/lommebok/lommebok_om.html
