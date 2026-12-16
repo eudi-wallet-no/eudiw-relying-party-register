@@ -146,4 +146,13 @@ public class Trustlist612ControllerTest {
         assertEquals(eTag1, eTag2);
     }
 
+    @Test
+    @DisplayName("then Cache-Control max-age is at most 4 hours for xtsl and sha2")
+    void cacheControlReturnedAsResponseHeader() throws Exception {
+        for (String path : List.of(getPathXtsl(), getPathSha2())) {
+            mockMvc.perform(get(path))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "max-age=14400, must-revalidate"));
+        }
+    }
 }

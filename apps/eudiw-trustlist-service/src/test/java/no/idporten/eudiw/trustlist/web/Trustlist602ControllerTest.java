@@ -84,4 +84,49 @@ public class Trustlist602ControllerTest {
                 .andExpect(content().string("test"))
                 .andExpect(header().exists("Last-Modified"));
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {TSL_ACA, TSL_PID, TSL_WALLET})
+    @DisplayName("When GETTING signed trustlist then Cache-Control max-age is at most 4 hours and ETag is returned")
+    void testCacheHeadersOnSignedTrustlist(String trustlist) throws Exception {
+
+        when(service.getSignedTrustlist(trustlist)).thenReturn("test");
+
+        mockMvc.perform(get(properties.tsl602().get(trustlist).path() + ".jws"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "max-age=14400, must-revalidate"))
+                .andExpect(header().exists("ETag"))
+                .andExpect(header().exists("Last-Modified"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {TSL_ACA, TSL_PID, TSL_WALLET})
+    @DisplayName("When GETTING signed trustlist with matching If-None-Match then return 304 Not Modified")
+    void testNotModifiedOnSignedTrustlist(String trustlist) throws Exception {
+
+        when(service.getSignedTrustlist(trustlist)).thenReturn("test");
+        String path = properties.tsl602().get(trustlist).path() + ".jws";
+
+        String eTag = mockMvc.perform(get(path))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getHeader("ETag");
+
+        mockMvc.perform(get(path).header("If-None-Match", eTag))
+                .andExpect(status().isNotModified())
+                .andExpect(header().string("ETag", eTag))
+                .andExpect(header().string("Cache-Control", "max-age=14400, must-revalidate"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {TSL_ACA, TSL_PID, TSL_WALLET})
+    @DisplayName("When GETTING LoTE as JSON then Cache-Control and ETag are returned")
+    void testCacheHeadersOnLoTEJson(String trustlist) throws Exception {
+
+        when(service.getTrustlistAsLoTE(trustlist)).thenReturn(TestDataGenerator.createLoTETrustlist());
+
+        mockMvc.perform(get(properties.tsl602().get(trustlist).path()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "max-age=14400, must-revalidate"))
+                .andExpect(header().exists("ETag"));
+    }
 }
