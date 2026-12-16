@@ -31,7 +31,7 @@ When auditing EUDI Wallet or relying-party register code, use [EUDI sources and 
 ### Verify and challenge findings
 
 6. **Verify claims directly.** Filenames and matches alone are insufficient. Read the code. Where possible, confirm with a representative response, serialization test or existing test at the governed boundary. Distinguish observed behavior from inferences and assumptions; describe unverified consequences as risks, not established facts. State what each check verifies and its relevant limits. Report coverage and limits, unread code, missing standards and consequences. Distinguish deviations, recommendations, optional features and uncertainty. Separate performed checks from proposed checks.
-7. **Seek contrary evidence.** Test each candidate against public types, mappers, translation layers, cardinality, language rules and permissive sources. If counterevidence remains unresolved, use `Uavklart`.
+7. **Seek contrary evidence.** Test each candidate against public types, mappers, translation layers, cardinality, language rules and permissive sources. If counterevidence remains unresolved, use `Unclear`.
 
 ### Evidence threshold for deviations
 
@@ -41,11 +41,11 @@ Assign a change impact level only to confirmed deviations. A deviation is confir
 - You can show a concrete counterexample: specific input, stored data, or a response that the current code accepts or produces and that breaks the requirement. If the specification requires a check itself, direct evidence that the responsible path lacks the check can establish the deviation.
 - You traced the relevant behavior through the real path to the interface or check the requirement governs, using the concrete types and mappings needed to establish the finding.
 
-Otherwise report `Uavklart` (or `Delvis støtte` when part of the requirement is verifiably met), and name the smallest check that could confirm or rule out a deviation. In particular:
+Otherwise report `Unclear` (or `Partial support` when part of the requirement is verifiably met), and name the smallest check that could confirm or rule out a deviation. In particular:
 
 - **Missing enforcement or validation** is a risk, not a deviation by itself. Report it as a deviation only when the specification requires the check itself, or when you can show that non-compliant data actually reaches the governed output.
-- **Contradictory sources** (prose, tables, JSON Schema, OpenAPI, or annexes) make the item `Uavklart` until the specification owner clarifies them.
-- **Unknown operational routines** (manual review, registration processes, or data outside the codebase) make the item `Uavklart`; name the routine to verify.
+- **Contradictory sources** (prose, tables, JSON Schema, OpenAPI, or annexes) make the item `Unclear` until the specification owner clarifies them.
+- **Unknown operational routines** (manual review, registration processes, or data outside the codebase) make the item `Unclear`; name the routine to verify.
 - **Assumed semantics** — such as assuming one URI per language when the specification allows one URI to cover several languages — must come from the specification text, not from expectation.
 
 ### Source evidence
@@ -74,11 +74,11 @@ Remove temporary files in `/tmp` when the audit finishes.
 
 | Change impact | Criterion |
 |---|---|
-| **🔴 Høy** | Changes the domain model or public contract, ripples to consumers, or requires data migration. |
+| **🔴 High** | Changes the domain model or public contract, ripples to consumers, or requires data migration. |
 | **🟡 Medium** | New fields or one isolated layer, such as an API wrapper, access boundary, or single endpoint. Existing core structure remains intact. |
-| **🟢 Lav** | Configuration, constants, or naming only. No model change, no new user input, and no consumer impact. |
+| **🟢 Low** | Configuration, constants, or naming only. No model change, no new user input, and no consumer impact. |
 
-Pair each color with its text label, translated to the report language. These levels describe the scope of the change, not the severity of the deviation or its delivery priority. Order the overview by priority and group detailed findings by change impact. Show `Delvis støtte` and `Uavklart` as uncolored statuses, without assigning them an impact level.
+Pair each color with its text label, translated to the report language. These levels describe the scope of the change, not the severity of the deviation or its delivery priority. Order the overview by priority and group detailed findings by change impact. Show `Partial support` and `Unclear` as uncolored statuses, without assigning them an impact level.
 
 ## Output
 
@@ -147,6 +147,7 @@ Logical starting points in the codebase:
 - `eudiw-ca-service` and `eudiw-trustlist-service`: certificates and trust lists.
 
 This list is a navigation map, not evidence of current behavior or compliance. Read project instructions and actual code before claiming support or a deviation. The V1 contract and the TS5 model are separate surfaces — do not assume V1 must expose TS5 fields. Take task-specific deferrals (such as `IntendedUse` or intermediaries) from the user's instructions rather than treating them as permanent product rules.
+
 ## Compliance report format
 
 Use this simple structure, scaled to the scope. Translate headings and categories into the user's language.
