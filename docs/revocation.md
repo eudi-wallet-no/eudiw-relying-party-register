@@ -1,27 +1,29 @@
 # Revocation
 
-Revocation is permanent and cascades down the hierarchy:
+Revocation is permanent. It also revokes these dependent records:
 
-- Revoking a relying party revokes its services, their intended uses and instances, and the access and issuer certificates of those instances.
-- Revoking a service revokes its intended uses, instances, and their certificates.
-- Revoking an instance revokes its access and issuer certificates.
+- A relying party: its services, intended uses, instances, and their access and issuer certificates.
+- A service: its intended uses, instances, and their certificates.
+- An instance: its access and issuer certificates.
 
-The register does not permit changes to a revoked object or to an object under a revoked object. A user can still view the records. Revocation is an exception: a user can revoke an intended use that is still active under a revoked relying party or service. The revocation closes the intended use. A new revocation of an object that is already revoked does not change its original revocation date. The certificate authority ignores certificates that it has already revoked, and the register records the revocation.
+Revoked records and records below them can be viewed but not changed. An active intended use can still be revoked under a revoked relying party or service. Repeated revocation does not change the original revocation date. The certificate authority ignores certificates it has already revoked; the register records their revocation.
 
-Status does not stop revocation. A user can revoke the intended uses of a suspended service, and a user can revoke a suspended service. A user cannot suspend or activate a service now; the API returns an error for these operations.
+A suspended service and its intended uses can be revoked. The API returns an error for requests to suspend or activate a service.
+
+## Concurrent changes
+
+The register locks the relying party when it adds an intended use, issues a certificate, or revokes a record. This prevents new records from being missed by revocation. Other operations that need the same lock must wait until the transaction ends, including during certificate authority calls.
 
 ## Replace an intended use
 
-A service can have more than one active `IntendedUse`. Creating a new record does not revoke existing records.
-
-To replace an `IntendedUse`:
+A service can have multiple active intended uses. Adding one does not revoke the others. To replace an intended use:
 
 1. Revoke the old record.
 2. Create a new record.
 
-These are separate operations. If creation fails, the old record stays revoked. The register keeps the old record and its data. There is no separate replacement operation.
+There is no separate replacement operation. If creation fails, the old record stays revoked. The register keeps the old record and its data.
 
 ## Certificate revocation failures
 
-The register and the certificate authority have separate databases. If revocation fails, some certificates can be revoked even if the register does not show the revocation. Try the same revocation again. Clients must check the certificate revocation information.
+The register and the certificate authority have separate databases. If revocation fails, certificates may be revoked even if the register does not show it. Try the revocation again. Clients must check the certificate revocation information.
 

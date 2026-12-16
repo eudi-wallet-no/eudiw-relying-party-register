@@ -38,7 +38,7 @@ class RelyingPartyServiceTest {
     private final RelyingPartyService service =
         new RelyingPartyService(
             entitlementRepository, repository, walletRelyingPartyRepository, walletRelyingPartyLookupService,
-            walletRelyingPartyServiceRepository, certificateService);
+            null, walletRelyingPartyServiceRepository, certificateService);
 
     @Test
     void createsRelyingPartyForActiveWalletRelyingPartyWithActiveEntitlement() {

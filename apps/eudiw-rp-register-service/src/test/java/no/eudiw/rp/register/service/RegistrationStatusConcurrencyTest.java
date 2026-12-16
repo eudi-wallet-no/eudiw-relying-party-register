@@ -2,9 +2,12 @@ package no.eudiw.rp.register.service;
 
 import no.eudiw.rp.register.api.v2.V2ApiService;
 import no.eudiw.rp.register.api.v2.endpoints.entities.CreateInstanceRequest;
+import no.eudiw.rp.register.api.v2.endpoints.entities.CreateIntendedUseRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyInstanceRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyServiceInformationRequest;
+import no.eudiw.rp.register.api.v2.resource.CredentialResource;
 import no.eudiw.rp.register.api.v2.resource.MultiLangStringResource;
+import no.eudiw.rp.register.api.v2.resource.PolicyResource;
 import no.eudiw.rp.register.domain.Entitlement;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
@@ -12,6 +15,7 @@ import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 import no.eudiw.rp.register.exception.BadRequestException;
 import no.eudiw.rp.register.exception.NotFoundException;
 import no.eudiw.rp.register.repository.EntitlementRepository;
+import no.eudiw.rp.register.repository.IntendedUseRepository;
 import no.eudiw.rp.register.repository.RelyingPartyInstanceRepository;
 import no.eudiw.rp.register.repository.WalletRelyingPartyRepository;
 import no.eudiw.rp.register.repository.WalletRelyingPartyServiceRepository;
@@ -28,6 +32,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -39,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @ActiveProfiles("junit")
+@DisplayName("Registration status")
 class RegistrationStatusConcurrencyTest {
 
     private static final String ENTITLEMENT = "urn:test:concurrent-activation";
@@ -60,6 +66,9 @@ class RegistrationStatusConcurrencyTest {
 
     @Autowired
     private EntitlementRepository entitlementRepository;
+
+    @Autowired
+    private IntendedUseRepository intendedUseRepository;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -186,6 +195,98 @@ class RegistrationStatusConcurrencyTest {
         }
 
         assertFalse(instanceRepository.findById(registration.instanceId()).orElseThrow().isActive());
+    }
+
+    @Test
+    @DisplayName("Should wait for intended use creation before revoking the service and the new intended use")
+    void shouldWaitForIntendedUseCreationBeforeRevokingTheServiceAndTheNewIntendedUse() throws Exception {
+        Registration registration = createRegistration();
+        var request = intendedUseRequest();
+        var created = new CountDownLatch(1);
+        var allowCommit = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var creation = executor.submit(() -> transaction().execute(status -> {
+                var intendedUse = v2ApiService.createIntendedUse(registration.serviceId(), request);
+                created.countDown();
+                await(allowCommit);
+
+                return intendedUse;
+            }));
+            try {
+                assertTrue(created.await(10, TimeUnit.SECONDS));
+                var revocationStarted = new CountDownLatch(1);
+                var revocation = executor.submit(() -> {
+                    revocationStarted.countDown();
+                    relyingPartyService.revokeRelyingPartyService(registration.serviceId());
+                });
+                assertTrue(revocationStarted.await(10, TimeUnit.SECONDS));
+                assertThrows(TimeoutException.class, () -> revocation.get(500, TimeUnit.MILLISECONDS));
+
+                allowCommit.countDown();
+                var intendedUse = creation.get(10, TimeUnit.SECONDS);
+                revocation.get(10, TimeUnit.SECONDS);
+
+                var stored = intendedUseRepository.findById(intendedUse.id()).orElseThrow();
+                assertNotNull(stored.getRevokedAt());
+                assertEquals(registration.serviceId(), stored.getWalletRelyingPartyService().getId());
+            } finally {
+                allowCommit.countDown();
+            }
+        }
+
+        assertEquals(1, intendedUseRepository.count());
+        assertNotNull(serviceRepository.findById(registration.serviceId()).orElseThrow().getRevokedAt());
+        assertFalse(instanceRepository.findById(registration.instanceId()).orElseThrow().isActive());
+    }
+
+    @Test
+    @DisplayName("Should wait for service revocation and reject intended use creation without storing a new intended use")
+    void shouldWaitForServiceRevocationAndRejectIntendedUseCreationWithoutStoringANewIntendedUse() throws Exception {
+        Registration registration = createRegistration();
+        var request = intendedUseRequest();
+        long intendedUseCount = intendedUseRepository.count();
+        var revoked = new CountDownLatch(1);
+        var allowCommit = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var revocation = executor.submit(() -> transaction().executeWithoutResult(status -> {
+                relyingPartyService.revokeRelyingPartyService(registration.serviceId());
+                revoked.countDown();
+                await(allowCommit);
+            }));
+            try {
+                assertTrue(revoked.await(10, TimeUnit.SECONDS));
+                var creationStarted = new CountDownLatch(1);
+                var creation = executor.submit(() -> {
+                    creationStarted.countDown();
+                    assertThrows(NotFoundException.class,
+                        () -> v2ApiService.createIntendedUse(registration.serviceId(), request));
+                });
+                assertTrue(creationStarted.await(10, TimeUnit.SECONDS));
+                assertThrows(TimeoutException.class, () -> creation.get(500, TimeUnit.MILLISECONDS));
+
+                allowCommit.countDown();
+                revocation.get(10, TimeUnit.SECONDS);
+                creation.get(10, TimeUnit.SECONDS);
+            } finally {
+                allowCommit.countDown();
+            }
+        }
+
+        assertEquals(intendedUseCount, intendedUseRepository.count());
+        assertNotNull(serviceRepository.findById(registration.serviceId()).orElseThrow().getRevokedAt());
+        assertFalse(instanceRepository.findById(registration.instanceId()).orElseThrow().isActive());
+    }
+
+    private CreateIntendedUseRequest intendedUseRequest() {
+        return new CreateIntendedUseRequest(
+            List.of(new MultiLangStringResource("en", "Verify identity")),
+            List.of(new PolicyResource(
+                "http://data.europa.eu/eudi/policy/privacy-statement", "https://example.com/privacy")),
+            List.of(new CredentialResource(
+                "dc+sd-jwt", Map.of("vct_values", List.of("urn:test:pid")),
+                List.of(Map.of("path", List.of("family_name"))), "Identity")));
     }
 
     private Registration createRegistration() {
