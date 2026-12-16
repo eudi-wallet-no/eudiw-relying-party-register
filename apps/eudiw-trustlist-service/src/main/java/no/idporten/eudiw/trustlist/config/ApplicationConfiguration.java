@@ -17,7 +17,6 @@ import java.util.List;
 
 /**
  * Creating additional application beans.
- * <p>
  * Trustlists are served with validators (ETag, Last-Modified) and a short Cache-Control max-age, so that
  * clients regularly revalidate and pick up a new list published before its "Next update" time.
  * See ETSI TS 119 612 V2.4.1 clause 6.1 (HTTP cache-control of at most 4 hours) and
