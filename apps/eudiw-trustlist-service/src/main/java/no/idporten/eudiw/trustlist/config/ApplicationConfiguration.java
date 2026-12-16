@@ -76,6 +76,9 @@ public class ApplicationConfiguration {
                 if (cacheable && !response.isCommitted()
                         && (HttpMethod.GET.matches(request.getMethod()) || HttpMethod.HEAD.matches(request.getMethod()))) {
                     response.setHeader(HttpHeaders.CACHE_CONTROL, headerValue);
+                    // The same URL can return different media types depending on Accept (e.g. 602 .jws:
+                    // application/jose+json or application/vnd.lote+json), so caches must key on it.
+                    response.addHeader(HttpHeaders.VARY, HttpHeaders.ACCEPT);
                 }
             }
         });

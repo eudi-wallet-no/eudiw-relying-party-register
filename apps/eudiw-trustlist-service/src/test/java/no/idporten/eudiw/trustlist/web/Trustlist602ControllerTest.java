@@ -168,4 +168,23 @@ public class Trustlist602ControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(header().doesNotExist("Cache-Control"));
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {TSL_ACA, TSL_PID, TSL_WALLET})
+    @DisplayName("When GETTING signed trustlist then Vary: Accept is set since media type depends on Accept")
+    void testVaryAcceptOnSignedTrustlist(String trustlist) throws Exception {
+
+        when(service.getSignedTrustlist(trustlist)).thenReturn("test");
+        String path = properties.tsl602().get(trustlist).path() + ".jws";
+
+        mockMvc.perform(get(path))
+                .andExpect(status().isOk())
+                .andExpect(header().stringValues("Vary", org.hamcrest.Matchers.hasItem("Accept")))
+                .andExpect(content().contentType(TrustlistMediaTypes.APPLICATION_JOSE_JSON));
+
+        mockMvc.perform(get(path).accept(TrustlistMediaTypes.APPLICATION_VND_LOTE_JSON))
+                .andExpect(status().isOk())
+                .andExpect(header().stringValues("Vary", org.hamcrest.Matchers.hasItem("Accept")))
+                .andExpect(content().contentType(TrustlistMediaTypes.APPLICATION_VND_LOTE_JSON));
+    }
 }
