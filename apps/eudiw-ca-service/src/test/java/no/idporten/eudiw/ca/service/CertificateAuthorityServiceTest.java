@@ -412,7 +412,7 @@ public class CertificateAuthorityServiceTest {
             );
         }
 
-        @DisplayName("Should issue a trustlist certificate fit for signing trusted lists")
+        @DisplayName("Should issue a trustlist certificate with TSL signing extended key usage")
         @Test
         void shouldIssueTrustlistCertificateWithTslSigningExtendedKeyUsage() throws Exception {
             X509Certificate certificate = sign("eudi_issuer2", "trustlist");
