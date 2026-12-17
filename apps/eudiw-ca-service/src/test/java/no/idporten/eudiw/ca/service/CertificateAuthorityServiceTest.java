@@ -377,7 +377,7 @@ public class CertificateAuthorityServiceTest {
         void shouldUseNamedCertificateProfileWhenProfileIsConfigured() throws Exception {
             X509Certificate issuedCertificate = sign("eudi_issuer2", "statuslist");
             assertAll(
-                    () -> assertEquals(List.of("1.3.6.1.5.7.3"), issuedCertificate.getExtendedKeyUsage()),
+                    () -> assertEquals(List.of("1.3.6.1.5.5.7.3.45"), issuedCertificate.getExtendedKeyUsage()),
                     () -> assertNull(issuedCertificate.getExtensionValue(Extension.certificatePolicies.getId())),
                     () -> assertNull(issuedCertificate.getExtensionValue(Extension.qCStatements.getId())),
                     () -> assertNull(issuedCertificate.getSubjectAlternativeNames())
