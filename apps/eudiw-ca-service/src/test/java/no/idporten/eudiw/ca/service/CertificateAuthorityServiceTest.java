@@ -377,7 +377,7 @@ public class CertificateAuthorityServiceTest {
         void shouldUseNamedCertificateProfileWhenProfileIsConfigured() throws Exception {
             X509Certificate issuedCertificate = sign("eudi_issuer2", "statuslist");
             assertAll(
-                    () -> assertEquals(List.of("1.3.6.1.5.7.3"), issuedCertificate.getExtendedKeyUsage()),
+                    () -> assertEquals(List.of("1.3.6.1.5.5.7.3.45"), issuedCertificate.getExtendedKeyUsage()),
                     () -> assertNull(issuedCertificate.getExtensionValue(Extension.certificatePolicies.getId())),
                     () -> assertNull(issuedCertificate.getExtensionValue(Extension.qCStatements.getId())),
                     () -> assertNull(issuedCertificate.getSubjectAlternativeNames())
@@ -410,6 +410,51 @@ public class CertificateAuthorityServiceTest {
                     () -> assertArrayEquals(new boolean[]{true, true, false, false, false, false, false, false, false}, certificate.getKeyUsage()),
                     () -> assertTrue(certificate.getCriticalExtensionOIDs().contains(Extension.keyUsage.getId()))
             );
+        }
+
+        @DisplayName("Should issue a trustlist certificate with TSL signing extended key usage")
+        @Test
+        void shouldIssueTrustlistCertificateWithTslSigningExtendedKeyUsage() throws Exception {
+            X509Certificate certificate = sign("eudi_issuer2", "trustlist");
+            assertAll(
+                    () -> assertArrayEquals(new boolean[]{true, false, false, false, false, false, false, false, false}, certificate.getKeyUsage()),
+                    () -> assertEquals(List.of("0.4.0.2231.3.0"), certificate.getExtendedKeyUsage()),
+                    () -> assertFalse(certificate.getCriticalExtensionOIDs().contains(Extension.extendedKeyUsage.getId())),
+                    () -> assertEquals(-1, certificate.getBasicConstraints()),
+                    () -> assertNotNull(certificate.getExtensionValue(Extension.subjectKeyIdentifier.getId()))
+            );
+        }
+
+        @DisplayName("Should issue one extended key usage extension with all configured purposes")
+        @Test
+        void shouldIssueOneExtendedKeyUsageExtensionWithAllConfiguredPurposes() throws Exception {
+            CertificateAuthority intermediate = org.mockito.Mockito.spy(certificateAuthorities.findIntermediate("eudi_issuer2"));
+            CertificateProfile profile = new CertificateProfile();
+            List<String> purposes = List.of("0.4.0.2231.3.0", "1.3.6.1.5.5.7.3.45");
+            profile.setExtendedKeyUsage(purposes);
+            when(intermediate.getCertificateProfile("multiple-eku")).thenReturn(profile);
+
+            X509Certificate certificate = certificateAuthorityService.signLeafCertificate(
+                    intermediate, "multiple-eku", certificateAuthorityService.decodeCsr(CSR),
+                    new SubjectAttributes("991825827", "foo", "tfoo"));
+
+            certificate.verify(intermediate.getPublicKey());
+            assertEquals(purposes, certificate.getExtendedKeyUsage());
+        }
+
+        @DisplayName("Should omit the extended key usage extension when the configured list is empty")
+        @Test
+        void shouldOmitExtendedKeyUsageExtensionWhenConfiguredListIsEmpty() throws Exception {
+            CertificateAuthority intermediate = org.mockito.Mockito.spy(certificateAuthorities.findIntermediate("eudi_issuer2"));
+            CertificateProfile profile = new CertificateProfile();
+            when(intermediate.getCertificateProfile("empty-eku")).thenReturn(profile);
+
+            X509Certificate certificate = certificateAuthorityService.signLeafCertificate(
+                    intermediate, "empty-eku", certificateAuthorityService.decodeCsr(CSR),
+                    new SubjectAttributes("991825827", "foo", "tfoo"));
+
+            certificate.verify(intermediate.getPublicKey());
+            assertNull(certificate.getExtensionValue(Extension.extendedKeyUsage.getId()));
         }
 
         @DisplayName("Should reject empty key usage when configuring a profile")
