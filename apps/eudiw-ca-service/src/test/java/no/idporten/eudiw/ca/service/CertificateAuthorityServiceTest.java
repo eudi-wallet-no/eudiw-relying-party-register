@@ -425,6 +425,38 @@ public class CertificateAuthorityServiceTest {
             );
         }
 
+        @DisplayName("Should issue one extended key usage extension with all configured purposes")
+        @Test
+        void shouldIssueOneExtendedKeyUsageExtensionWithAllConfiguredPurposes() throws Exception {
+            CertificateAuthority intermediate = org.mockito.Mockito.spy(certificateAuthorities.findIntermediate("eudi_issuer2"));
+            CertificateProfile profile = new CertificateProfile();
+            List<String> purposes = List.of("0.4.0.2231.3.0", "1.3.6.1.5.5.7.3.45");
+            profile.setExtendedKeyUsage(purposes);
+            when(intermediate.getCertificateProfile("multiple-eku")).thenReturn(profile);
+
+            X509Certificate certificate = certificateAuthorityService.signLeafCertificate(
+                    intermediate, "multiple-eku", certificateAuthorityService.decodeCsr(CSR),
+                    new SubjectAttributes("991825827", "foo", "tfoo"));
+
+            certificate.verify(intermediate.getPublicKey());
+            assertEquals(purposes, certificate.getExtendedKeyUsage());
+        }
+
+        @DisplayName("Should omit the extended key usage extension when the configured list is empty")
+        @Test
+        void shouldOmitExtendedKeyUsageExtensionWhenConfiguredListIsEmpty() throws Exception {
+            CertificateAuthority intermediate = org.mockito.Mockito.spy(certificateAuthorities.findIntermediate("eudi_issuer2"));
+            CertificateProfile profile = new CertificateProfile();
+            when(intermediate.getCertificateProfile("empty-eku")).thenReturn(profile);
+
+            X509Certificate certificate = certificateAuthorityService.signLeafCertificate(
+                    intermediate, "empty-eku", certificateAuthorityService.decodeCsr(CSR),
+                    new SubjectAttributes("991825827", "foo", "tfoo"));
+
+            certificate.verify(intermediate.getPublicKey());
+            assertNull(certificate.getExtensionValue(Extension.extendedKeyUsage.getId()));
+        }
+
         @DisplayName("Should reject empty key usage when configuring a profile")
         @Test
         void shouldRejectEmptyKeyUsageWhenConfiguringProfile() {
