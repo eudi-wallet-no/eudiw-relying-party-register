@@ -162,6 +162,9 @@ eudiw-ca:
         trustlist:
           key-usage:
             - DIGITAL_SIGNATURE
+          extended-key-usage:
+            - "0.4.0.2231.3.0" # id-tsl-kp-tslSigning (ETSI TS 119 612)
+          extended-key-usage-critical: false
         wallet:
           key-usage:
             - DIGITAL_SIGNATURE

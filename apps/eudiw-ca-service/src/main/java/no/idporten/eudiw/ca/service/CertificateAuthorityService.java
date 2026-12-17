@@ -207,11 +207,14 @@ public class CertificateAuthorityService {
                     false,
                     new GeneralNames(subjectAltNames)));
         }
-        for (String oid : certificateProfile.getExtendedKeyUsage()) {
+        if (!certificateProfile.getExtendedKeyUsage().isEmpty()) {
+            KeyPurposeId[] keyPurposes = certificateProfile.getExtendedKeyUsage().stream()
+                    .map(oid -> KeyPurposeId.getInstance(new ASN1ObjectIdentifier(oid)))
+                    .toArray(KeyPurposeId[]::new);
             extensions.add(Extension.create(
                     Extension.extendedKeyUsage,
                     certificateProfile.isExtendedKeyUsageCritical(),
-                    new ExtendedKeyUsage(KeyPurposeId.getInstance(new ASN1ObjectIdentifier(oid)))));
+                    new ExtendedKeyUsage(keyPurposes)));
         }
         if (certificateProfile.getQcStatements() != null) {
             if (StringUtils.hasText(certificateProfile.getQcStatements().getQcType())) {

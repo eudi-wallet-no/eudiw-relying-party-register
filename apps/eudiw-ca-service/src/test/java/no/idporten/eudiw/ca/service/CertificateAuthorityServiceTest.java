@@ -412,6 +412,19 @@ public class CertificateAuthorityServiceTest {
             );
         }
 
+        @DisplayName("Should issue a trustlist certificate fit for signing trusted lists")
+        @Test
+        void shouldIssueTrustlistCertificateWithTslSigningExtendedKeyUsage() throws Exception {
+            X509Certificate certificate = sign("eudi_issuer2", "trustlist");
+            assertAll(
+                    () -> assertArrayEquals(new boolean[]{true, false, false, false, false, false, false, false, false}, certificate.getKeyUsage()),
+                    () -> assertEquals(List.of("0.4.0.2231.3.0"), certificate.getExtendedKeyUsage()),
+                    () -> assertFalse(certificate.getCriticalExtensionOIDs().contains(Extension.extendedKeyUsage.getId())),
+                    () -> assertEquals(-1, certificate.getBasicConstraints()),
+                    () -> assertNotNull(certificate.getExtensionValue(Extension.subjectKeyIdentifier.getId()))
+            );
+        }
+
         @DisplayName("Should reject empty key usage when configuring a profile")
         @Test
         void shouldRejectEmptyKeyUsageWhenConfiguringProfile() {
