@@ -1,0 +1,23 @@
+# Generate one merged CBOM for all applications and libraries in the monorepo (manual). Logic lives in ci-cbom-scan.yml in felleslosninger/github-workflows.
+name: cbom-scan-repo.yml
+
+permissions: {}
+
+on:
+  workflow_dispatch:
+    inputs:
+      push:
+        type: boolean
+        description: Push CBOM to ghcr.io
+        default: true
+jobs:
+  cbom:
+    permissions:
+      contents: read
+      packages: write
+    uses: felleslosninger/github-workflows/.github/workflows/ci-cbom-scan.yml@EUW-2243
+    # When this workflow is merged to main, change to: main
+    with:
+      artifact-name: cbom-repo
+      push: ${{ inputs.push }}
+    secrets: inherit
