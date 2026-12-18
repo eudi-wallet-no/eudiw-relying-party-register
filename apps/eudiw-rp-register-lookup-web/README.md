@@ -4,7 +4,10 @@
 > This application is part of the National Sandbox for Digital Wallet.
 > See https://docs.digdir.no/docs/lommebok/lommebok_om.html for more information.
 
-EUDIW Relying Party Register Web Interface
+This web interface shows registered relying parties, services and credential types.
+Service search shows active services by default. Include inactive services to find
+suspended or revoked services and services under revoked relying parties.
+Service details include current and previous intended uses.
 
 ## Requirements
 To build and run this project you need to have the following installed:

@@ -18,7 +18,7 @@
         <lombok.version>1.18.48</lombok.version>
         <idporten-actuator-starter.version>3.1.2</idporten-actuator-starter.version>
         <idporten-access-log.version>4.0.9</idporten-access-log.version>
-        <idporten-validators.version>1.6.5</idporten-validators.version>
+        <idporten-validators.version>1.6.6</idporten-validators.version>
         <opentelemetry-api.version>1.68.0</opentelemetry-api.version>
         <springdoc.version>3.2.1</springdoc.version>
         <bcpkix-jdk18on.version>1.87</bcpkix-jdk18on.version>

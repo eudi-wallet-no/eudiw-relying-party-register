@@ -3,6 +3,8 @@ package no.eudiw.rp.register.domain.relyingparty;
 import jakarta.persistence.*;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.function.Predicate;
 
@@ -34,14 +36,6 @@ public class RelyingPartyInstance extends BaseEntity {
 
     @Setter(AccessLevel.NONE)
     @OneToMany(
-            mappedBy = "relyingPartyInstance",
-            fetch = FetchType.EAGER,
-            cascade = CascadeType.ALL,
-            orphanRemoval = true)
-    private List<RelyingPartyEaa> relyingPartyEaas = new ArrayList<>();
-
-    @Setter(AccessLevel.NONE)
-    @OneToMany(
         mappedBy = "relyingPartyInstance",
         fetch = FetchType.EAGER,
         cascade = CascadeType.ALL,
@@ -63,8 +57,9 @@ public class RelyingPartyInstance extends BaseEntity {
     @Setter(AccessLevel.NONE)
     private long lastUpdatedMs;
 
-    @Column(name = "active", nullable = false)
-    private boolean active = true;
+    @Setter(AccessLevel.NONE)
+    @Column(name = "revoked_at")
+    private LocalDate revokedAt;
 
     @Setter(AccessLevel.NONE)
     @OneToMany(mappedBy = "relyingPartyInstance", fetch = FetchType.EAGER, cascade = CascadeType.REMOVE)
@@ -76,13 +71,14 @@ public class RelyingPartyInstance extends BaseEntity {
                 .findFirst();
     }
 
-    public boolean hasActiveRelyingPartyAndService() {
-        if (walletRelyingPartyService == null || walletRelyingPartyService.getWalletRelyingParty() == null) {
-            return false;
-        }
+    public boolean isActive() {
+        return revokedAt == null;
+    }
 
-        return walletRelyingPartyService.isActive()
-            && walletRelyingPartyService.getWalletRelyingParty().isUsable();
+    public void revoke() {
+        if (revokedAt == null) {
+            revokedAt = LocalDate.now(ZoneOffset.UTC);
+        }
     }
 
     private void addOrUpdateRelyingPartyEntitlement(RelyingPartyEntitlement newEntitlement) {
@@ -140,14 +136,6 @@ public class RelyingPartyInstance extends BaseEntity {
                 Objects.equals(requested.getEntitlement(), existing.getEntitlement())));
     }
 
-    public void setRelyingPartyEaas(List<RelyingPartyEaa> relyingPartyEaas) {
-        this.relyingPartyEaas.clear();
-        if (relyingPartyEaas != null) {
-            relyingPartyEaas.forEach(eaa -> eaa.setRelyingPartyInstance(this));
-            this.relyingPartyEaas.addAll(relyingPartyEaas);
-        }
-    }
-
     public void setAccessCertificates(List<AccessCertificate> accessCertificates) {
         this.accessCertificates.clear();
         if (accessCertificates != null) {
@@ -158,10 +146,8 @@ public class RelyingPartyInstance extends BaseEntity {
 
     public RelyingPartyInstance(
         List<RelyingPartyEntitlement> relyingPartyEntitlements,
-        List<RelyingPartyEaa> relyingPartyEaas,
         List<AccessCertificate> accessCertificates) {
         this.setRelyingPartyEntitlements(relyingPartyEntitlements);
-        this.setRelyingPartyEaas(relyingPartyEaas);
         this.setAccessCertificates(accessCertificates);
     }
 

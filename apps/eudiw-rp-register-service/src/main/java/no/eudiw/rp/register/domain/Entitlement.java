@@ -1,6 +1,9 @@
 package no.eudiw.rp.register.domain;
 
-import jakarta.persistence.*;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -19,22 +22,18 @@ public class Entitlement extends BaseEntity {
     @Column(name = "display_name", nullable = false)
     private String displayName;
 
-    @Column(name = "ca_id", nullable = false)
-    private String caId;
-
     public Entitlement(
-        String entitlement,
-        boolean active,
-        String displayName,
-        String caId
+            String entitlement,
+            boolean active,
+            String displayName
     ) {
         this.id = null;
         this.entitlement = entitlement;
         this.active = active;
         this.displayName = displayName;
-        this.caId = caId;
     }
 
     // for JPA instantiation.
-    protected Entitlement() { }
+    protected Entitlement() {
+    }
 }

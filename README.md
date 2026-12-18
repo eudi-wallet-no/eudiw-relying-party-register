@@ -21,10 +21,12 @@ Monorepo for EUDI Wallet Relying Party Register applications.
 
 ```
 apps/       Applications (one folder per app)
+design/     Shared Designsystemet build (see design/README.md)
 docs/       Shared documentation across applications
 ```
 
 Each app has its own README with application-specific setup and configuration.
+For the shared Designsystemet setup, read [design/README.md](design/README.md).
 
 ## Test setup
 

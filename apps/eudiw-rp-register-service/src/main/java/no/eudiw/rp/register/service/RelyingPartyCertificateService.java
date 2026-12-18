@@ -13,7 +13,6 @@ import no.eudiw.rp.register.integrations.certificateservice.config.RelyingPartyC
 import no.eudiw.rp.register.repository.AccessCertificateRepository;
 import no.eudiw.rp.register.repository.IssuerCertificateRepository;
 import no.eudiw.rp.register.repository.RelyingPartyInstanceRepository;
-import no.eudiw.rp.register.repository.WalletRelyingPartyRepository;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +34,7 @@ public class RelyingPartyCertificateService {
 
     private final RelyingPartyCertificateServiceProperties properties;
     private final RelyingPartyInstanceRepository relyingPartyRepository;
-    private final WalletRelyingPartyRepository walletRelyingPartyRepository;
+    private final RelyingPartyRegistrationLookupService registrationLookupService;
     private final AccessCertificateRepository accessCertificateRepository;
     private final IssuerCertificateRepository issuerCertificateRepository;
 
@@ -96,10 +95,10 @@ public class RelyingPartyCertificateService {
                 relyingParty.getRelyingPartyEntitlement(entitlement)
                         .orElseThrow(() -> new NotFoundException("RelyingPartyEntitlement does not exist"));
 
-        String caId = entitlementService.getDefaultCaForEntitlementUri(entitlement);
+        RelyingPartyCertificateServiceProperties.CAIntermediate caIntermediate = properties.entitlements().get(entitlement);
 
-        if (caId == null) {
-            throw new RegisterServiceException("Entitlement does not have a CA ID");
+        if (caIntermediate == null || caIntermediate.caIntermediateId() == null || caIntermediate.caIntermediateId().isBlank()) {
+            throw new RegisterServiceException("Entitlement does not have a CA intermediate configured");
         }
 
         X509Certificate certificate = certificateServiceClient.requestCertificate(
@@ -107,10 +106,10 @@ public class RelyingPartyCertificateService {
                 relyingParty.getWalletRelyingPartyService().getWalletRelyingParty().getOrgno(),
                 relyingParty.getWalletRelyingPartyService().getWalletRelyingParty().getName(),
                 relyingParty.getWalletRelyingPartyService().getServiceTradeName(),
-                caId);
+                caIntermediate.caIntermediateId(), caIntermediate.certificateProfile());
 
         IssuerCertificate certificateEntity =
-            new IssuerCertificate(certificate, caId, relyingPartyEntitlement);
+            new IssuerCertificate(certificate, caIntermediate.caIntermediateId(), relyingPartyEntitlement);
 
         relyingPartyEntitlement.addIssuerCertificate(certificateEntity);
 
@@ -127,8 +126,8 @@ public class RelyingPartyCertificateService {
                 relyingParty.getWalletRelyingPartyService().getWalletRelyingParty().getOrgno(),
                 relyingParty.getWalletRelyingPartyService().getWalletRelyingParty().getName(),
                 relyingParty.getWalletRelyingPartyService().getServiceTradeName(),
-                properties.accessCertificateCaId()
-                );
+                properties.accessCertificateCaId(),
+                null);
 
         AccessCertificate certificateEntity =
             new AccessCertificate(properties.accessCertificateCaId(), certificate, relyingParty);
@@ -137,17 +136,15 @@ public class RelyingPartyCertificateService {
     }
 
     private RelyingPartyInstance getActiveRelyingPartyForUpdate(UUID relyingPartyId) {
-        // Lock the owning WalletRelyingParty first: registration state is only reliable after the lock is held.
-        walletRelyingPartyRepository.findByActiveInstanceIdForUpdate(relyingPartyId)
-                .orElseThrow(() -> new NotFoundException("Certificate registree does not exist or is inactive"));
-
-        return relyingPartyRepository
-                .findActiveRegistrationById(relyingPartyId)
-                .orElseThrow(() -> new NotFoundException("Certificate registree does not exist or is inactive"));
+        return registrationLookupService.findActiveInstanceForUpdate(relyingPartyId)
+            .orElseThrow(() -> new NotFoundException("Certificate registree does not exist or is inactive"));
     }
 
     @Transactional
     public void revokeAccessCertificate(UUID certificateId, UUID relyingPartyId) {
+        registrationLookupService.lockInstanceOwner(relyingPartyId)
+            .orElseThrow(() -> new NotFoundException("Certificate holder does not exist"));
+
         AccessCertificate certificate = accessCertificateRepository
                 .findByIdAndRelyingPartyId(certificateId, relyingPartyId)
                 .orElseThrow(() -> new NotFoundException(
@@ -157,23 +154,17 @@ public class RelyingPartyCertificateService {
             throw new RegisterServiceException("Certificate has already been revoked");
         }
 
-        HttpStatusCode statusCode =
-                certificateServiceClient.revokeCertificate(certificate.getSerialNo(), 0, certificate.getCaId());
-        if (statusCode == HttpStatus.NO_CONTENT) {
-            certificate.revoke(0);
-            accessCertificateRepository.saveAndFlush(certificate);
-            return;
-        }
-        log.warn("Error when certificate with id {} was tried revoked through CA. Status code from CA is {}",
-                certificateId, statusCode);
-        throw new BadRequestException("Error when in contact with CA");
+        revokeCertificateInCa(certificateId, certificate.getSerialNo(), certificate.getCaId());
+
+        certificate.revoke(0);
+        accessCertificateRepository.saveAndFlush(certificate);
     }
 
     @Transactional
     public void revokeIssuerCertificate(UUID certificateId, UUID relyingPartyId) {
-        if (!relyingPartyRepository.existsById(relyingPartyId)) {
-            throw new NotFoundException("Certificate holder with id " + relyingPartyId + " does not exist");
-        }
+        registrationLookupService.lockInstanceOwner(relyingPartyId)
+            .orElseThrow(() -> new NotFoundException("Certificate holder does not exist"));
+
         IssuerCertificate certificate = issuerCertificateRepository
                 .findByIdAndRelyingPartyInstanceId(certificateId, relyingPartyId)
                 .orElseThrow(() -> new NotFoundException(
@@ -183,13 +174,19 @@ public class RelyingPartyCertificateService {
             throw new RegisterServiceException("Certificate has already been revoked");
         }
 
-        HttpStatusCode statusCode =
-                certificateServiceClient.revokeCertificate(certificate.getSerialNo(), 0, certificate.getCaId());
+        revokeCertificateInCa(certificateId, certificate.getSerialNo(), certificate.getCaId());
+
+        certificate.revoke(0);
+        issuerCertificateRepository.saveAndFlush(certificate);
+    }
+
+    private void revokeCertificateInCa(UUID certificateId, String serialNo, String caId) {
+        HttpStatusCode statusCode = certificateServiceClient.revokeCertificate(serialNo, 0, caId);
+
         if (statusCode == HttpStatus.NO_CONTENT) {
-            certificate.revoke(0);
-            issuerCertificateRepository.saveAndFlush(certificate);
             return;
         }
+
         log.warn("Error when certificate with id {} was tried revoked through CA. Status code from CA is {}",
                 certificateId, statusCode);
         throw new BadRequestException("Error when in contact with CA");

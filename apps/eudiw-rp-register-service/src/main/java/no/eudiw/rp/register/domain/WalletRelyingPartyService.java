@@ -102,6 +102,7 @@ public class WalletRelyingPartyService extends BaseEntity {
         fetch = FetchType.LAZY,
         cascade = CascadeType.ALL,
         orphanRemoval = true)
+    @BatchSize(size = 50)
     private List<RelyingPartyInstance> relyingPartyInstances = new ArrayList<>();
 
     @Setter(AccessLevel.NONE)
@@ -289,7 +290,9 @@ public class WalletRelyingPartyService extends BaseEntity {
 
     public void rename(String newServiceTradeName) {
         if (!Objects.equals(serviceTradeName, newServiceTradeName)) {
-            relyingPartyInstances.forEach(RelyingPartyInstance::setUpdated);
+            relyingPartyInstances.stream()
+                .filter(RelyingPartyInstance::isActive)
+                .forEach(RelyingPartyInstance::setUpdated);
         }
 
         this.serviceTradeName = newServiceTradeName;
@@ -301,30 +304,6 @@ public class WalletRelyingPartyService extends BaseEntity {
 
     public boolean isActive() {
         return STATUS_ACTIVE.equals(status);
-    }
-
-    public void suspend() {
-        if (STATUS_SUSPENDED.equals(status)) {
-            return;
-        }
-        if (STATUS_REVOKED.equals(status)) {
-            throw new BadRequestException("A revoked service cannot be suspended");
-        }
-
-        this.status = STATUS_SUSPENDED;
-        this.suspendedAt = currentDate();
-    }
-
-    public void reactivate() {
-        if (STATUS_ACTIVE.equals(status)) {
-            return;
-        }
-        if (STATUS_REVOKED.equals(status)) {
-            throw new BadRequestException("A revoked service cannot be reactivated");
-        }
-
-        this.status = STATUS_ACTIVE;
-        this.suspendedAt = null;
     }
 
     public void revoke() {

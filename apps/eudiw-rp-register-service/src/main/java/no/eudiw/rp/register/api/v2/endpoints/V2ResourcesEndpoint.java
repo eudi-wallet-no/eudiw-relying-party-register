@@ -16,13 +16,11 @@ import no.eudiw.rp.register.api.v2.endpoints.entities.CreateIntendedUseRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.CreateInstanceRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.CreateRelyingPartyRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.EntitlementsResponse;
-import no.eudiw.rp.register.api.v2.endpoints.entities.IntendedUseReplacementResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.IntendedUseResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyInformationRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.IssuerCertificateRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RegistrationDetailsResponse;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RegistrationSummaryResponse;
-import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyEaasRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyEntitlementsRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyInstanceRequest;
 import no.eudiw.rp.register.api.v2.endpoints.entities.RelyingPartyInstanceResponse;
@@ -72,7 +70,6 @@ public class V2ResourcesEndpoint {
     private static final String AUDIT_RELYING_PARTY_INSTANCE_UPDATED = "V2-RELYING-PARTY-INSTANCE-UPDATED";
     private static final String AUDIT_INTENDED_USE_CREATED = "V2-INTENDED-USE-CREATED";
     private static final String AUDIT_INTENDED_USE_REVOKED = "V2-INTENDED-USE-REVOKED";
-    private static final String AUDIT_INTENDED_USE_REPLACED = "V2-INTENDED-USE-REPLACED";
     private static final String AUDIT_ACCESS_CERTIFICATE_CREATED = "V2-ACCESS-CERTIFICATE-CREATED";
     private static final String AUDIT_ISSUER_CERTIFICATE_CREATED = "V2-ISSUER-CERTIFICATE-CREATED";
     private static final String AUDIT_ACCESS_CERTIFICATE_REVOKED = "V2-ACCESS-CERTIFICATE-REVOKED";
@@ -201,17 +198,35 @@ public class V2ResourcesEndpoint {
         return v2ApiService.patchServiceEntitlements(serviceId, request);
     }
 
-    @Operation(summary = "List services")
+    @Operation(
+        summary = "Search RelyingPartyServices",
+        description = "Find services by organization, party, name and role."
+    )
     @GetMapping(path = "/services", produces = MediaType.APPLICATION_JSON_VALUE)
     public PagedModel<RelyingPartyServiceResponse> searchRelyingPartyServices(
         @Parameter(description = "Owning RelyingParty identifier")
-        @RequestParam("partyId") UUID relyingPartyId,
+        @RequestParam(value = "partyId", required = false) UUID relyingPartyId,
+        @Parameter(description = "Exact organization number")
+        @Orgnr @RequestParam(required = false) String orgno,
+        @Parameter(description = "Organization number, relying party name or service name")
+        @RequestParam(required = false) String searchTerm,
+        @Parameter(description = "Include services of revoked parties and services that are not active. "
+            + "The default is true if partyId is set. Otherwise, the default is false.")
+        @RequestParam(required = false) Boolean includeInactive,
+        @Parameter(description = "Exclude organizations with synthetic organization numbers")
+        @RequestParam(defaultValue = "false") boolean hideSyntheticOrgnos,
+        @RequestParam(required = false) List<@NotBlank String> requiredEntitlements,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "25") int pageSize,
+        @Parameter(description = "orgno, name, serviceTradeName (default), status, createdMs or lastUpdatedMs. "
+            + "Status sorting uses revoked for services of revoked parties.")
         @RequestParam(required = false) String sort
     ) {
+        boolean includeInactiveServices = includeInactive != null ? includeInactive : relyingPartyId != null;
+
         return new PagedModel<>(v2ApiService.searchRelyingPartyServices(
-            relyingPartyId, page, pageSize, sort));
+            relyingPartyId, orgno, searchTerm, includeInactiveServices, hideSyntheticOrgnos,
+            requiredEntitlements, page, pageSize, sort));
     }
 
     @Operation(
@@ -324,20 +339,6 @@ public class V2ResourcesEndpoint {
     }
 
     @Operation(
-        summary = "Change instance EAA data",
-        description = "Changes the instance's EAA data."
-    )
-    @Audit(auditId = AUDIT_RELYING_PARTY_INSTANCE_UPDATED)
-    @PatchMapping(path = "/instances/{id}/eaas", consumes = MediaType.APPLICATION_JSON_VALUE,
-        produces = MediaType.APPLICATION_JSON_VALUE)
-    public RelyingPartyInstanceResponse updateRelyingPartyInstanceEaas(
-        @PathVariable("id") UUID relyingPartyInstanceId,
-        @Valid @RequestBody RelyingPartyEaasRequest request
-    ) {
-        return v2ApiService.updateRelyingPartyInstanceEaas(relyingPartyInstanceId, request);
-    }
-
-    @Operation(
         summary = "Change instance roles",
         description = "Changes the instance's roles and credential issuer URLs."
     )
@@ -370,20 +371,6 @@ public class V2ResourcesEndpoint {
         @Valid @RequestBody CreateIntendedUseRequest request
     ) {
         return ResponseEntity.ok(v2ApiService.createIntendedUse(relyingPartyServiceId, request));
-    }
-
-    @Operation(summary = "Replace an IntendedUse snapshot")
-    @Audit(auditId = AUDIT_INTENDED_USE_REPLACED)
-    @PostMapping(path = "/services/{serviceId}/intended-uses/{id}/replace",
-        consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<IntendedUseReplacementResponse> replaceIntendedUse(
-        @Parameter(description = "Owning RelyingPartyService identifier")
-        @PathVariable("serviceId") UUID relyingPartyServiceId,
-        @Parameter(description = "IntendedUse identifier to replace")
-        @PathVariable UUID id,
-        @Valid @RequestBody CreateIntendedUseRequest request
-    ) {
-        return ResponseEntity.ok(v2ApiService.replaceIntendedUse(relyingPartyServiceId, id, request));
     }
 
     @Operation(summary = "Revoke an IntendedUse snapshot")

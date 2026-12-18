@@ -26,9 +26,6 @@ public class IntendedUseForm {
     private String privacyPolicyUri;
     private List<Credential> credentials = new ArrayList<>();
 
-    public IntendedUseForm() {
-    }
-
     public void addDefaultPurposeRow() {
         if (purpose == null) {
             purpose = new ArrayList<>();
@@ -108,11 +105,5 @@ public class IntendedUseForm {
         private String claimPaths;
         private String format = "dc+sd-jwt";
         private String doctype;
-
-        public Credential(String name, String vct, String claimPaths) {
-            this.name = name;
-            this.vct = vct;
-            this.claimPaths = claimPaths;
-        }
     }
 }

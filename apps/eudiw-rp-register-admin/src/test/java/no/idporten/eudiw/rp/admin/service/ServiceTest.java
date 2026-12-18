@@ -1,15 +1,16 @@
 package no.idporten.eudiw.rp.admin.service;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import no.idporten.eudiw.rp.admin.service.exception.UnauthorizedRequestException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
 import no.idporten.eudiw.rp.admin.testdata.ResourceGenerator;
 import no.idporten.eudiw.rp.admin.web.form.SearchForm;
 import no.idporten.eudiw.rp.admin.web.resource.PagedResponse;
-import no.idporten.eudiw.rp.admin.web.resource.RegistrationSearchResult;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
+import no.idporten.eudiw.rp.admin.web.resource.ServiceSearchResult;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -24,10 +25,12 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 @SpringBootTest
@@ -41,6 +44,13 @@ public class ServiceTest {
 
     @Autowired
     private MockWebServer mockWebServer;
+
+    @BeforeEach
+    void discardPreviousRequests() throws InterruptedException {
+        while (mockWebServer.takeRequest(0, TimeUnit.MILLISECONDS) != null) {
+            // Discard requests recorded by earlier tests using the shared server.
+        }
+    }
 
     @DisplayName("then the ResponseErrorHandler properly handles valid 401 response")
     @Test
@@ -56,18 +66,14 @@ public class ServiceTest {
     }
 
     @Test
-    @DisplayName("Should display registration names, historical roles and certificate counts from V2 search")
-    void shouldDisplayRegistrationNamesHistoricalRolesAndCertificateCounts() throws Exception {
+    @DisplayName("Should display service names, roles and status from service search")
+    void shouldDisplayServiceNamesRolesAndStatusFromServiceSearch() throws Exception {
         mockWebServer.enqueue(new MockResponse().setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
             .setBody("""
                 {"content":[{"id":"00000000-0000-0000-0000-000000000001",
-                  "partyId":"00000000-0000-0000-0000-000000000004",
-                  "serviceId":"00000000-0000-0000-0000-000000000003","orgno":"123456785",
-                  "organizationName":"Legal name","serviceTradeName":"Service name",
-                  "relyingPartyEntitlements":[{"entitlement":"urn:issuer","credentialIssuerUrl":"https://issuer.test"},
-                                              {"entitlement":"urn:unknown"}],
-                  "accessCertificateIds":["00000000-0000-0000-0000-000000000002"],"issuerCertificateIds":[],
-                  "createdMs":1700000000000,"lastUpdatedMs":1710000000000}],
+                  "partyId":"00000000-0000-0000-0000-000000000004","orgno":"123456785",
+                  "organizationName":"Legal name","partyRevoked":false,"serviceTradeName":"Service name",
+                  "active":true,"status":"active","entitlements":["urn:issuer","urn:unknown"]}],
                  "page":{"size":25,"number":1,"totalElements":26,"totalPages":2}}
                 """));
         mockWebServer.enqueue(new MockResponse().setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
@@ -75,15 +81,19 @@ public class ServiceTest {
                 {"entitlements":[{"entitlement":"urn:issuer","displayName":"Historical issuer","active":false}]}
                 """));
 
-        PagedResponse<RegistrationSearchResult> results = relyingPartiesService.search(
+        PagedResponse<ServiceSearchResult> results = relyingPartiesService.search(
             SearchForm.empty().toResource().withPage(1));
 
-        assertEquals(new RegistrationSearchResult(
-            new UUID(0, 1), new UUID(0, 4), new UUID(0, 3), "123456785", "Legal name", "Service name",
-            List.of(new RelyingPartyEntitlementResource("urn:issuer", "Historical issuer", "https://issuer.test"),
-                new RelyingPartyEntitlementResource("urn:unknown", "urn:unknown", null)),
-            1700000000000L, 1710000000000L, 1, 0), results.content().getFirst());
+        assertEquals(new ServiceSearchResult(
+            new UUID(0, 4), new UUID(0, 1), "123456785", "Legal name", "Service name",
+            List.of("Historical issuer", "urn:unknown"),
+            ServiceStatus.ACTIVE, false), results.content().getFirst());
         assertEquals(new PagedResponse.PageMetadata(25, 1, 26, 2), results.page());
+
+        var request = mockWebServer.takeRequest(1, TimeUnit.SECONDS);
+        assertNotNull(request);
+        assertEquals("/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=1&pageSize=25&sort=name",
+            request.getPath());
     }
 
     @Nested

@@ -1,7 +1,6 @@
 package no.eudiw.rp.register.domain;
 
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
-import no.eudiw.rp.register.exception.BadRequestException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -36,49 +35,19 @@ class WalletRelyingPartyServiceTest {
     }
 
     @Test
-    @DisplayName("Updates status and dates only when suspension or reactivation changes status")
-    void suspendAndReactivateUpdateStatusAndDatesOnlyOnTransitions() {
+    @DisplayName("Should revoke a service terminally and keep the first revocation date")
+    void shouldRevokeServiceTerminallyAndKeepTheFirstRevocationDate() {
         var service = new WalletRelyingPartyService("Service", null, List.of());
-
-        service.suspend();
-        LocalDate suspendedAt = service.getSuspendedAt();
-        assertEquals(WalletRelyingPartyService.STATUS_SUSPENDED, service.getStatus());
-        assertFalse(service.isActive());
-        assertEquals(LocalDate.now(ZoneOffset.UTC), suspendedAt);
-
-        service.suspend();
-        assertEquals(suspendedAt, service.getSuspendedAt());
-
-        service.reactivate();
-        assertEquals(WalletRelyingPartyService.STATUS_ACTIVE, service.getStatus());
-        assertTrue(service.isActive());
-        assertNull(service.getSuspendedAt());
-
-        service.reactivate();
-        assertEquals(WalletRelyingPartyService.STATUS_ACTIVE, service.getStatus());
-        assertTrue(service.isActive());
-        assertNull(service.getSuspendedAt());
-    }
-
-    @Test
-    @DisplayName("Revokes a service terminally and preserves its suspension date")
-    void revokeIsTerminalAndPreservesSuspensionDate() {
-        var service = new WalletRelyingPartyService("Service", null, List.of());
-        service.suspend();
-        LocalDate suspendedAt = service.getSuspendedAt();
 
         service.revoke();
         LocalDate revokedAt = service.getRevokedAt();
 
         assertEquals(WalletRelyingPartyService.STATUS_REVOKED, service.getStatus());
         assertFalse(service.isActive());
-        assertEquals(suspendedAt, service.getSuspendedAt());
         assertEquals(LocalDate.now(ZoneOffset.UTC), revokedAt);
 
         service.revoke();
         assertEquals(revokedAt, service.getRevokedAt());
-        assertThrows(BadRequestException.class, service::suspend);
-        assertThrows(BadRequestException.class, service::reactivate);
     }
 
     @Test

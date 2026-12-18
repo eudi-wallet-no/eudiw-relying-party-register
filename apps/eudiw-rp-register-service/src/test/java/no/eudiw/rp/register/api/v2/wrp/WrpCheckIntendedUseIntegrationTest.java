@@ -8,13 +8,16 @@ import no.eudiw.rp.register.domain.IntendedUse;
 import no.eudiw.rp.register.domain.MultiLangString;
 import no.eudiw.rp.register.domain.Policy;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
+import no.eudiw.rp.register.repository.IntendedUseRepository;
 import no.eudiw.rp.register.repository.WalletRelyingPartyRepository;
+import no.eudiw.rp.register.service.RelyingPartyService;
 import no.eudiw.rp.register.testdata.EntityGenerator;
 import no.eudiw.rp.register.testdata.TestDataGenerator;
 import no.idporten.lib.keystore.KeyProvider;
 import no.idporten.lib.keystore.KeystoreManager;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -38,6 +41,7 @@ import java.util.Map;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -59,6 +63,12 @@ class WrpCheckIntendedUseIntegrationTest {
 
     @Autowired
     private WalletRelyingPartyRepository walletRelyingPartyRepository;
+
+    @Autowired
+    private IntendedUseRepository intendedUseRepository;
+
+    @Autowired
+    private RelyingPartyService relyingPartyService;
 
     @MockitoBean
     private KeystoreManager keystoreManager;
@@ -102,6 +112,49 @@ class WrpCheckIntendedUseIntegrationTest {
 
         assertEquals(Boolean.FALSE, signedResult("revoked-use").get("isRegistered"));
         assertEquals(Boolean.FALSE, signedResult("future-use").get("isRegistered"));
+    }
+
+    @Test
+    @DisplayName("Should revoke intended uses and preserve existing dates when a service is revoked")
+    void shouldRevokeServiceIntendedUsesAndPreserveExistingDates() throws Exception {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        LocalDate existingRevocationDate = today.minusDays(1);
+        IntendedUse activeIntendedUse = intendedUse("active-service-use", today.minusDays(1), null);
+        IntendedUse previouslyRevokedIntendedUse =
+            intendedUse("revoked-service-use", today.minusDays(2), existingRevocationDate);
+        WalletRelyingParty party = storeIntendedUses(
+            List.of(activeIntendedUse, previouslyRevokedIntendedUse), List.of(), "test-service");
+        var serviceId = party.getServices().getFirst().getId();
+
+        relyingPartyService.revokeRelyingPartyService(serviceId);
+
+        assertEquals(Boolean.FALSE, signedResult("active-service-use").get("isRegistered"));
+        assertEquals(Boolean.FALSE, signedResult("revoked-service-use").get("isRegistered"));
+        assertNotNull(intendedUseRepository.findById(activeIntendedUse.getId()).orElseThrow().getRevokedAt());
+        assertEquals(
+            existingRevocationDate.toString(),
+            intendedUseRepository.findById(previouslyRevokedIntendedUse.getId()).orElseThrow().getRevokedAt());
+    }
+
+    @Test
+    @DisplayName("Should revoke intended uses and preserve existing dates when a party is revoked")
+    void shouldRevokePartyIntendedUsesAndPreserveExistingDates() throws Exception {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        LocalDate existingRevocationDate = today.minusDays(1);
+        IntendedUse activeIntendedUse = intendedUse("active-party-use", today.minusDays(1), null);
+        IntendedUse previouslyRevokedIntendedUse =
+            intendedUse("revoked-party-use", today.minusDays(2), existingRevocationDate);
+        WalletRelyingParty party = storeIntendedUses(
+            List.of(activeIntendedUse, previouslyRevokedIntendedUse), List.of(), "test-service");
+
+        relyingPartyService.revokeRelyingParty(party.getId());
+
+        assertEquals(Boolean.FALSE, signedResult("active-party-use").get("isRegistered"));
+        assertEquals(Boolean.FALSE, signedResult("revoked-party-use").get("isRegistered"));
+        assertNotNull(intendedUseRepository.findById(activeIntendedUse.getId()).orElseThrow().getRevokedAt());
+        assertEquals(
+            existingRevocationDate.toString(),
+            intendedUseRepository.findById(previouslyRevokedIntendedUse.getId()).orElseThrow().getRevokedAt());
     }
 
     @Test

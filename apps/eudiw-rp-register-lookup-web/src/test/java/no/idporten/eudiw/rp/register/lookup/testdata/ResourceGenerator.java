@@ -35,14 +35,6 @@ public class ResourceGenerator extends TestDataGenerator {
             EXAMPLE_ENTITLEMENTS.get(rng.nextInt(0, EXAMPLE_ENTITLEMENTS.size())));
     }
 
-    public static RelyingPartyEaaResource generateRelyingPartyEaaResource() {
-        return new RelyingPartyEaaResource(
-            generateRandomString(5, 20),
-            generateRandomString(5, 20)
-        );
-    }
-
-
     public static RelyingPartyResource generateRelyingPartyResource() {
         long timeNow = Instant.now().toEpochMilli();
         return new RelyingPartyResource(
@@ -50,11 +42,16 @@ public class ResourceGenerator extends TestDataGenerator {
             generateValidOrgno(),
             generateName(),
             generateName(),
-            generateBoolean(),
-            generateListBy(ResourceGenerator::generateRelyingPartyEntitlementResource),
-            generateListBy(ResourceGenerator::generateRelyingPartyEaaResource),
+            UUID.randomUUID(),
+            false,
+            ServiceStatus.ACTIVE,
+            List.of("https://uri.etsi.org/19475/Entitlement/Service_Provider"),
+            null,
             timeNow,
-            timeNow
+            timeNow,
+            null,
+            List.of(),
+            List.of()
         );
     }
     public static List<RelyingPartyResource> generateRelyingPartiesResource() {

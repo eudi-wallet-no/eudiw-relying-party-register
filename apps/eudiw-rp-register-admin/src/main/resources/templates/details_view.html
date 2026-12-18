@@ -13,22 +13,23 @@
 <body th:with="showIssuerCertificatesTab=${relyingPartyResource.hasIssuerEntitlements()}">
     <header th:replace="~{fragments/general :: page_header_fragment}"></header>
 
-    <main id="hovudinnhald" class="administration-overview" tabindex="-1">
+    <main id="hovudinnhald" class="administration-overview" tabindex="-1"
+          th:with="instanceStatus=${relyingPartyResource.effectiveStatus()}">
 
         <div class="overview-intro">
             <nav th:replace="~{fragments/administration_fragments :: breadcrumbs(${breadcrumbs})}"></nav>
 
             <div class="registration-title">
                 <h1 class="ds-heading break-word" data-size="xl">Instans</h1>
-                <span class="ds-tag"
-                      th:with="partyRevoked=${relyingPartyResource.relyingParty != null and relyingPartyResource.relyingParty.revokedAt != null}"
-                      th:attr="data-color=${partyRevoked or !relyingPartyResource.active ? 'danger' : 'success'}"
-                      th:text="${partyRevoked ? 'Revokert' : (relyingPartyResource.active ? 'Aktiv' : 'Inaktiv')}"></span>
+                <span th:replace="~{fragments/administration_fragments :: registration_status_tag(${instanceStatus})}"></span>
             </div>
-        </div>
-
-        <div class="ds-alert" data-color="info">
-            <p class="ds-paragraph" data-size="sm">Denne instansen har eigne roller og sertifikat.</p>
+            <th:block sec:authorize="hasRole('ADMIN')">
+                <div th:replace="~{fragments/revocation_fragments :: revoked_status_message(
+                    ${instanceStatus.revoked()},
+                    'Instansen er revokert.',
+                    ${revocationSuccess != null})}"></div>
+                <div th:replace="~{fragments/revocation_fragments :: success_flash_message(${revocationSuccess})}"></div>
+            </th:block>
         </div>
 
         <div class="overview-section">
@@ -70,6 +71,5 @@
 
 <script th:src="@{/js/simple_tabs.js}"></script>
 <script th:src="@{/js/confirm_revocation.js}"></script>
-<script th:src="@{/js/confirm_deactivation.js}"></script>
 </body>
 </html>

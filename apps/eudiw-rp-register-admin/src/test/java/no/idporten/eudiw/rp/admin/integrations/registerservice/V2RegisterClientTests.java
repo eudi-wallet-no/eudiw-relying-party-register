@@ -6,11 +6,13 @@ import no.idporten.eudiw.rp.admin.web.form.IntendedUseMapper;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.config.RelyingPartiesServiceConfig;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.config.RelyingPartiesServiceProperties;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.config.V2CertificateClientConfig;
+import no.idporten.eudiw.rp.admin.service.exception.BadRequestException;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
+import no.idporten.eudiw.rp.admin.service.exception.RevocationUnconfirmedException;
+import no.idporten.eudiw.rp.admin.service.exception.UnauthorizedRequestException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEaaResource;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import org.springframework.http.HttpMethod;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
 import org.springframework.http.HttpStatus;
@@ -98,19 +101,81 @@ class V2RegisterClientTests {
     private static final String REGISTRATION_URL = "https://register.test/v2/registrations/" + RELYING_PARTY_INSTANCE_ID;
 
     @Test
+    @DisplayName("Should report a bad request when instance revocation is rejected")
+    void shouldReportABadRequestWhenInstanceRevocationIsRejected() {
+        server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":\"bad_request\",\"error_description\":\"Invalid revocation\"}"));
+
+        assertThrows(BadRequestException.class, () -> client.revokeInstance(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
+    @DisplayName("Should report not found when service revocation is rejected")
+    void shouldReportNotFoundWhenServiceRevocationIsRejected() {
+        server.expect(requestTo("https://register.test/v2/services/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withStatus(HttpStatus.NOT_FOUND)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":\"not_found\",\"error_description\":\"Service not found\"}"));
+
+        assertThrows(NotFoundException.class, () -> client.revokeService(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
+    @DisplayName("Should report unauthorized when relying party revocation is rejected")
+    void shouldReportUnauthorizedWhenRelyingPartyRevocationIsRejected() {
+        server.expect(requestTo("https://register.test/v2/relying-parties/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+        assertThrows(UnauthorizedRequestException.class, () -> client.revokeRelyingParty(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
+    @DisplayName("Should report an unconfirmed revocation when the register returns a server error")
+    void shouldReportAnUnconfirmedRevocationWhenTheRegisterReturnsAServerError() {
+        server.expect(requestTo("https://register.test/v2/relying-parties/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withServerError()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":\"bad_request\",\"error_description\":\"Unexpected failure\"}"));
+
+        assertThrows(RevocationUnconfirmedException.class, () -> client.revokeRelyingParty(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
+    @DisplayName("Should report an unconfirmed revocation when the server error has no error code")
+    void shouldReportAnUnconfirmedRevocationWhenTheServerErrorHasNoErrorCode() {
+        server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withServerError().contentType(MediaType.APPLICATION_JSON).body("{}"));
+
+        assertThrows(RevocationUnconfirmedException.class, () -> client.revokeInstance(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
+    @DisplayName("Should report an unconfirmed revocation when the connection fails")
+    void shouldReportAnUnconfirmedRevocationWhenTheConnectionFails() {
+        server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/revoke"))
+            .andRespond(withException(new IOException("Connection failed")));
+
+        assertThrows(RevocationUnconfirmedException.class, () -> client.revokeInstance(RELYING_PARTY_INSTANCE_ID));
+    }
+
+    @Test
     @DisplayName("Should retrieve all service pages for the relying party")
     void shouldRetrieveAllServicePagesForTheRelyingParty() {
         UUID partyId = new UUID(0, 10);
         UUID firstServiceId = new UUID(0, 11);
         UUID secondServiceId = new UUID(0, 12);
-        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=0&pageSize=100"))
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
+                {"content":[{"id":"%s","partyId":"%s","status":"active","instanceIds":[]}],
                  "page":{"size":100,"number":0,"totalElements":2,"totalPages":2}}
                 """.formatted(firstServiceId, partyId), MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=1&pageSize=100"))
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=1&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
+                {"content":[{"id":"%s","partyId":"%s","status":"active","instanceIds":[]}],
                  "page":{"size":100,"number":1,"totalElements":2,"totalPages":2}}
                 """.formatted(secondServiceId, partyId), MediaType.APPLICATION_JSON));
 
@@ -121,12 +186,63 @@ class V2RegisterClientTests {
     }
 
     @Test
+    @DisplayName("Should retrieve active, suspended and revoked services for the relying party")
+    void shouldRetrieveActiveSuspendedAndRevokedServicesForTheRelyingParty() {
+        UUID partyId = new UUID(0, 10);
+        UUID activeServiceId = new UUID(0, 11);
+        UUID suspendedServiceId = new UUID(0, 12);
+        UUID revokedServiceId = new UUID(0, 13);
+
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[
+                    {"id":"%s","partyId":"%s","active":true,"status":"active","instanceIds":[]},
+                    {"id":"%s","partyId":"%s","active":false,"status":"suspended","instanceIds":[]},
+                    {"id":"%s","partyId":"%s","active":false,"status":"revoked","instanceIds":[]}],
+                 "page":{"size":100,"number":0,"totalElements":3,"totalPages":1}}
+                """.formatted(activeServiceId, partyId, suspendedServiceId, partyId, revokedServiceId, partyId),
+                MediaType.APPLICATION_JSON));
+
+        var services = client.getServices(partyId);
+
+        assertEquals(List.of(activeServiceId, suspendedServiceId, revokedServiceId),
+            services.stream().map(V2RegisterClient.ServiceSummary::id).toList());
+        assertEquals(List.of(ServiceStatus.ACTIVE, ServiceStatus.SUSPENDED, ServiceStatus.REVOKED),
+            services.stream().map(V2RegisterClient.ServiceSummary::status).toList());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ACTIVE, active", "SUSPENDED, suspended", "REVOKED, revoked"})
+    @DisplayName("Should keep lowercase service statuses in JSON")
+    void shouldKeepLowercaseServiceStatusesInJson(ServiceStatus status, String jsonValue) {
+        String json = JsonMapper.builder().build().writeValueAsString(status);
+
+        assertEquals("\"" + jsonValue + "\"", json);
+    }
+
+    @Test
+    @DisplayName("Should reject a service list with an unknown status")
+    void shouldRejectServiceListWithUnknownStatus() {
+        UUID partyId = new UUID(0, 10);
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"%s","partyId":"%s","active":true,"status":"unknown","instanceIds":[]}],
+                 "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}
+                """.formatted(new UUID(0, 11), partyId), MediaType.APPLICATION_JSON));
+
+        assertThrows(RestClientException.class, () -> client.getServices(partyId));
+    }
+
+    @Test
     @DisplayName("Should reject a service list belonging to another relying party")
     void shouldRejectAServiceListBelongingToAnotherRelyingParty() {
         UUID partyId = new UUID(0, 10);
-        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId + "&page=0&pageSize=100"))
+        server.expect(requestTo("https://register.test/v2/services?partyId=" + partyId
+                + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","partyId":"%s","active":true,"instanceIds":[]}],
+                {"content":[{"id":"%s","partyId":"%s","status":"active","instanceIds":[]}],
                  "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}
                 """.formatted(new UUID(0, 11), new UUID(0, 20)), MediaType.APPLICATION_JSON));
 
@@ -142,13 +258,13 @@ class V2RegisterClientTests {
         server.expect(requestTo("https://register.test/v2/instances?serviceId=" + serviceId
                 + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","serviceId":"%s","active":true,"createdMs":1,"relyingPartyEntitlements":[]}],
+                {"content":[{"id":"%s","serviceId":"%s","revokedAt":null,"createdMs":1,"relyingPartyEntitlements":[]}],
                  "page":{"size":100,"number":0,"totalElements":2,"totalPages":2}}
                 """.formatted(firstInstanceId, serviceId), MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://register.test/v2/instances?serviceId=" + serviceId
                 + "&includeInactive=true&page=1&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","serviceId":"%s","active":false,"createdMs":2,"relyingPartyEntitlements":[]}],
+                {"content":[{"id":"%s","serviceId":"%s","revokedAt":"2026-01-01","createdMs":2,"relyingPartyEntitlements":[]}],
                  "page":{"size":100,"number":1,"totalElements":2,"totalPages":2}}
                 """.formatted(secondInstanceId, serviceId), MediaType.APPLICATION_JSON));
 
@@ -156,6 +272,8 @@ class V2RegisterClientTests {
 
         assertEquals(List.of(firstInstanceId, secondInstanceId),
             instances.stream().map(V2RegisterClient.InstanceSummary::id).toList());
+        assertNull(instances.getFirst().revokedAt());
+        assertEquals("2026-01-01", instances.getLast().revokedAt());
     }
 
     @Test
@@ -165,7 +283,7 @@ class V2RegisterClientTests {
         server.expect(requestTo("https://register.test/v2/instances?serviceId=" + serviceId
                 + "&includeInactive=true&page=0&pageSize=100"))
             .andRespond(withSuccess("""
-                {"content":[{"id":"%s","serviceId":"%s","active":true,"createdMs":1,"relyingPartyEntitlements":[]}],
+                {"content":[{"id":"%s","serviceId":"%s","revokedAt":null,"createdMs":1,"relyingPartyEntitlements":[]}],
                  "page":{"size":100,"number":0,"totalElements":1,"totalPages":1}}
                 """.formatted(new UUID(0, 21), new UUID(0, 99)), MediaType.APPLICATION_JSON));
 
@@ -178,7 +296,7 @@ class V2RegisterClientTests {
         var serviceId = new UUID(0, 11);
         server.expect(requestTo("https://register.test/v2/services/" + serviceId))
             .andRespond(withSuccess("""
-                {"id":"%s","partyId":"%s","instanceIds":[],"active":true,
+                {"id":"%s","partyId":"%s","instanceIds":[],"status":"active",
                  "email":"service@example.test","phone":"123","entitlements":["urn:issuer"],
                  "subEntitlements":["urn:sub"],
                  "providesAttestations":[{"format":"jwt","type":"pid"}],
@@ -197,6 +315,7 @@ class V2RegisterClientTests {
             () -> assertEquals(List.of("urn:sub"), service.subEntitlements()),
             () -> assertEquals("pid", service.providesAttestations().getFirst().type()),
             () -> assertTrue(service.isIntermediary()),
+            () -> assertEquals(ServiceStatus.ACTIVE, service.status()),
             () -> assertEquals("https://registry.test", service.servedWRPServices().getFirst().registryUri()));
     }
 
@@ -219,8 +338,8 @@ class V2RegisterClientTests {
     }
 
     @Test
-    @DisplayName("Should change instance roles without URLs or EAA values")
-    void shouldChangeInstanceRolesWithoutUrlsOrEaaValues() {
+    @DisplayName("Should change instance roles without URLs")
+    void shouldChangeInstanceRolesWithoutUrls() {
         server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/entitlements"))
             .andExpect(method(HttpMethod.PATCH))
             .andExpect(header("X-API-KEY", "test-api-key"))
@@ -260,34 +379,19 @@ class V2RegisterClientTests {
     }
 
     @Test
-    @DisplayName("Should change instance EAA types without sending roles or issuer URLs")
-    void shouldChangeInstanceEaaTypesWithoutSendingRolesOrIssuerUrls() {
-        server.expect(requestTo("https://register.test/v2/instances/" + RELYING_PARTY_INSTANCE_ID + "/eaas"))
-            .andExpect(method(HttpMethod.PATCH))
-            .andExpect(header("X-API-KEY", "test-api-key"))
-            .andExpect(content().json("""
-                {"relyingPartyEaas":[{"namespace":"eu.europa.ec.eudi.pid","intent":"login"}]}
-                """, JsonCompareMode.STRICT))
-            .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
-
-        client.updateInstanceEaas(RELYING_PARTY_INSTANCE_ID, new V2RegisterClient.InstanceEaasRequest(
-            List.of(new RelyingPartyEaaResource("eu.europa.ec.eudi.pid", "login"))));
-    }
-
-    @Test
-    @DisplayName("Should preserve literal search text and all role filters when requesting a sorted search page")
-    void shouldPreserveLiteralSearchTextAndAllRoleFiltersOnSortedPage() {
-        server.expect(requestTo("https://register.test/v2/instances?searchTerm=Navn%20%2B%20teneste"
-                + "&includeInactive=true&hideSyntheticOrgnos=true&page=1&pageSize=25&sort=name"
+    @DisplayName("Should preserve literal search text and all role filters when requesting a status-sorted search page")
+    void shouldPreserveLiteralSearchTextAndAllRoleFiltersOnStatusSortedPage() {
+        server.expect(requestTo("https://register.test/v2/services?searchTerm=Navn%20%2B%20teneste"
+                + "&includeInactive=true&hideSyntheticOrgnos=true&page=1&pageSize=25&sort=status"
                 + "&requiredEntitlements=urn%3Aissuer%2Bone&requiredEntitlements=urn%3Asecond"))
             .andExpect(header("X-API-KEY", "test-api-key"))
             .andRespond(withSuccess("""
-                {"content":[],"page":{"size":25,"number":1,"totalElements":25,"totalPages":1}}
+                {"content":[],"page":{"size":25,"number":1,"totalElements":26,"totalPages":2}}
                 """, MediaType.APPLICATION_JSON));
 
-        var results = client.searchInstances(new SearchRelyingPartyResource()
+        var results = client.searchServices(new SearchRelyingPartyResource()
             .withSearchTerm("Navn + teneste").withIncludeInactive(true).withHideSyntheticOrgnos(true)
-            .withPage(1).withOrdering("name")
+            .withPage(1).withOrdering("status")
             .withRequiredEntitlements(List.of("urn:issuer+one", "urn:second")));
 
         assertTrue(results.content().isEmpty());
@@ -296,46 +400,60 @@ class V2RegisterClientTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "{}", "{\"content\":[]}"})
-    @DisplayName("Should fail rather than show no registrations when search data is missing")
+    @DisplayName("Should fail rather than show no services when search data is missing")
     void shouldFailWhenSearchDataIsMissing(String response) {
-        server.expect(requestTo("https://register.test/v2/instances?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
+        server.expect(requestTo("https://register.test/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
             .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
 
         assertThrows(UnrecognizedErrorResponseException.class,
-            () -> client.searchInstances(new SearchRelyingPartyResource()));
+            () -> client.searchServices(new SearchRelyingPartyResource()));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"not json", "{\"content\":[],\"page\":{}}"})
-    @DisplayName("Should propagate an unreadable search response rather than show no registrations")
+    @DisplayName("Should propagate an unreadable search response rather than show no services")
     void shouldPropagateUnreadableSearchResponse(String response) {
-        server.expect(requestTo("https://register.test/v2/instances?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
+        server.expect(requestTo("https://register.test/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
             .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
 
-        assertThrows(RestClientException.class, () -> client.searchInstances(new SearchRelyingPartyResource()));
+        assertThrows(RestClientException.class, () -> client.searchServices(new SearchRelyingPartyResource()));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"null", "{\"createdMs\":0,\"lastUpdatedMs\":0}",
+    @ValueSource(strings = {"null", "{\"active\":true,\"partyRevoked\":false,\"status\":\"active\"}",
         "{\"id\":\"00000000-0000-0000-0000-000000000003\",\"orgno\":\"123456785\","
-            + "\"relyingPartyEntitlements\":[],\"accessCertificateIds\":[],\"issuerCertificateIds\":[],"
-            + "\"createdMs\":0,\"lastUpdatedMs\":0}"})
-    @DisplayName("Should reject the whole search page when a registration is missing required data")
-    void shouldRejectSearchPageWithIncompleteRegistration(String incompleteRegistration) {
-        server.expect(requestTo("https://register.test/v2/instances?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
+            + "\"active\":true,\"partyRevoked\":false,\"status\":\"active\",\"entitlements\":[]}"})
+    @DisplayName("Should reject the whole search page when a service is missing required data")
+    void shouldRejectSearchPageWithIncompleteService(String incompleteService) {
+        server.expect(requestTo("https://register.test/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
             .andRespond(withSuccess("""
                 {"content":[
                     {"id":"00000000-0000-0000-0000-000000000001",
-                     "partyId":"00000000-0000-0000-0000-000000000004",
-                     "serviceId":"00000000-0000-0000-0000-000000000002","orgno":"123456785",
-                     "relyingPartyEntitlements":[],"accessCertificateIds":[],"issuerCertificateIds":[],
-                     "createdMs":0,"lastUpdatedMs":0},
+                     "partyId":"00000000-0000-0000-0000-000000000004","orgno":"123456785",
+                     "active":true,"partyRevoked":false,"status":"active","entitlements":[]},
                     %s
                 ],"page":{"size":25,"number":0,"totalElements":2,"totalPages":1}}
-                """.formatted(incompleteRegistration), MediaType.APPLICATION_JSON));
+                """.formatted(incompleteService), MediaType.APPLICATION_JSON));
 
         assertThrows(UnrecognizedErrorResponseException.class,
-            () -> client.searchInstances(new SearchRelyingPartyResource()));
+            () -> client.searchServices(new SearchRelyingPartyResource()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "\"status\":null,"})
+    @DisplayName("Should reject a search page when a service status is missing")
+    void shouldRejectSearchPageWhenServiceStatusIsMissing(String statusField) {
+        server.expect(requestTo("https://register.test/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":"00000000-0000-0000-0000-000000000001",
+                  "partyId":"00000000-0000-0000-0000-000000000004","orgno":"123456785",
+                  "organizationName":"Legal name","serviceTradeName":"Service name",
+                  "active":true,"partyRevoked":false,%s"entitlements":[]}],
+                 "page":{"size":25,"number":0,"totalElements":1,"totalPages":1}}
+                """.formatted(statusField), MediaType.APPLICATION_JSON));
+
+        assertThrows(UnrecognizedErrorResponseException.class,
+            () -> client.searchServices(new SearchRelyingPartyResource()));
     }
 
     @ParameterizedTest
@@ -364,10 +482,10 @@ class V2RegisterClientTests {
                  "organizationName":"Legal name","serviceTradeName":"Service name","isPSB":true,
                  "relyingPartyEntitlements":[{"entitlement":"urn:issuer","displayName":"Issuer",
                                                "credentialIssuerUrl":"https://issuer.test"}],
-                 "relyingPartyEaas":[],"accessCertificates":[],"issuerCertificates":[],
-                 "createdMs":1700000000000,"lastUpdatedMs":1710000000000,"active":false,
+                 "accessCertificates":[],"issuerCertificates":[],
+                 "createdMs":1700000000000,"lastUpdatedMs":1710000000000,"revokedAt":"2026-01-01",
                  "relyingParty":{"country":"NO"},
-                 "relyingPartyService":{"serviceIdentifier":"service-1","isIntermediary":false,"active":true}}
+                 "relyingPartyService":{"serviceIdentifier":"service-1","isIntermediary":false}}
                 """, MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://register.test/v2/services/" + relyingPartyServiceId + "/intended-uses"))
             .andExpect(header("X-API-KEY", "test-api-key"))
@@ -390,6 +508,7 @@ class V2RegisterClientTests {
             () -> assertTrue(relyingPartyResource.publicSector()),
             () -> assertEquals("NO", relyingPartyResource.relyingParty().country()),
             () -> assertEquals("service-1", relyingPartyResource.relyingPartyService().serviceIdentifier()),
+            () -> assertEquals("2026-01-01", relyingPartyResource.revokedAt()),
             () -> assertEquals(
                 "pid-verification",
                 relyingPartyResource.intendedUses().getFirst().intendedUseIdentifier()),
@@ -413,8 +532,8 @@ class V2RegisterClientTests {
                 {"id":"00000000-0000-0000-0000-000000000001","orgno":"123456785",
                  "relyingPartyServiceId":"00000000-0000-0000-0000-000000000002",
                  "organizationName":"Legal name","serviceTradeName":"Service name","isPSB":true,
-                 "relyingPartyEntitlements":[],"relyingPartyEaas":[],"accessCertificates":[],
-                 "issuerCertificates":[],"createdMs":1700000000000,"lastUpdatedMs":1710000000000,"active":true}
+                 "relyingPartyEntitlements":[],"accessCertificates":[],
+                 "issuerCertificates":[],"createdMs":1700000000000,"lastUpdatedMs":1710000000000,"revokedAt":null}
                 """, MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://register.test/v2/services/" + relyingPartyServiceId + "/intended-uses"))
             .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
@@ -548,7 +667,8 @@ class V2RegisterClientTests {
         form.setPrivacyPolicyUri("https://example.org/privacy");
         form.getCredentials().add(new IntendedUseForm.Credential(
             "Norsk ID-bevis", "urn:example:norsk-id",
-            "[\"items\",0,null,2147483648,9223372036854775808,\" name \u2028 \"]\n[\"age\"]"));
+            "[\"items\",0,null,2147483648,9223372036854775808,\" name \u2028 \"]\n[\"age\"]",
+            "dc+sd-jwt", null));
         form.getCredentials().add(new IntendedUseForm.Credential(
             "Driving licence",
             null,

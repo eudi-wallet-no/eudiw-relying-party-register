@@ -3,17 +3,19 @@ package no.idporten.eudiw.rp.admin.integrations.registerservice;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEaaResource;
 import no.idporten.eudiw.rp.admin.web.resource.certificates.RelyingPartyCertificateResource;
 import no.idporten.eudiw.rp.admin.service.exception.NotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.RelyingPartyNotFoundException;
 import no.idporten.eudiw.rp.admin.service.exception.UnrecognizedErrorResponseException;
+import no.idporten.eudiw.rp.admin.service.exception.RevocationUnconfirmedException;
+import org.springframework.web.client.RestClientException;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyEntitlementResource;
 import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.resource.PagedResponse;
 import no.idporten.eudiw.rp.admin.web.resource.SearchRelyingPartyResource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -126,6 +128,7 @@ public class V2RegisterClient {
             PagedResponse<ServiceSummary> response = restClient.get()
                 .uri(builder -> builder.path("/services")
                     .queryParam("partyId", relyingPartyId)
+                    .queryParam("includeInactive", true)
                     .queryParam("page", currentPage)
                     .queryParam("pageSize", 100)
                     .build())
@@ -186,12 +189,12 @@ public class V2RegisterClient {
         return instances;
     }
 
-    public PagedResponse<Instance> searchInstances(SearchRelyingPartyResource searchResource) {
-        PagedResponse<Instance> instances = restClient.get()
+    public PagedResponse<ServiceSearchResult> searchServices(SearchRelyingPartyResource searchResource) {
+        PagedResponse<ServiceSearchResult> services = restClient.get()
             .uri(builder -> {
                 var parameters = new ArrayList<Object>();
                 parameters.add(searchResource.getSearchTerm());
-                builder.path("/instances")
+                builder.path("/services")
                     .queryParam("searchTerm", "{searchTerm}")
                     .queryParam("includeInactive", searchResource.isIncludeInactive())
                     .queryParam("hideSyntheticOrgnos", searchResource.isHideSyntheticOrgnos())
@@ -208,25 +211,42 @@ public class V2RegisterClient {
             .retrieve()
             .body(new ParameterizedTypeReference<>() {});
 
-        if (instances == null || !hasRequiredSearchData(instances)) {
+        if (services == null || !hasRequiredServiceSearchData(services)) {
             throw new UnrecognizedErrorResponseException(
-                "Unable to search instances in register service: response is missing search data");
+                "Unable to search services in register service: response is missing search data");
         }
-        return instances;
+
+        return services;
     }
 
-    public void updateInstanceStatus(UUID instanceId, boolean active) {
-        restClient.patch()
-            .uri("/instances/{id}/{action}", instanceId, active ? "activate" : "deactivate")
-            .retrieve()
-            .toBodilessEntity();
+    public void revokeInstance(UUID instanceId) {
+        revoke("/instances/{id}/revoke", instanceId);
+    }
+
+    public void revokeService(UUID serviceId) {
+        revoke("/services/{id}/revoke", serviceId);
     }
 
     public void revokeRelyingParty(UUID relyingPartyId) {
-        restClient.patch()
-            .uri("/relying-parties/{id}/revoke", relyingPartyId)
-            .retrieve()
-            .toBodilessEntity();
+        revoke("/relying-parties/{id}/revoke", relyingPartyId);
+    }
+
+    private void revoke(String path, UUID id) {
+        try {
+            restClient.patch()
+                .uri(path, id)
+                .retrieve()
+                .onStatus(HttpStatusCode::is5xxServerError, (request, response) -> {
+                    try {
+                        new V2RegisterClientErrorHandler().handleError(request.getURI(), request.getMethod(), response);
+                    } catch (RuntimeException exception) {
+                        throw new RevocationUnconfirmedException(exception);
+                    }
+                })
+                .toBodilessEntity();
+        } catch (RestClientException exception) {
+            throw new RevocationUnconfirmedException(exception);
+        }
     }
 
     public void updateInstanceRoles(UUID instanceId, InstanceRolesRequest request) {
@@ -266,9 +286,6 @@ public class V2RegisterClient {
     }
 
     public record InstanceRolesRequest(List<RoleRequest> relyingPartyEntitlements) {
-    }
-
-    public record InstanceEaasRequest(List<RelyingPartyEaaResource> relyingPartyEaas) {
     }
 
     public record RoleRequest(String entitlement) {
@@ -356,19 +373,19 @@ public class V2RegisterClient {
             this(id, orgno, tradeName, country, isPSB, legalPerson, postalAddress, email, phone,
                 informationUri, null, null, null, null, null, null, null);
         }
+
+        public ServiceStatus effectiveStatus() {
+            return revokedAt == null ? ServiceStatus.ACTIVE : ServiceStatus.REVOKED;
+        }
+
+        public boolean revoked() {
+            return revokedAt != null;
+        }
     }
 
     public record RelyingPartyInformation(String tradeName, String country, List<String> postalAddress,
                                         List<String> email, List<String> phone,
                                         @JsonProperty("infoURI") List<String> informationUri) {
-    }
-
-    public void updateInstanceEaas(UUID instanceId, InstanceEaasRequest request) {
-        restClient.patch()
-            .uri("/instances/{id}/eaas", instanceId)
-            .body(request)
-            .retrieve()
-            .toBodilessEntity();
     }
 
     public List<Entitlement> getEntitlements(boolean includeInactive) {
@@ -385,32 +402,47 @@ public class V2RegisterClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Instance(UUID id, UUID partyId, UUID serviceId, String orgno, String organizationName,
-                           String serviceTradeName,
-                           List<RelyingPartyEntitlement> relyingPartyEntitlements,
-                           long createdMs, long lastUpdatedMs,
-                           List<UUID> accessCertificateIds, List<UUID> issuerCertificateIds) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceSummary(UUID id, UUID partyId, String serviceTradeName, String serviceIdentifier,
                                  @JsonProperty("supportURI") String supportUri,
                                  List<RelyingPartyResource.MultiLangStringDetails> srvDescription,
-                                 boolean active, List<UUID> instanceIds, String email, String phone,
+                                 List<UUID> instanceIds, String email, String phone,
                                  List<String> entitlements,
                                  List<String> subEntitlements,
                                  List<RelyingPartyResource.ProvidedAttestationDetails> providesAttestations,
                                  @JsonProperty("isIntermediary") Boolean isIntermediary,
                                  List<RelyingPartyResource.ServiceReferenceDetails> usesIntermediaries,
-                                 List<RelyingPartyResource.ServiceReferenceDetails> servedWRPServices) {
+                                 List<RelyingPartyResource.ServiceReferenceDetails> servedWRPServices,
+                                 ServiceStatus status) {
 
         public ServiceSummary {
+            entitlements = entitlements == null ? List.of() : entitlements;
+        }
+
+        public boolean isActive() {
+            return status == ServiceStatus.ACTIVE;
+        }
+
+        public boolean revoked() {
+            return status == ServiceStatus.REVOKED;
+        }
+
+        public ServiceStatus effectiveStatus(boolean relyingPartyRevoked) {
+            return ServiceStatus.resolveServiceStatus(status, true, relyingPartyRevoked);
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ServiceSearchResult(UUID id, UUID partyId, String orgno, String organizationName,
+                                      boolean partyRevoked, String serviceTradeName, ServiceStatus status,
+                                      List<String> entitlements) {
+
+        public ServiceSearchResult {
             entitlements = entitlements == null ? List.of() : entitlements;
         }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record InstanceSummary(UUID id, UUID serviceId, boolean active, long createdMs,
+    public record InstanceSummary(UUID id, UUID serviceId, String revokedAt, long createdMs,
                                   List<RelyingPartyEntitlement> relyingPartyEntitlements) {
     }
 
@@ -432,12 +464,11 @@ public class V2RegisterClient {
         String serviceTradeName,
         boolean isPSB,
         List<RelyingPartyEntitlement> relyingPartyEntitlements,
-        List<RelyingPartyEaaResource> relyingPartyEaas,
         List<RelyingPartyCertificateResource> accessCertificates,
         List<RelyingPartyCertificateResource> issuerCertificates,
         long createdMs,
         long lastUpdatedMs,
-        boolean active,
+        String revokedAt,
         RelyingPartyResource.RelyingPartyDetails relyingParty,
         RelyingPartyResource.RelyingPartyServiceDetails relyingPartyService
     ) {
@@ -456,12 +487,11 @@ public class V2RegisterClient {
                         relyingPartyEntitlement.displayName(),
                         relyingPartyEntitlement.credentialIssuerUrl()))
                     .toList(),
-                relyingPartyEaas,
                 accessCertificates,
                 issuerCertificates,
                 createdMs,
                 lastUpdatedMs,
-                active,
+                revokedAt,
                 relyingParty,
                 relyingPartyService,
                 intendedUses,
@@ -520,21 +550,19 @@ public class V2RegisterClient {
                 && instance.relyingPartyEntitlements() != null);
     }
 
-    private static boolean hasRequiredSearchData(PagedResponse<Instance> searchResponse) {
+    private static boolean hasRequiredServiceSearchData(PagedResponse<ServiceSearchResult> searchResponse) {
         return searchResponse.content() != null
             && searchResponse.page() != null
-            && searchResponse.content().stream().allMatch(V2RegisterClient::hasRequiredInstanceData);
+            && searchResponse.content().stream().allMatch(V2RegisterClient::hasRequiredServiceSearchResultData);
     }
 
-    private static boolean hasRequiredInstanceData(Instance relyingPartyInstance) {
-        return relyingPartyInstance != null
-            && relyingPartyInstance.id() != null
-            && relyingPartyInstance.partyId() != null
-            && relyingPartyInstance.serviceId() != null
-            && relyingPartyInstance.orgno() != null
-            && relyingPartyInstance.relyingPartyEntitlements() != null
-            && relyingPartyInstance.accessCertificateIds() != null
-            && relyingPartyInstance.issuerCertificateIds() != null;
+    private static boolean hasRequiredServiceSearchResultData(ServiceSearchResult relyingPartyService) {
+        return relyingPartyService != null
+            && relyingPartyService.id() != null
+            && relyingPartyService.partyId() != null
+            && relyingPartyService.orgno() != null
+            && relyingPartyService.status() != null
+            && relyingPartyService.entitlements() != null;
     }
 
     private static boolean hasRequiredCatalogData(Entitlements entitlementCatalog) {

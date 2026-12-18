@@ -5,6 +5,7 @@ import no.idporten.eudiw.rp.admin.entitlements.Entitlements;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.V2RegisterClient;
 import no.idporten.eudiw.rp.admin.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.admin.web.controllers.AdministrationNavigation.Breadcrumb;
+import no.idporten.eudiw.rp.admin.web.resource.RelyingPartyResource;
 import no.idporten.eudiw.rp.admin.web.security.UserAuthorityService;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -60,7 +61,7 @@ public class AdministrationOverviewController {
             ? List.<V2RegisterClient.InstanceSummary>of()
             : relyingPartiesService.getInstances(serviceId);
         var purposes = relyingPartiesService.getIntendedUses(serviceId).stream()
-            .sorted(Comparator.comparing(intendedUse -> intendedUse.revokedAt() != null))
+            .sorted(Comparator.comparing(RelyingPartyResource.IntendedUseDetails::revoked))
             .toList();
 
         return baseView("service_overview_view", relyingParty, returnUrl,
@@ -69,8 +70,7 @@ public class AdministrationOverviewController {
             .addObject("instances", instances)
             .addObject("roles", roles)
             .addObject("hasIssuerEntitlements", entitlements.stream().anyMatch(Entitlements::isIssuerEntitlement))
-            .addObject("purposes", purposes)
-            .addObject("canRevokeIntendedUse", relyingParty.revokedAt() == null && service.active());
+            .addObject("purposes", purposes);
     }
 
     private Breadcrumb serviceBreadcrumb(V2RegisterClient.RelyingParty relyingParty,

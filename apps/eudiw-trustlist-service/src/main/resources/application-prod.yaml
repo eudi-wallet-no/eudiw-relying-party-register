@@ -26,6 +26,17 @@ trustlist-service:
         list-issue-date-time: 2026-11-04T00:00:00.00Z
       trusted-entities:
         digdir:
+          trusted-entity-information:
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
           trusted-entity-services:
             - service-information:
                 service-type-identifier:
@@ -42,11 +53,42 @@ trustlist-service:
       trusted-entities:
 
     tsl-wallet:
+      scheme-information:
+        list-issue-date-time: 2026-12-16T00:00:00.00Z
       trusted-entities:
         digdir:
           trusted-entity-information:
             te-name: DIGITALISERINGSDIREKTORATET
             te-trade-name: "NTRNO-NOFOR.991825827"
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
             information-uri:
               a: https://docs.digdir.no/docs/lommebok/lommebok_om.html
               c: http://uri.etsi.org/19602/ListOfTrustedEntities/WalletProvider/NO
+          trusted-entity-services:
+            - service-information:
+                service-type-identifier:
+                  a: http://uri.etsi.org/19602/SvcType/WalletSolution/Issuance
+                service-name:
+                  lang-no: MinID Pluss Wallet Provider
+                  lang-en: MinID Pluss Wallet Provider
+                service-digital-identity:
+                  certs:
+                    - MIIDOTCCAt+gAwIBAgIJANsohD5CpskHMAoGCCqGSM49BAMCMH4xHjAcBgNVBGETFU5UUk5PLU5PRk9SLjk5MTgyNTgyNzELMAkGA1UEBhMCTk8xJDAiBgNVBAoTG0RJR0lUQUxJU0VSSU5HU0RJUkVLVE9SQVRFVDEpMCcGA1UEAxMgZWlkYXMyc2FuZGthc3NlIEVVREkgaXNzdWVyIENBIDIwHhcNMjYxMjE1MDYzNDMyWhcNMjcxMjE1MDYzNDMyWjBpMQswCQYDVQQGEwJOTzEkMCIGA1UECgwbRGlnaXRhbGlzZXJpbmdzZGlyZWt0b3JhdGV0MRQwEgYDVQQDDAtNaW5JRCBQbHVzczEeMBwGA1UEYQwVTlRSTk8tTk9GT1IuOTkxODI1ODI3MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEavwHYTCcmJVfDDDDG3pH4hbO0ZzzBOK1acuLXqaIhUPMaWYc908xtnkGTLzm6gbVU7fJYp/xdTBftw11IGtAEaOCAVkwggFVMB8GA1UdIwQYMBaAFMihQ3y9ZJW/FuD+sKXzlKooFGpxMB0GA1UdDgQWBBQSOYA0RRr1pbIXNoK6RMXzpaq1nzAMBgNVHRMBAf8EAjAAMFcGA1UdHwRQME4wTKBKoEiGRmh0dHBzOi8vY2EuZWlkYXMyc2FuZGthc3NlLm5ldC92MS9jZXJ0cy9pbnRlcm1lZGlhdGVzL2V1ZGlfaXNzdWVyMi5jcmwwYgYIKwYBBQUHAQEEVjBUMFIGCCsGAQUFBzAChkZodHRwczovL2NhLmVpZGFzMnNhbmRrYXNzZS5uZXQvdjEvY2VydHMvaW50ZXJtZWRpYXRlcy9ldWRpX2lzc3VlcjIuY2VyMA4GA1UdDwEB/wQEAwIGwDATBgNVHSAEDDAKMAgGBgQAj3oBATAjBggrBgEFBQcBAwQXMBUwEwYGBACORgEGMAkGBwQAi+xOAQIwCgYIKoZIzj0EAwIDSAAwRQIhAL5ugn87VWrn3/RAg4jprj9uK8A3C5KhpzDHVT2dF79QAiA8gKBLV8VzUCOSefv3Mo+MplbVTOsQpNSspcv0QQlr4Q==
+            - service-information:
+                service-type-identifier:
+                  a: http://uri.etsi.org/19602/SvcType/WalletSolution/Revocation
+                service-name:
+                  lang-no: MinID Pluss Wallet Provider (revokering)
+                  lang-en: MinID Pluss Wallet Provider (revocation)
+                service-digital-identity:
+                  certs:
+                    - MIIDOTCCAt+gAwIBAgIJANsohD5CpskHMAoGCCqGSM49BAMCMH4xHjAcBgNVBGETFU5UUk5PLU5PRk9SLjk5MTgyNTgyNzELMAkGA1UEBhMCTk8xJDAiBgNVBAoTG0RJR0lUQUxJU0VSSU5HU0RJUkVLVE9SQVRFVDEpMCcGA1UEAxMgZWlkYXMyc2FuZGthc3NlIEVVREkgaXNzdWVyIENBIDIwHhcNMjYxMjE1MDYzNDMyWhcNMjcxMjE1MDYzNDMyWjBpMQswCQYDVQQGEwJOTzEkMCIGA1UECgwbRGlnaXRhbGlzZXJpbmdzZGlyZWt0b3JhdGV0MRQwEgYDVQQDDAtNaW5JRCBQbHVzczEeMBwGA1UEYQwVTlRSTk8tTk9GT1IuOTkxODI1ODI3MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEavwHYTCcmJVfDDDDG3pH4hbO0ZzzBOK1acuLXqaIhUPMaWYc908xtnkGTLzm6gbVU7fJYp/xdTBftw11IGtAEaOCAVkwggFVMB8GA1UdIwQYMBaAFMihQ3y9ZJW/FuD+sKXzlKooFGpxMB0GA1UdDgQWBBQSOYA0RRr1pbIXNoK6RMXzpaq1nzAMBgNVHRMBAf8EAjAAMFcGA1UdHwRQME4wTKBKoEiGRmh0dHBzOi8vY2EuZWlkYXMyc2FuZGthc3NlLm5ldC92MS9jZXJ0cy9pbnRlcm1lZGlhdGVzL2V1ZGlfaXNzdWVyMi5jcmwwYgYIKwYBBQUHAQEEVjBUMFIGCCsGAQUFBzAChkZodHRwczovL2NhLmVpZGFzMnNhbmRrYXNzZS5uZXQvdjEvY2VydHMvaW50ZXJtZWRpYXRlcy9ldWRpX2lzc3VlcjIuY2VyMA4GA1UdDwEB/wQEAwIGwDATBgNVHSAEDDAKMAgGBgQAj3oBATAjBggrBgEFBQcBAwQXMBUwEwYGBACORgEGMAkGBwQAi+xOAQIwCgYIKoZIzj0EAwIDSAAwRQIhAL5ugn87VWrn3/RAg4jprj9uK8A3C5KhpzDHVT2dF79QAiA8gKBLV8VzUCOSefv3Mo+MplbVTOsQpNSspcv0QQlr4Q==

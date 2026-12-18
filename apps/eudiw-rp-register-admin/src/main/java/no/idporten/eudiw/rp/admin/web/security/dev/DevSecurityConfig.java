@@ -24,6 +24,7 @@ public class DevSecurityConfig {
         "/error",
         "/access-denied",
         "/css/**",
+        "/designsystemet/**",
         "/js/header.js",
         "/js/header-*.js",
         "/images/**",

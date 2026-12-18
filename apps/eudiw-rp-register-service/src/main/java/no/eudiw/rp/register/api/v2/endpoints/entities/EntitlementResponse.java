@@ -8,16 +8,14 @@ public record EntitlementResponse(
     UUID id,
     String entitlement,
     boolean active,
-    String displayName,
-    String caId
+    String displayName
 ) {
     public static EntitlementResponse from(Entitlement entitlement) {
         return new EntitlementResponse(
             entitlement.getId(),
             entitlement.getEntitlement(),
             entitlement.isActive(),
-            entitlement.getDisplayName(),
-            entitlement.getCaId()
+            entitlement.getDisplayName()
         );
     }
 }

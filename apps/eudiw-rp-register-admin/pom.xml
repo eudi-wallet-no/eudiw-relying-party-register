@@ -18,7 +18,7 @@
         <java.version>25</java.version>
         <idporten-actuator-starter.version>3.1.2</idporten-actuator-starter.version>
         <idporten-access-log.version>4.0.9</idporten-access-log.version>
-        <idporten-validators.version>1.6.5</idporten-validators.version>
+        <idporten-validators.version>1.6.6</idporten-validators.version>
         <opentelemetry-instrumentation-api.version>1.68.0</opentelemetry-instrumentation-api.version>
         <springdoc.version>3.2.1</springdoc.version>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>

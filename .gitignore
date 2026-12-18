@@ -9,6 +9,10 @@
 **/build/
 !**/gradle/wrapper/gradle-wrapper.jar
 
+### Node ###
+# Use **/ so the pattern also matches nested folders such as design/node_modules
+**/node_modules/
+
 ### Spring Boot ###
 *.jar
 *.war

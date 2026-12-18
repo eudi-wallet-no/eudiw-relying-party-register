@@ -26,10 +26,15 @@ eudiw-rp-register-service:
     signing-keystore: wrp-signing
     signing-key-id: wrp-test-key
   registry-uri: https://registry.example.test/wrp
-  csr-service:
+  ca-service:
     access-certificate-ca-id: junitaccess1
+    entitlements:
+      "[urn:test:v2:issuer-certificate]":
+        ca-intermediate-id: junit-issuer-ca
+        certificate-profile: junit-issuer-profile
     ca-service-api:
       ca-service-base-uri: http://localhost:${TEST_MOCK_CA_SERVER_PORT}
+      api-key-header-id: key
       api-key-value: xxx
 
 idporten-key-manager:

@@ -8,7 +8,6 @@ import no.eudiw.rp.register.api.v2.resource.LawResource;
 import no.eudiw.rp.register.api.v2.resource.MultiLangStringResource;
 import no.eudiw.rp.register.api.v2.resource.PolicyResource;
 import no.eudiw.rp.register.api.v2.resource.ProvidedAttestationResource;
-import no.eudiw.rp.register.api.v2.resource.RelyingPartyEaaResource;
 import no.eudiw.rp.register.api.v2.resource.ServiceReferenceResource;
 import no.eudiw.rp.register.api.v2.resource.SupervisoryAuthorityResource;
 import no.eudiw.rp.register.config.RegistryProperties;
@@ -36,12 +35,11 @@ public record RegistrationDetailsResponse(
     String serviceTradeName,
     boolean isPSB,
     List<RelyingPartyEntitlementResponse> relyingPartyEntitlements,
-    List<RelyingPartyEaaResource> relyingPartyEaas,
     List<CertificateResponse> accessCertificates,
     List<CertificateResponse> issuerCertificates,
     long createdMs,
     long lastUpdatedMs,
-    boolean active,
+    LocalDate revokedAt,
     RelyingPartyDetails relyingParty,
     RelyingPartyServiceDetails relyingPartyService
 ) {
@@ -67,12 +65,6 @@ public record RegistrationDetailsResponse(
                     displayName(relyingPartyEntitlement.getEntitlement(), entitlementCatalog),
                     relyingPartyEntitlement.getCredentialIssuerUrl()))
                 .toList(),
-            relyingPartyInstance.getRelyingPartyEaas()
-                .stream()
-                .map(relyingPartyEaa -> new RelyingPartyEaaResource(
-                    relyingPartyEaa.getNamespace(),
-                    relyingPartyEaa.getIntent()))
-                .toList(),
             relyingPartyInstance.getAccessCertificates()
                 .stream()
                 .map(CertificateResponse::from)
@@ -83,7 +75,7 @@ public record RegistrationDetailsResponse(
                 .toList(),
             relyingPartyInstance.getCreatedMs(),
             relyingPartyInstance.getLastUpdatedMs(),
-            relyingPartyInstance.isActive(),
+            relyingPartyInstance.getRevokedAt(),
             RelyingPartyDetails.from(relyingParty, registryProperties, supervisoryAuthorityProperties),
             RelyingPartyServiceDetails.from(relyingPartyService));
     }
@@ -149,7 +141,7 @@ public record RegistrationDetailsResponse(
         @JsonProperty("isIntermediary") boolean isIntermediary,
         List<ServiceReferenceResource> usesIntermediaries,
         List<ServiceReferenceResource> servedWRPServices,
-        boolean active
+        String status
     ) {
         private static RelyingPartyServiceDetails from(WalletRelyingPartyService relyingPartyService) {
             return new RelyingPartyServiceDetails(
@@ -164,7 +156,7 @@ public record RegistrationDetailsResponse(
                 relyingPartyService.isIntermediary(),
                 mapOrEmpty(relyingPartyService.getUsesIntermediaries(), ServiceReferenceResource::from),
                 mapOrEmpty(relyingPartyService.getServedWRPServices(), ServiceReferenceResource::from),
-                relyingPartyService.isActive());
+                relyingPartyService.getStatus());
         }
     }
 

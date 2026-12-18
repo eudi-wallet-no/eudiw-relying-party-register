@@ -3,10 +3,10 @@ package no.eudiw.rp.register.api.v2.endpoints.entities;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
-import no.eudiw.rp.register.api.v2.resource.RelyingPartyEaaResource;
 import no.eudiw.rp.register.api.v2.resource.RelyingPartyEntitlementResource;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,8 +19,7 @@ public record RelyingPartyInstanceResponse(
     String organizationName,
     String serviceTradeName,
     List<@Valid RelyingPartyEntitlementResource> relyingPartyEntitlements,
-    List<@Valid RelyingPartyEaaResource> relyingPartyEaas,
-    boolean active,
+    LocalDate revokedAt,
     long createdMs,
     long lastUpdatedMs,
     List<UUID> accessCertificateIds,
@@ -41,10 +40,7 @@ public record RelyingPartyInstanceResponse(
                 .map(item -> new RelyingPartyEntitlementResource(
                     item.getEntitlement(), item.getCredentialIssuerUrl()))
                 .toList(),
-            relyingPartyInstance.getRelyingPartyEaas().stream()
-                .map(item -> new RelyingPartyEaaResource(item.getNamespace(), item.getIntent()))
-                .toList(),
-            relyingPartyInstance.isActive(),
+            relyingPartyInstance.getRevokedAt(),
             relyingPartyInstance.getCreatedMs(),
             relyingPartyInstance.getLastUpdatedMs(),
             relyingPartyInstance.getAccessCertificates().stream().map(certificate -> certificate.getId()).toList(),

@@ -49,6 +49,17 @@ trustlist-service:
       keystore: signing-602
       trusted-entities:
         digdir:
+          trusted-entity-information:
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
           trusted-entity-services:
             - service-information:
                 service-type-identifier:
@@ -71,6 +82,17 @@ trustlist-service:
       keystore: signing-602-pid
       trusted-entities:
         digdir:
+          trusted-entity-information:
+            te-address:
+              postal-address:
+                street-address: Lørenfaret 1C
+                postal-code: "0580"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:servicedesk@digdir.no
+                web: https://www.digdir.no/
+                phone-number: "tel:+4722451000"
           trusted-entity-services:
             - service-information:
                 service-type-identifier:
@@ -100,6 +122,16 @@ trustlist-service:
           trusted-entity-information:
             te-name: EUDI Wallet Reference Implementation
             te-trade-name: "LEIEU-123456789"
+            te-address:
+              postal-address:
+                street-address: Test Street 1
+                postal-code: "1234"
+                locality: Oslo
+                country: "NO"
+              te-electronic-address:
+                email: mailto:wallet@example.org
+                web: https://wallet.example.org
+                phone-number: "tel:12345678"
             information-uri:
               a: https://github.com/eudi-wallet-no
               c: https://docs.digdir.no/docs/lommebok/wallet_sandbox_summary.html

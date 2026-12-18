@@ -2,6 +2,7 @@ package no.eudiw.rp.register.data.repository;
 
 import no.eudiw.rp.register.domain.BaseEntity;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
+import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEntitlement;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 import no.eudiw.rp.register.repository.RegistrationSummaryRow;
@@ -16,9 +17,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -35,6 +39,9 @@ public class RelyingPartyInstanceRepositoryTest {
     @Autowired
     private WalletRelyingPartyRepository walletRelyingPartyRepository;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     private static final Random rng = new Random();
 
     // generates "realistic" data, with 1..4 instances per legal entity,
@@ -46,7 +53,7 @@ public class RelyingPartyInstanceRepositoryTest {
 
         relyingPartyInstances.forEach(rpi -> {
             if (rng.nextFloat() >= 0.8) {
-                rpi.setActive(false);
+                rpi.revoke();
             }
         });
         walletRelyingParties.forEach(le -> {
@@ -106,12 +113,11 @@ public class RelyingPartyInstanceRepositoryTest {
             new RelyingPartyEntitlement("second")
         ));
         RelyingPartyInstance inactiveInstance = EntityGenerator.generateRelyingParty();
-        inactiveInstance.setActive(false);
+        inactiveInstance.revoke();
         EntityGenerator.setRelyingPartyEntitlements(inactiveInstance, List.of(
             new RelyingPartyEntitlement("inactive")
         ));
         RelyingPartyInstance inactiveServiceInstance = EntityGenerator.generateRelyingParty();
-        inactiveServiceInstance.getWalletRelyingPartyService().suspend();
         EntityGenerator.setRelyingPartyEntitlements(inactiveServiceInstance, List.of(
             new RelyingPartyEntitlement("inactive-service")
         ));
@@ -128,6 +134,7 @@ public class RelyingPartyInstanceRepositoryTest {
         repository.saveAndFlush(inactiveInstance);
         inactiveServiceInstance.getWalletRelyingPartyService().setCredentialIssuerUrl("inactive-service", inactiveServiceIssuerUrl);
         repository.saveAndFlush(inactiveServiceInstance);
+        suspendService(inactiveServiceInstance.getWalletRelyingPartyService());
         inactivePartyInstance.getWalletRelyingPartyService().setCredentialIssuerUrl("inactive-party", inactivePartyIssuerUrl);
         repository.saveAndFlush(inactivePartyInstance);
 
@@ -177,11 +184,11 @@ public class RelyingPartyInstanceRepositoryTest {
     @Transactional
     @DisplayName("Retrieve all registrations belonging to the selected organization")
     void shouldRetrieveAllRegistrationsForOrganization() {
-        RelyingPartyInstance first = EntityGenerator.generateRelyingPartyInstance("Kontrollteneste", List.of(), List.of(), List.of());
-        RelyingPartyInstance second = EntityGenerator.generateRelyingPartyInstance("Innsynsteneste", List.of(), List.of(), List.of());
+        RelyingPartyInstance first = EntityGenerator.generateRelyingPartyInstance("Kontrollteneste", List.of(), List.of());
+        RelyingPartyInstance second = EntityGenerator.generateRelyingPartyInstance("Innsynsteneste", List.of(), List.of());
         walletRelyingPartyRepository.saveAndFlush(new WalletRelyingParty("Testverksemd", "123456785", true,
             List.of(first.getWalletRelyingPartyService(), second.getWalletRelyingPartyService())));
-        RelyingPartyInstance otherOrganization = EntityGenerator.generateRelyingPartyInstance("Anna teneste", List.of(), List.of(), List.of());
+        RelyingPartyInstance otherOrganization = EntityGenerator.generateRelyingPartyInstance("Anna teneste", List.of(), List.of());
         walletRelyingPartyRepository.saveAndFlush(new WalletRelyingParty("Anna verksemd", "223456782", true,
             List.of(otherOrganization.getWalletRelyingPartyService())));
 
@@ -225,13 +232,17 @@ public class RelyingPartyInstanceRepositoryTest {
         RelyingPartyInstance inactiveInstance = EntityGenerator.generateRelyingParty();
         var relyingPartyService = inactiveInstance.getWalletRelyingPartyService();
         relyingPartyService.setServiceTradeName("Inactive " + searchTerm);
+        boolean serviceIsSuspended = false;
         switch (inactiveResource) {
-            case "RelyingPartyInstance" -> inactiveInstance.setActive(false);
-            case "WalletRelyingPartyService" -> relyingPartyService.suspend();
+            case "RelyingPartyInstance" -> inactiveInstance.revoke();
+            case "WalletRelyingPartyService" -> serviceIsSuspended = true;
             case "WalletRelyingParty" -> relyingPartyService.getWalletRelyingParty().revoke();
         }
         repository.saveAndFlush(activeInstance);
         repository.saveAndFlush(inactiveInstance);
+        if (serviceIsSuspended) {
+            suspendService(relyingPartyService);
+        }
         var page = PageRequest.of(0, 25, Sort.by("createdMs", "id"));
 
         var activeResults = repository.searchRelyingPartyInstances(null, null, searchTerm, false, false, Set.of(), 0, page);
@@ -280,13 +291,14 @@ public class RelyingPartyInstanceRepositoryTest {
             var service = instance.getWalletRelyingPartyService();
             service.setServiceTradeName(searchTerm);
             service.getWalletRelyingParty().setOrgno(orgno);
-            instance.setActive(!orgno.endsWith("2"));
+            if (orgno.endsWith("2") && !orgno.equals("900000002")) {
+                instance.revoke();
+            }
             EntityGenerator.setRelyingPartyEntitlements(instance, List.of(
                 new RelyingPartyEntitlement("urn:first"),
                 new RelyingPartyEntitlement("urn:second")));
 
             if (orgno.equals("900000002")) {
-                instance.setActive(true);
                 EntityGenerator.setRelyingPartyEntitlements(instance, List.of(new RelyingPartyEntitlement("urn:first")));
             }
 
@@ -306,5 +318,14 @@ public class RelyingPartyInstanceRepositoryTest {
         }
 
         assertEquals(expected, actual);
+    }
+
+    private void suspendService(WalletRelyingPartyService service) {
+        jdbcTemplate.update(
+            "UPDATE wallet_relying_party_service SET status = ?, suspended_at = ? WHERE id = ?",
+            WalletRelyingPartyService.STATUS_SUSPENDED,
+            java.sql.Date.valueOf(LocalDate.now(ZoneOffset.UTC)),
+            service.getId()
+        );
     }
 }

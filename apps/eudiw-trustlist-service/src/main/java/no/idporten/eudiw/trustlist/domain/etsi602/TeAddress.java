@@ -1,9 +1,11 @@
 package no.idporten.eudiw.trustlist.domain.etsi602;
 
-import jakarta.validation.constraints.NotBlank;
+import no.idporten.eudiw.trustlist.domain.Address;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 
 public record TeAddress(
-        @NotBlank String phoneNumber
+        @Valid @NotNull TeElectronicAddress teElectronicAddress,
+        @Valid @NotNull Address postalAddress
 ) {
-
 }

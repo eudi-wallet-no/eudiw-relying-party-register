@@ -28,7 +28,7 @@ class RegistrationDetailsResponseTest {
 
     @BeforeEach
     void setUp() {
-        relyingPartyInstance = new RelyingPartyInstance(List.of(), List.of(), List.of());
+        relyingPartyInstance = new RelyingPartyInstance(List.of(), List.of());
         var relyingPartyService = new WalletRelyingPartyService("Service name", null, List.of(relyingPartyInstance));
         new WalletRelyingParty("Party name", "123456785", true, List.of(relyingPartyService));
     }
@@ -47,8 +47,8 @@ class RegistrationDetailsResponseTest {
         relyingPartyInstance.getRelyingPartyEntitlements().forEach(role -> role.setRelyingPartyInstance(relyingPartyInstance));
         service.setCredentialIssuerUrl("urn:issuer", "https://issuer.test");
         Map<String, Entitlement> entitlementCatalog = Map.of(
-            "urn:issuer", new Entitlement("urn:issuer", false, "Issuer", "test-ca"),
-            "urn:reader", new Entitlement("urn:reader", true, "Reader", "test-ca"));
+            "urn:issuer", new Entitlement("urn:issuer", false, "Issuer"),
+            "urn:reader", new Entitlement("urn:reader", true, "Reader"));
 
         var registrationDetails = RegistrationDetailsResponse.from(
             relyingPartyInstance, entitlementCatalog, REGISTRY_PROPERTIES, SUPERVISORY_AUTHORITY_PROPERTIES);

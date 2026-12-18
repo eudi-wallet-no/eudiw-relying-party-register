@@ -2,9 +2,9 @@ package no.eudiw.rp.register.service;
 
 import lombok.RequiredArgsConstructor;
 import no.eudiw.rp.register.domain.Entitlement;
+import no.eudiw.rp.register.domain.IntendedUse;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
-import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEaa;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyEntitlement;
 import no.eudiw.rp.register.domain.relyingparty.RelyingPartyInstance;
 import no.eudiw.rp.register.repository.EntitlementRepository;
@@ -12,10 +12,14 @@ import no.eudiw.rp.register.repository.RelyingPartyInstanceRepository;
 import no.eudiw.rp.register.repository.WalletRelyingPartyRepository;
 import no.eudiw.rp.register.repository.WalletRelyingPartyServiceRepository;
 import no.eudiw.rp.register.exception.BadRequestException;
+import no.eudiw.rp.register.exception.CascadeRevocationException;
+import no.eudiw.rp.register.exception.RegisterServiceException;
 import no.eudiw.rp.register.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DataAccessException;
+import org.springframework.web.client.RestClientException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,16 +37,17 @@ public class RelyingPartyService {
     private final RelyingPartyInstanceRepository relyingPartyInstanceRepository;
     private final WalletRelyingPartyRepository walletRelyingPartyRepository;
     private final WalletRelyingPartyLookupService walletRelyingPartyLookupService;
+    private final RelyingPartyRegistrationLookupService registrationLookupService;
     private final WalletRelyingPartyServiceRepository walletRelyingPartyServiceRepository;
+    private final RelyingPartyCertificateService certificateService;
 
     public RelyingPartyInstance createRelyingParty(
         String orgno,
         String serviceTradeName,
-        List<RelyingPartyEntitlement> entitlements,
-        List<RelyingPartyEaa> eaas
+        List<RelyingPartyEntitlement> entitlements
     ) {
-        if (entitlements == null || eaas == null) {
-            throw new BadRequestException("Entitlements and EAAs should be empty if none exists");
+        if (entitlements == null) {
+            throw new BadRequestException("Entitlements must be an empty list when none exist");
         }
         entitlementCheck(entitlements);
 
@@ -55,7 +60,7 @@ public class RelyingPartyService {
         }
 
         RelyingPartyInstance relyingPartyInstance =
-            new RelyingPartyInstance(entitlements, eaas, new ArrayList<>());
+            new RelyingPartyInstance(entitlements, new ArrayList<>());
         WalletRelyingPartyService walletService =
             new WalletRelyingPartyService(serviceTradeName, walletRelyingParty, List.of(relyingPartyInstance));
 
@@ -67,61 +72,47 @@ public class RelyingPartyService {
 
     public void revokeRelyingParty(UUID partyId) {
         WalletRelyingParty walletRelyingParty = findWalletRelyingParty(partyId);
+        walletRelyingParty.getServices().forEach(this::revokeServiceAndInstances);
         walletRelyingParty.revoke();
         walletRelyingPartyRepository.saveAndFlush(walletRelyingParty);
     }
 
-    public void deactivateRelyingPartyService(UUID serviceId) {
-        setRelyingPartyServiceActive(serviceId, false);
-    }
-
-    public void activateRelyingPartyService(UUID serviceId) {
-        setRelyingPartyServiceActive(serviceId, true);
-    }
-
-    private void setRelyingPartyServiceActive(UUID serviceId, boolean active) {
-        walletRelyingPartyRepository.findByServiceIdForUpdate(serviceId)
-            .orElseThrow(() -> new NotFoundException("Service not found"));
-        WalletRelyingPartyService walletRelyingPartyService =
-            walletRelyingPartyServiceRepository.findById(serviceId)
+    public void revokeRelyingPartyService(UUID serviceId) {
+        WalletRelyingPartyService relyingPartyService = registrationLookupService
+            .findRevocableServiceForUpdate(serviceId)
             .orElseThrow(() -> new NotFoundException("Service not found"));
 
-        if (active && !walletRelyingPartyService.getWalletRelyingParty().isUsable()) {
-            throw new BadRequestException("Service cannot be activated while its party is inactive");
-        }
-
-        if (active) {
-            walletRelyingPartyService.reactivate();
-        } else {
-            walletRelyingPartyService.suspend();
-        }
-        if (!active) {
-            walletRelyingPartyService.getRelyingPartyInstances()
-                .forEach(relyingPartyInstance -> relyingPartyInstance.setActive(false));
-        }
-        walletRelyingPartyServiceRepository.saveAndFlush(walletRelyingPartyService);
+        revokeServiceAndInstances(relyingPartyService);
+        walletRelyingPartyServiceRepository.saveAndFlush(relyingPartyService);
     }
 
-    public void deactivateRelyingPartyInstance(UUID relyingPartyInstanceId) {
-        setRelyingPartyInstanceActive(relyingPartyInstanceId, false);
-    }
-
-    public void activateRelyingPartyInstance(UUID relyingPartyInstanceId) {
-        setRelyingPartyInstanceActive(relyingPartyInstanceId, true);
-    }
-
-    private void setRelyingPartyInstanceActive(UUID relyingPartyInstanceId, boolean active) {
-        walletRelyingPartyRepository.findByInstanceIdForUpdate(relyingPartyInstanceId)
-            .orElseThrow(() -> new NotFoundException("Relying party not found"));
-        RelyingPartyInstance relyingPartyInstance = relyingPartyInstanceRepository.findById(relyingPartyInstanceId)
+    public void revokeRelyingPartyInstance(UUID instanceId) {
+        RelyingPartyInstance instance = registrationLookupService.findRevocableInstanceForUpdate(instanceId)
             .orElseThrow(() -> new NotFoundException("Relying party not found"));
 
-        if (active && !relyingPartyInstance.hasActiveRelyingPartyAndService()) {
-            throw new BadRequestException("Relying party cannot be activated while its party or service is inactive");
+        revokeInstanceAndCertificates(instance);
+        relyingPartyInstanceRepository.saveAndFlush(instance);
+    }
+
+    private void revokeServiceAndInstances(WalletRelyingPartyService service) {
+        service.getRelyingPartyInstances().forEach(this::revokeInstanceAndCertificates);
+        service.getIntendedUses().forEach(IntendedUse::revoke);
+        service.revoke();
+    }
+
+    private void revokeInstanceAndCertificates(RelyingPartyInstance instance) {
+        try {
+            instance.getAccessCertificates().stream()
+                .filter(certificate -> !certificate.isRevoked())
+                .forEach(certificate -> certificateService.revokeAccessCertificate(certificate.getId(), instance.getId()));
+            instance.getIssuerCertificates().stream()
+                .filter(certificate -> !certificate.isRevoked())
+                .forEach(certificate -> certificateService.revokeIssuerCertificate(certificate.getId(), instance.getId()));
+        } catch (RegisterServiceException | RestClientException | DataAccessException exception) {
+            throw new CascadeRevocationException(exception);
         }
 
-        relyingPartyInstance.setActive(active);
-        relyingPartyInstanceRepository.saveAndFlush(relyingPartyInstance);
+        instance.revoke();
     }
 
     private WalletRelyingParty findWalletRelyingParty(UUID walletRelyingPartyId) {

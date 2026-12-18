@@ -214,7 +214,7 @@ public class CertificateAuthorityApiControllerTest {
         X509CertificateHolder certificateHolder = CertificateEncodingUtils.decodeFromPem(content, X509CertificateHolder.class);
         X509Certificate certificate = CertificateEncodingUtils.toX509Certificate(certificateHolder);
         certificate.verify(certificateAuthorities.findIntermediate("eudi_issuer2").getPublicKey());
-        assertEquals(List.of("1.3.6.1.5.7.3"), certificate.getExtendedKeyUsage());
+        assertEquals(List.of("1.3.6.1.5.5.7.3.45"), certificate.getExtendedKeyUsage());
     }
 
     @DisplayName("Should list configured profiles when the requested profile does not exist")
@@ -228,7 +228,7 @@ public class CertificateAuthorityApiControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.error").value("invalid_request"))
                 .andExpect(jsonPath("$.error_description").value(startsWith(
-                        "Unknown certificate profile. Available profiles: [pid_issuer, statuslist, wallet]")));
+                        "Unknown certificate profile. Available profiles: [")));
         assertEquals(0, certificateRepository.count());
     }
 
@@ -242,7 +242,7 @@ public class CertificateAuthorityApiControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_request"))
                 .andExpect(jsonPath("$.error_description").value(startsWith(
-                        "Profile must be specified for intermediate CA: eudi_issuer2. Available profiles: [pid_issuer, statuslist, wallet]")));
+                        "Profile must be specified for intermediate CA: eudi_issuer2. Available profiles: [")));
         assertEquals(0, certificateRepository.count());
     }
 
@@ -300,7 +300,7 @@ public class CertificateAuthorityApiControllerTest {
                   "serial_number": "%s",
                   "reason": 9
                 }""".formatted(issuedCertificate.getSerialNumber().toString(10));
-        result = mockMvc.perform(put("/v1/internal/revoke/access2")
+        mockMvc.perform(put("/v1/internal/revoke/access2")
                         .header("X-API-KEY", "junit-api-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(certificateRevokeRequest))

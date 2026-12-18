@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.web;
 
+import no.idporten.eudiw.rp.admin.integrations.registerservice.ServiceStatus;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.CertificateType;
 import no.idporten.eudiw.rp.admin.integrations.registerservice.V2RegisterClient;
 import no.idporten.eudiw.rp.admin.security.SecurityTestUtils;
@@ -73,7 +74,6 @@ class RegistrationWorkflowTests {
     private int initialRequestCount;
     private String expectedRelyingPartyAlias;
     private String expectedRolesRequest;
-    private String expectedEaasRequest;
     private String expectedServiceInformation;
     private String expectedCredentialIssuerUrls;
 
@@ -93,12 +93,11 @@ class RegistrationWorkflowTests {
             "Legal name",
             true,
             List.of(new RelyingPartyEntitlementResource(issuerCertificate.entitlement(), "Issuer", "https://issuer.test")),
-            List.of(),
             List.of(accessCertificate),
             List.of(issuerCertificate),
             1700000000000L,
             1710000000000L,
-            true,
+            null,
             new RelyingPartyResource.RelyingPartyDetails("Original alias", "NO", "WalletRelyingParty",
                 new RelyingPartyResource.LegalPersonDetails(List.of("Legal name"), List.of()),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null, null),
@@ -132,10 +131,6 @@ class RegistrationWorkflowTests {
                     jsonMapper.readTree(request.getBody().readUtf8()));
             }
 
-            if (expectedEaasRequest != null && "PATCH".equals(request.getMethod())) {
-                assertEquals(jsonMapper.readTree(expectedEaasRequest),
-                    jsonMapper.readTree(request.getBody().readUtf8()));
-            }
             if (expectedServiceInformation != null && "PATCH".equals(request.getMethod())) {
                 assertEquals(jsonMapper.readTree(expectedServiceInformation),
                     jsonMapper.readTree(request.getBody().readUtf8()));
@@ -155,7 +150,7 @@ class RegistrationWorkflowTests {
         UUID secondInstanceId = relyingPartyResource.id();
         URI originalSearch = URI.create("/search?searchTerm=Test&includeInactive=true&hideSyntheticOrgnos=true"
             + "&requiredEntitlements=urn%3Afirst&requiredEntitlements=urn%3Asecond&page=2&sort=name");
-        enqueueSearchPage(1, "name", secondInstanceId, "Second service");
+        enqueueSearchPage(1, "name", "Second service");
         String secondPageHtml = mockMvc.perform(get(originalSearch).with(login(true)))
             .andExpectAll(status().isOk(), view().name("search_view"),
                 content().string(allOf(
@@ -164,12 +159,13 @@ class RegistrationWorkflowTests {
                     containsString("href=\"" + partyOverviewPath() + "?returnUrl="),
                     containsString("href=\"" + serviceDetailsPath() + "?returnUrl="),
                     containsString("<div>Second service</div>"),
-                    matchesPattern("(?s).*<td>1</td>\\s*<td>1</td>.*"))))
+                    containsString("data-color=\"success\">Aktiv</span>"),
+                    containsString("<span>First role</span>"))))
             .andReturn().getResponse().getContentAsString();
 
         URI detailsLink = navigationLink(secondPageHtml, partyOverviewPath(), "returnUrl=");
         enqueueRelyingParty("Original alias");
-        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
         String detailsHtml = mockMvc.perform(get(detailsLink).with(login(true)))
             .andExpectAll(status().isOk(), view().name("party_overview_view"))
@@ -191,19 +187,19 @@ class RegistrationWorkflowTests {
         assertEquals(originalSearch, navigationLink(serviceHtml, "/search", "page=2"));
 
         enqueueLookup();
-        expectedRequests.add("PATCH /v2/instances/" + secondInstanceId + "/deactivate");
+        expectedRequests.add("PATCH /v2/instances/" + secondInstanceId + "/revoke");
         server.enqueue(new MockResponse().setResponseCode(204));
-        String redirect = mockMvc.perform(post("/admin/status/" + secondInstanceId).with(login(true)).with(csrf())
-                .param("active", "false").param("returnUrl", originalSearch.toString()))
+        String redirect = mockMvc.perform(post("/admin/status/" + secondInstanceId + "/revoke").with(login(true)).with(csrf())
+                .param("returnUrl", originalSearch.toString()))
             .andExpect(status().is3xxRedirection())
             .andReturn().getResponse().getRedirectedUrl();
-        relyingPartyResource = relyingPartyResource.withActive(false);
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueLookup();
         detailsHtml = mockMvc.perform(get(URI.create(redirect)).with(login(true)))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         assertEquals(originalSearch, navigationLink(detailsHtml, "/search", "page=2"));
-        enqueueSearchPage(1, "name", secondInstanceId, "Second service");
+        enqueueSearchPage(1, "name", "Second service");
         mockMvc.perform(get(returnLink).with(login(true)))
             .andExpectAll(status().isOk(), content().string(containsString("<div>Second service</div>")));
     }
@@ -211,43 +207,43 @@ class RegistrationWorkflowTests {
     @Test
     @DisplayName("Should show search results without dates and sort by service name by default")
     void shouldShowSearchResultsWithoutDatesSortedByServiceNameByDefault() throws Exception {
-        enqueueSearchPage(0, "name", relyingPartyResource.id(), "First service");
+        enqueueSearchPage(0, "name", "First service");
         String html = mockMvc.perform(get("/search").with(login(true))
                 .param("searchTerm", "Test").param("includeInactive", "true").param("hideSyntheticOrgnos", "true")
                 .param("requiredEntitlements", "urn:first", "urn:second"))
             .andExpectAll(status().isOk(), content().string(allOf(
                 containsString("<div>First service</div>"),
                 containsString("<label for=\"search_term\" class=\"ds-label\">"
-                    + "Søk på organisasjonsnummer eller namn</label>"),
+                    + "Søk på organisasjonsnummer, brukarstad eller teneste</label>"),
                 not(containsString("Oppretta")), not(containsString("Sist endra")))))
             .andReturn().getResponse().getContentAsString();
 
-        assertTrue(Pattern.compile("<th scope=\"col\" aria-sort=\"ascending\">\\s*<a[^>]*>\\s*Tenestenamn\\s*</a>")
+        assertTrue(Pattern.compile("<th scope=\"col\" aria-sort=\"ascending\">\\s*<a[^>]*>\\s*Teneste\\s*</a>")
             .matcher(html).find());
         var row = Pattern.compile("(?s)<tbody>\\s*<tr>.*?</tr>").matcher(html);
         assertTrue(row.find());
-        assertEquals(6, Pattern.compile("<td(?:\\s|>)").matcher(row.group()).results().count());
+        assertEquals(5, Pattern.compile("<td(?:\\s|>)").matcher(row.group()).results().count());
     }
 
     @Test
     @DisplayName("Should preserve combined search filters when changing pages and sorting")
     void shouldPreserveCombinedSearchFiltersWhenChangingPagesAndSorting() throws Exception {
-        enqueueSearchPage(1, "name", relyingPartyResource.id(), "Second service");
+        enqueueSearchPage(1, "name", "Second service");
         String secondPageHtml = mockMvc.perform(get("/search").with(login(true))
                 .param("searchTerm", "Test").param("includeInactive", "true").param("hideSyntheticOrgnos", "true")
                 .param("requiredEntitlements", "urn:first", "urn:second")
                 .param("page", "2").param("sort", "name"))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
-        assertTrue(Pattern.compile("<th scope=\"col\" aria-sort=\"ascending\">\\s*<a[^>]*>\\s*Tenestenamn\\s*</a>")
+        assertTrue(Pattern.compile("<th scope=\"col\" aria-sort=\"ascending\">\\s*<a[^>]*>\\s*Teneste\\s*</a>")
             .matcher(secondPageHtml).find());
 
-        enqueueSearchPage(0, "name", relyingPartyResource.id(), "First service");
+        enqueueSearchPage(0, "name", "First service");
         String firstPageHtml = mockMvc.perform(get(navigationLink(secondPageHtml, "/search", "page=1")).with(login(true)))
             .andExpectAll(status().isOk(), content().string(containsString("<div>First service</div>")))
             .andReturn().getResponse().getContentAsString();
 
-        enqueueSearchPage(0, "orgno", relyingPartyResource.id(), "First service");
+        enqueueSearchPage(0, "orgno", "First service");
         String organizationNumberSortedHtml = mockMvc.perform(get(navigationLink(firstPageHtml, "/search", "sort=orgno")).with(login(true)))
             .andExpectAll(status().isOk(), content().string(containsString("<div>First service</div>")))
             .andReturn().getResponse().getContentAsString();
@@ -291,7 +287,7 @@ class RegistrationWorkflowTests {
         "catalog, 200, not json"})
     @DisplayName("Should show V2 search and catalog failures without falling back to V1 or displaying empty results")
     void shouldShowV2SearchAndCatalogFailuresWithoutFallback(String failedOperation, int status, String body) throws Exception {
-        String failedPath = "/v2/instances?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name";
+        String failedPath = "/v2/services?searchTerm=&includeInactive=false&hideSyntheticOrgnos=false&page=0&pageSize=25&sort=name";
         if (failedOperation.equals("catalog")) {
             enqueue("GET", failedPath, new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(25, 0, 0, 0)));
             failedPath = "/v2/entitlements?includeInactive=false";
@@ -384,10 +380,10 @@ class RegistrationWorkflowTests {
     })
     @DisplayName("Should preserve existing certificate actions and offer ordering only when the instance and party allow it")
     void shouldPreserveExistingCertificateActionsAndOfferOrderingOnlyWhenTheInstanceAndPartyAllowIt(
-        boolean administrator, boolean active, String partyState, boolean orderingAllowed
+        boolean administrator, boolean instanceActive, String partyState, boolean orderingAllowed
     ) throws Exception {
         var party = relyingPartyResource.relyingParty();
-        relyingPartyResource = relyingPartyResource.withActive(active)
+        relyingPartyResource = relyingPartyResource.withRevokedAt(instanceActive ? null : "2026-11-27")
             .withRelyingParty(partyState.equals("absent") ? null : new RelyingPartyResource.RelyingPartyDetails(
                 party.tradeName(), party.country(), party.providerType(), party.legalPerson(), party.identifier(),
                 party.policy(), party.postalAddress(), party.email(), party.phone(), party.infoUri(), party.x5c(),
@@ -456,39 +452,66 @@ class RegistrationWorkflowTests {
     @DisplayName("Should let an authorized user revoke the owning party")
     void shouldLetAnAuthorizedUserRevokeTheOwningParty(boolean administrator) throws Exception {
         enqueueRelyingParty("Original alias");
-        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
-        mockMvc.perform(get(partyOverviewPath()).with(login(administrator)))
+        String activePartyHtml = mockMvc.perform(get(partyOverviewPath()).with(login(administrator)))
             .andExpectAll(status().isOk(),
-                content().string(containsString("Deaktiver brukarstaden")),
-                content().string(not(containsString("<div class=\"ds-alert\" data-color=\"info\">"))),
-                content().string(containsString("Deaktivering revokerer brukarstaden permanent.")),
-                content().string(containsString("confirm_revocation-")));
+                content().string(containsString("Revoker brukarstad")),
+                content().string(containsString("Registreringsstatus")),
+                content().string(containsString("Alle tenestene til brukarstaden blir revokerte.")),
+                content().string(containsString("confirm_revocation-")))
+            .andReturn().getResponse().getContentAsString();
+        assertRegistrationStatusBadgeIsInTitle(activePartyHtml, "success", "Aktiv");
+        assertFalse(activePartyHtml.contains(
+            "Revokasjon av brukarstaden revokerer også alle tenestene og instansane"));
 
         enqueueRelyingParty("Original alias");
         expectedRequests.add("PATCH /v2/relying-parties/" + relyingPartyId + "/revoke");
         server.enqueue(new MockResponse().setResponseCode(204));
-        mockMvc.perform(post("/relying-party/revoke/" + relyingPartyId)
+        var revocation = mockMvc.perform(post("/relying-party/revoke/" + relyingPartyId)
                 .with(login(administrator)).with(csrf()))
-            .andExpectAll(status().is3xxRedirection(), redirectedUrlPattern(partyOverviewPath() + "?returnUrl=*"));
+            .andExpectAll(status().is3xxRedirection(),
+                redirectedUrlPattern(partyOverviewPath() + "?returnUrl=*"),
+                flash().attribute("revocationSuccess",
+                    "Brukarstaden er revokert saman med alle tilhøyrande tenester og instansar."))
+            .andReturn();
 
         var party = relyingPartyResource.relyingParty();
         relyingPartyResource = relyingPartyResource.withRelyingParty(new RelyingPartyResource.RelyingPartyDetails(
             party.tradeName(), party.country(), party.providerType(), party.legalPerson(), party.identifier(),
             party.policy(), party.postalAddress(), party.email(), party.phone(), party.infoUri(), party.x5c(),
-            party.supervisoryAuthority(), party.registryUri(), "2026-11-27")).withActive(false);
+            party.supervisoryAuthority(), party.registryUri(), "2026-11-27")).withRevokedAt("2026-11-27");
         enqueueRelyingParty("Original alias");
-        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
-        mockMvc.perform(get(partyOverviewPath()).with(login(administrator)))
+        String revokedPartyHtml = mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
+                .flashAttrs(revocation.getFlashMap()).with(login(administrator)))
             .andExpectAll(status().isOk(),
-                content().string(containsString("Brukarstaden er revokert 2026-11-27.")),
-                content().string(not(containsString("Deaktiver brukarstad"))));
+                content().string(containsString(
+                    "Brukarstaden er revokert saman med alle tilhøyrande tenester og instansar.")),
+                content().string(not(containsString("Brukarstaden er revokert."))),
+                content().string(not(containsString("Revoker brukarstad"))),
+                content().string(not(containsString("Rediger brukarstaden"))),
+                content().string(not(containsString(
+                    "class=\"ds-tag fit-width\" data-color=\"danger\">Revokert</span>"))))
+            .andReturn().getResponse().getContentAsString();
+        assertFeedbackMessageIsBelowTitle(revokedPartyHtml);
+        assertRegistrationStatusBadgeIsInTitle(revokedPartyHtml, "danger", "Revokert");
+        enqueueRelyingParty("Original alias");
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
+            new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
+        String reloadedPartyHtml = mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
+                .with(login(administrator)))
+            .andExpectAll(status().isOk(), content().string(containsString("Brukarstaden er revokert.")),
+                content().string(not(containsString("Revoker brukarstad"))))
+            .andReturn().getResponse().getContentAsString();
+        assertFeedbackMessageIsBelowTitle(reloadedPartyHtml);
+        assertRegistrationStatusBadgeIsInTitle(reloadedPartyHtml, "danger", "Revokert");
         if (administrator) {
             enqueueLookup();
             mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true))).andExpectAll(
-                content().string(containsString("Brukarstaden er revokert. Registreringa kan ikkje aktiverast.")),
-                content().string(containsString("disabled=\"disabled\"")));
+                content().string(containsString("Instansen er revokert.")),
+                content().string(not(containsString("Revoker instans"))));
         }
     }
 
@@ -501,23 +524,127 @@ class RegistrationWorkflowTests {
 
     @ParameterizedTest
     @CsvSource({
+        "ACTIVE, success, Aktiv",
+        "SUSPENDED, warning, Suspendert",
+        "REVOKED, danger, Revokert"
+    })
+    @DisplayName("Should show each service status in the party overview")
+    void shouldShowEachServiceStatusInThePartyOverview(
+        ServiceStatus serviceStatus, String color, String label
+    ) throws Exception {
+        enqueueRelyingParty("Original alias");
+        var service = new V2RegisterClient.ServiceSummary(
+            relyingPartyServiceId, relyingPartyId, "Service name", null, null, List.of(),
+            List.of(relyingPartyResource.id()), null, null,
+            List.of(), List.of(), List.of(), false, List.of(), List.of(), serviceStatus);
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
+            new PagedResponse<>(List.of(service), new PagedResponse.PageMetadata(100, 0, 1, 1)));
+
+        String html = mockMvc.perform(get(partyOverviewPath()).with(login(true)))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertTrue(Pattern.compile("<span\\s+class=\"ds-tag\"\\s+data-color=\"" + color + "\">" + label + "</span>")
+            .matcher(html).find());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("Should let an authorized user revoke a service")
+    void shouldLetAnAuthorizedUserRevokeAService(boolean administrator) throws Exception {
+        enqueueRelyingParty("Original alias");
+        enqueueService();
+        expectedRequests.add("PATCH /v2/services/" + relyingPartyServiceId + "/revoke");
+        server.enqueue(new MockResponse().setResponseCode(204));
+
+        var revocation = mockMvc.perform(post(serviceDetailsPath() + "/revoke")
+                .with(login(administrator)).with(csrf()))
+            .andExpectAll(status().is3xxRedirection(),
+                redirectedUrlPattern(serviceDetailsPath() + "?returnUrl=*"),
+                flash().attribute("revocationSuccess",
+                    "Tenesta er revokert saman med alle tilhøyrande instansar."))
+            .andReturn();
+
+        enqueueRelyingParty("Original alias");
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27").withRelyingPartyService(
+            new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null,
+                List.of(), List.of(), false, List.of(), List.of(), ServiceStatus.REVOKED));
+        enqueueService();
+        enqueueCredentialIssuerUrlRoleCatalog();
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/credential-issuer-urls", List.of());
+        enqueueServiceInstances(relyingPartyResource.id());
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/intended-uses", List.of());
+        String revokedServiceHtml = mockMvc.perform(get(URI.create(revocation.getResponse().getRedirectedUrl()))
+                .flashAttrs(revocation.getFlashMap()).with(login(administrator)))
+            .andExpectAll(status().isOk(),
+                content().string(containsString(">Revokert</span>")),
+                content().string(containsString("Tenesta er revokert saman med alle tilhøyrande instansar.")),
+                content().string(not(containsString("Tenesta er revokert."))),
+                content().string(not(containsString(">Revoker teneste</button>"))))
+            .andReturn().getResponse().getContentAsString();
+        assertFeedbackMessageIsBelowTitle(revokedServiceHtml);
+
+        enqueueRelyingParty("Original alias");
+        enqueueService();
+        enqueueCredentialIssuerUrlRoleCatalog();
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/credential-issuer-urls", List.of());
+        enqueueServiceInstances(relyingPartyResource.id());
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/intended-uses", List.of());
+        String reloadedServiceHtml = mockMvc.perform(get(serviceDetailsPath()).with(login(administrator)))
+            .andExpectAll(status().isOk(),
+                content().string(containsString("Tenesta er revokert.")),
+                content().string(containsString(">Revokert</span>")))
+            .andReturn().getResponse().getContentAsString();
+        assertFeedbackMessageIsBelowTitle(reloadedServiceHtml);
+    }
+
+    @Test
+    @DisplayName("Should reject service revocation for another organization")
+    void shouldRejectServiceRevocationForAnotherOrganization() throws Exception {
+        enqueueRelyingParty("Original alias");
+
+        mockMvc.perform(post(serviceDetailsPath() + "/revoke")
+                .with(SecurityTestUtils.oidcLoginForOrgno("987654325")).with(csrf()))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Should reject service revocation when the service belongs to another party")
+    void shouldRejectServiceRevocationWhenTheServiceBelongsToAnotherParty() throws Exception {
+        enqueueRelyingParty("Original alias");
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId, new V2RegisterClient.ServiceSummary(
+            relyingPartyServiceId, UUID.randomUUID(), "Other service", null, null, List.of(), List.of(),
+            null, null, List.of(), List.of(), List.of(), false, List.of(), List.of(), ServiceStatus.ACTIVE));
+
+        mockMvc.perform(post(serviceDetailsPath() + "/revoke").with(login(false)).with(csrf()))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Should reject service revocation without CSRF protection")
+    void shouldRejectServiceRevocationWithoutCsrfProtection() throws Exception {
+        mockMvc.perform(post(serviceDetailsPath() + "/revoke").with(login(false)))
+            .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
         "true, true, true, true, danger, Revokert",
         "true, false, true, true, danger, Revokert",
         "false, true, true, true, danger, Revokert",
         "false, false, true, true, danger, Revokert",
         "true, true, true, false, success, Aktiv",
-        "true, false, true, false, danger, Inaktiv",
+        "true, false, true, false, danger, Revokert",
         "false, true, true, false, success, Aktiv",
-        "false, false, true, false, danger, Inaktiv",
+        "false, false, true, false, danger, Revokert",
         "true, true, false, false, success, Aktiv",
-        "false, false, false, false, danger, Inaktiv"
+        "false, false, false, false, danger, Revokert"
     })
     @DisplayName("Should show the party revocation or instance status in the details badge")
     void shouldShowThePartyRevocationOrInstanceStatusInTheDetailsBadge(
-        boolean administrator, boolean active, boolean partyPresent, boolean revoked, String color, String label
+        boolean administrator, boolean instanceActive, boolean partyPresent, boolean revoked, String color, String label
     ) throws Exception {
         var party = relyingPartyResource.relyingParty();
-        relyingPartyResource = relyingPartyResource.withActive(active)
+        relyingPartyResource = relyingPartyResource.withRevokedAt(instanceActive ? null : "2026-11-27")
             .withRelyingParty(partyPresent ? new RelyingPartyResource.RelyingPartyDetails(
                 party.tradeName(), party.country(), party.providerType(), party.legalPerson(), party.identifier(),
                 party.policy(), party.postalAddress(), party.email(), party.phone(), party.infoUri(), party.x5c(),
@@ -531,78 +658,151 @@ class RegistrationWorkflowTests {
             .matcher(html).find(), "Expected the details badge to show " + label + " in " + color);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    @DisplayName("Should change registration status from the status section and show the new status badge")
-    void shouldChangeRegistrationStatusFromStatusSectionAndShowNewStatusBadge(boolean active) throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(!active);
+    @Test
+    @DisplayName("Should revoke an instance and show the new status")
+    void shouldRevokeAnInstanceAndShowTheNewStatus() throws Exception {
         enqueueLookup();
-        mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
+        String activeInstanceHtml = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
             .andExpectAll(status().isOk(), content().string(allOf(
-                containsString(active ? ">Inaktiv</span>" : ">Aktiv</span>"),
+                containsString(">Aktiv</span>"),
                 containsString("Registreringsstatus</h2>"),
-                containsString("name=\"active\" value=\"" + active + "\""),
-                containsString(active ? ">Aktiver registrering</button>" : ">Deaktiver registrering</button>"))));
+                containsString("Access- og issuer-sertifikata til instansen blir revokerte."),
+                containsString(">Revoker instans</button>"))))
+            .andReturn().getResponse().getContentAsString();
+        assertFalse(activeInstanceHtml.contains(
+            "Revokasjon av instansen revokerer også access- og issuer-sertifikata."));
 
         enqueueLookup();
-        expectedRequests.add("PATCH /v2/instances/" + relyingPartyResource.id() + "/" + (active ? "activate" : "deactivate"));
+        expectedRequests.add("PATCH /v2/instances/" + relyingPartyResource.id() + "/revoke");
         server.enqueue(new MockResponse().setResponseCode(204));
-        mockMvc.perform(post("/admin/status/" + relyingPartyResource.id()).with(login(true)).with(csrf())
-                .param("active", Boolean.toString(active)))
-            .andExpectAll(status().is3xxRedirection(), redirectedUrl("/details/" + relyingPartyResource.id() + "?returnUrl=%2Fsearch"));
+        var revocation = mockMvc.perform(post("/admin/status/" + relyingPartyResource.id() + "/revoke")
+                .with(login(true)).with(csrf()))
+            .andExpectAll(status().is3xxRedirection(),
+                redirectedUrl("/details/" + relyingPartyResource.id() + "?returnUrl=%2Fsearch"),
+                flash().attribute("revocationSuccess", "Instansen er revokert."))
+            .andReturn();
 
-        relyingPartyResource = relyingPartyResource.withActive(active);
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueLookup();
-        mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
+        String revokedInstanceHtml = mockMvc.perform(get("/details/" + relyingPartyResource.id())
+                .flashAttrs(revocation.getFlashMap()).with(login(true)))
             .andExpectAll(status().isOk(), content().string(allOf(
-                containsString(active ? ">Aktiv</span>" : ">Inaktiv</span>"),
-                containsString(active ? ">Deaktiver registrering</button>" : ">Aktiver registrering</button>"))));
+                containsString(">Revokert</span>"),
+                containsString("Instansen er revokert."),
+                containsString("role=\"status\""),
+                not(matchesPattern(
+                    "(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*")),
+                not(containsString("Denne instansen har eigne roller og sertifikat.")),
+                not(containsString("Revokasjon av instansen revokerer også")),
+                not(containsString(">Revoker instans</button>")))))
+            .andReturn().getResponse().getContentAsString();
+        assertFeedbackMessageIsBelowTitle(revokedInstanceHtml);
+
+        enqueueLookup();
+        String reloadedInstanceHtml = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
+            .andExpectAll(status().isOk(),
+                content().string(containsString("Instansen er revokert.")),
+                content().string(containsString(">Revokert</span>")),
+                content().string(matchesPattern(
+                    "(?s).*<p(?=[^>]*class=\"ds-alert\")(?=[^>]*data-color=\"danger\")(?=[^>]*role=\"status\")[^>]*>.*")))
+            .andReturn().getResponse().getContentAsString();
+        assertFeedbackMessageIsBelowTitle(reloadedInstanceHtml);
     }
 
     @Test
-    @DisplayName("Should not offer activation when the service is inactive")
-    void shouldNotOfferActivationWhenServiceIsInactive() throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(false).withRelyingPartyService(
+    @DisplayName("Should not offer activation when an instance is revoked")
+    void shouldNotOfferActivationWhenAnInstanceIsRevoked() throws Exception {
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27").withRelyingPartyService(
             new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
-                false, List.of(), List.of(), false));
+                false, List.of(), List.of(), ServiceStatus.SUSPENDED));
         enqueueLookup();
         mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
             .andExpectAll(status().isOk(), content().string(allOf(
-                containsString("Aktiver tenesta før du aktiverer registreringa."),
-                containsString("disabled=\"disabled\""))));
+                containsString("Instansen er revokert."),
+                not(containsString("Aktiver registrering")))));
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    @DisplayName("Should keep the current registration status without an unnecessary status update")
-    void shouldKeepCurrentRegistrationStatusWithoutUnnecessaryUpdate(boolean active) throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(active);
+    @Test
+    @DisplayName("Should not offer instance editing under a revoked service")
+    void shouldNotOfferInstanceEditingUnderARevokedService() throws Exception {
+        relyingPartyResource = relyingPartyResource.withRelyingPartyService(
+            new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
+                false, List.of(), List.of(), ServiceStatus.REVOKED));
         enqueueLookup();
-        mockMvc.perform(post("/admin/status/" + relyingPartyResource.id()).with(login(true)).with(csrf())
-                .param("active", Boolean.toString(active)))
+
+        mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(false)))
+            .andExpectAll(status().isOk(), content().string(allOf(
+                not(containsString("/roles/edit/")))));
+    }
+
+    @Test
+    @DisplayName("Should show suspended status without a status message")
+    void shouldShowSuspendedStatusWithoutAStatusMessage() throws Exception {
+        relyingPartyResource = relyingPartyResource.withRelyingPartyService(
+            new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
+                false, List.of(), List.of(), ServiceStatus.SUSPENDED));
+        enqueueLookup();
+
+        String html = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(true)))
+            .andExpectAll(status().isOk(), content().string(allOf(
+                containsString(">Suspendert</span>"),
+                containsString("Registreringsstatus"),
+                not(containsString("Instansen er suspendert.")),
+                containsString(">Revoker instans</button>"),
+                not(containsString("Legg til nytt access-sertifikat")),
+                not(containsString("Legg til nytt issuer-sertifikat")))))
+            .andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    @DisplayName("Should submit another revocation request for a revoked instance")
+    void shouldSubmitAnotherRevocationRequestForARevokedInstance() throws Exception {
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
+        enqueueLookup();
+        expectedRequests.add("PATCH /v2/instances/" + relyingPartyResource.id() + "/revoke");
+        server.enqueue(new MockResponse().setResponseCode(204));
+        mockMvc.perform(post("/admin/status/" + relyingPartyResource.id() + "/revoke").with(login(true)).with(csrf()))
             .andExpectAll(status().is3xxRedirection(), redirectedUrl("/details/" + relyingPartyResource.id() + "?returnUrl=%2Fsearch"));
     }
 
     @Test
-    @DisplayName("Should not change status when no status is selected")
-    void shouldNotChangeStatusWhenNoStatusIsSelected() throws Exception {
-        enqueueLookup();
-        mockMvc.perform(post("/admin/status/" + relyingPartyResource.id()).with(login(true)).with(csrf())
-                .param("returnUrl", "https://example.com/search"))
-            .andExpectAll(status().is3xxRedirection(), redirectedUrl("/details/" + relyingPartyResource.id() + "?returnUrl=%2Fsearch"));
+    @DisplayName("Should reject instance revocation without administrator access")
+    void shouldRejectInstanceRevocationWithoutAdministratorAccess() throws Exception {
+        mockMvc.perform(post("/admin/status/" + relyingPartyResource.id() + "/revoke").with(login(false)).with(csrf()))
+            .andExpect(status().isForbidden());
     }
 
     @Test
     @DisplayName("Should show backend errors rather than confirm a failed status change")
     void shouldShowBackendErrorsRatherThanConfirmFailedStatusChange() throws Exception {
         enqueueLookup();
-        expectedRequests.add("PATCH /v2/instances/" + relyingPartyResource.id() + "/deactivate");
+        expectedRequests.add("PATCH /v2/instances/" + relyingPartyResource.id() + "/revoke");
         server.enqueue(new MockResponse().setResponseCode(500).setHeader("Content-Type", "application/json")
             .setBody("{\"error\":\"service_unavailable\",\"error_description\":\"Register service unavailable\"}"));
 
-        mockMvc.perform(post("/admin/status/" + relyingPartyResource.id()).with(login(true)).with(csrf())
-                .param("active", "false"))
-            .andExpectAll(status().isInternalServerError(), view().name("error/5xx"));
+        mockMvc.perform(post("/admin/status/" + relyingPartyResource.id() + "/revoke").with(login(true)).with(csrf()))
+            .andExpectAll(status().isInternalServerError(), view().name("error/5xx"),
+                flash().attributeCount(0),
+                content().string(containsString("Nokre sertifikat kan vere revokerte")));
+    }
+
+    private void assertFeedbackMessageIsBelowTitle(String html) {
+        int titleEnd = html.indexOf("</h1>");
+        int statusMessage = html.indexOf("class=\"ds-alert\"");
+        int pageContent = html.indexOf("class=\"overview-cards\"");
+
+        if (pageContent < 0) {
+            pageContent = html.indexOf("class=\"overview-section\"");
+        }
+
+        assertTrue(titleEnd >= 0 && statusMessage > titleEnd && pageContent > statusMessage,
+            "Feedback message must appear below the page title and before the page content");
+    }
+
+    private void assertRegistrationStatusBadgeIsInTitle(String html, String color, String label) {
+        assertTrue(Pattern.compile("<div class=\"registration-title\">(?:(?!</div>).)*?<span\\s+class=\"ds-tag\"\\s+data-color=\""
+                + color + "\">" + label + "</span>", Pattern.DOTALL)
+            .matcher(html).find(), "Expected the title badge to show " + label + " in " + color);
     }
 
     private URI navigationLink(String html, String path, String parameter) {
@@ -620,7 +820,7 @@ class RegistrationWorkflowTests {
     @ValueSource(booleans = {true, false})
     @DisplayName("Should save trade name and country and keep lists with several values unchanged")
     void shouldSaveTradeNameAndCountryAndKeepListsWithSeveralValuesUnchanged(boolean administrator) throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(false);
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueRelyingParty("Original alias");
         enqueueEmptyServices();
         String html = mockMvc.perform(get(partyOverviewPath()).with(login(administrator)))
@@ -720,8 +920,8 @@ class RegistrationWorkflowTests {
     }
 
     @Test
-    @DisplayName("Should save instance roles without URLs or EAA values")
-    void shouldSaveInstanceRolesWithoutUrlsOrEaaValues() throws Exception {
+    @DisplayName("Should save instance roles without URLs")
+    void shouldSaveInstanceRolesWithoutUrls() throws Exception {
         enqueueLookup();
         enqueueRoleCatalog();
         expectedRolesRequest = """
@@ -737,7 +937,6 @@ class RegistrationWorkflowTests {
                 .param("entitlements[0].credentialIssuerUrl", "http://stale.test")
                 .param("entitlements[1].entitlement", "urn:second")
                 .param("entitlements[1].credentialIssuerUrl", " https://second.test ")
-                .param("eaas[0].namespace", "eu.europa.ec.eudi.pid").param("eaas[0].intent", "login")
                 .param("name", "Changed").param("active", "false"))
             .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
 
@@ -767,8 +966,8 @@ class RegistrationWorkflowTests {
     }
 
     @Test
-    @DisplayName("Should keep self-service roles without URLs or EAA values")
-    void shouldKeepSelfServiceRolesWithoutUrlsOrEaaValues() throws Exception {
+    @DisplayName("Should keep self-service roles without URLs")
+    void shouldKeepSelfServiceRolesWithoutUrls() throws Exception {
         enqueueLookup();
         enqueueRoleCatalog();
         String form = mockMvc.perform(get("/roles/edit/" + relyingPartyResource.id()).with(login(false)))
@@ -786,8 +985,7 @@ class RegistrationWorkflowTests {
         enqueue("PATCH", "/v2/instances/" + relyingPartyResource.id() + "/entitlements", "{}");
         mockMvc.perform(post("/roles/edit/" + relyingPartyResource.id()).with(login(false)).with(csrf())
                 .param("entitlements[0].entitlement", QEAA)
-                .param("entitlements[0].credentialIssuerUrl", "https://issuer.test")
-                .param("eaas[0].namespace", "ns").param("eaas[0].intent", "purpose"))
+                .param("entitlements[0].credentialIssuerUrl", "https://issuer.test"))
             .andExpect(status().is3xxRedirection());
     }
 
@@ -797,8 +995,7 @@ class RegistrationWorkflowTests {
     void shouldDenySelfServiceChangedRoleSet(String manipulation) throws Exception {
         enqueueLookup();
         enqueueRoleCatalog();
-        var request = post("/roles/edit/" + relyingPartyResource.id()).with(login(false)).with(csrf())
-            .param("eaas[0].namespace", "ns").param("eaas[0].intent", "purpose");
+        var request = post("/roles/edit/" + relyingPartyResource.id()).with(login(false)).with(csrf());
         switch (manipulation) {
             case "removed" -> { }
             case "added" -> request.param("entitlements[0].entitlement", QEAA)
@@ -806,18 +1003,6 @@ class RegistrationWorkflowTests {
             default -> request.param("entitlements[0].entitlement", "urn:other");
         }
         mockMvc.perform(request).andExpectAll(status().isNotFound(), view().name("error/404"));
-    }
-
-    @Test
-    @DisplayName("Should reject an EAA namespace containing a double quote")
-    void shouldRejectEaaNamespaceWithDoubleQuote() throws Exception {
-        enqueueLookup();
-
-        mockMvc.perform(post("/eaas/edit/" + relyingPartyResource.id()).with(login(true)).with(csrf())
-                .param("entitlements[0].entitlement", QEAA)
-                .param("eaas[0].namespace", "\"onerror").param("eaas[0].intent", "test"))
-            .andExpectAll(status().isOk(), view().name("eaas_form_view"),
-                model().attributeHasFieldErrors("editFormAttr", "eaas[0].namespace"));
     }
 
     @Test
@@ -849,18 +1034,13 @@ class RegistrationWorkflowTests {
     }
 
     @Test
-    @DisplayName("Should let self-service edit roles of an inactive registration")
-    void shouldLetSelfServiceEditRolesOfInactiveRegistration() throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(false);
+    @DisplayName("Should not offer role editing for a revoked instance")
+    void shouldNotOfferRoleEditingForARevokedInstance() throws Exception {
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueLookup();
         String details = mockMvc.perform(get("/details/" + relyingPartyResource.id()).with(login(false)))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertTrue(details.contains("/roles/edit/"), "Self-service gets an edit link for inactive registrations");
-
-        enqueueLookup();
-        enqueueRoleCatalog();
-        mockMvc.perform(get("/roles/edit/" + relyingPartyResource.id()).with(login(false)))
-            .andExpect(status().isOk());
+        assertFalse(details.contains("/roles/edit/"));
     }
 
     @ParameterizedTest
@@ -876,61 +1056,6 @@ class RegistrationWorkflowTests {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    @DisplayName("Should save EAA types without sending submitted roles or issuer URLs")
-    void shouldSaveEaaTypesWithoutSendingSubmittedRolesOrIssuerUrls(boolean administrator) throws Exception {
-        enqueueLookup();
-        expectedEaasRequest = """
-            {"relyingPartyEaas":[{"namespace":"eu.europa.ec.eudi.pid","intent":"login"}]}
-            """;
-        enqueue("PATCH", "/v2/instances/" + relyingPartyResource.id() + "/eaas", "{}");
-
-        mockMvc.perform(post("/eaas/edit/" + relyingPartyResource.id()).with(login(administrator)).with(csrf())
-                .param("eaas[0].namespace", " eu.europa.ec.eudi.pid ").param("eaas[0].intent", " login ")
-                .param("entitlements[0].entitlement", "urn:other")
-                .param("entitlements[0].credentialIssuerUrl", "http://stale.test")
-                .param("name", "Changed").param("active", "false"))
-            .andExpectAll(status().is3xxRedirection(),
-                redirectedUrlPattern("/details/" + relyingPartyResource.id() + "?returnUrl=*"));
-    }
-
-    @Test
-    @DisplayName("Should remove all EAA types without sending role values")
-    void shouldRemoveAllEaaTypesWithoutSendingRoleValues() throws Exception {
-        enqueueLookup();
-        expectedEaasRequest = "{\"relyingPartyEaas\":[]}";
-        enqueue("PATCH", "/v2/instances/" + relyingPartyResource.id() + "/eaas", "{}");
-
-        mockMvc.perform(post("/eaas/edit/" + relyingPartyResource.id()).with(login(false)).with(csrf()))
-            .andExpect(status().is3xxRedirection());
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"GET", "POST"})
-    @DisplayName("Should deny editing EAA types for another organization")
-    void shouldDenyEditingEaaTypesForAnotherOrganization(String method) throws Exception {
-        enqueueLookup();
-        var request = method.equals("GET") ? get("/eaas/edit/" + relyingPartyResource.id())
-            : post("/eaas/edit/" + relyingPartyResource.id()).with(csrf());
-
-        mockMvc.perform(request.with(SecurityTestUtils.oidcLoginForOrgno("987654321")))
-            .andExpectAll(status().isNotFound(), view().name("error/404"));
-    }
-
-    @Test
-    @DisplayName("Should keep EAA input when the register rejects the change")
-    void shouldKeepEaaInputWhenRegisterRejectsChange() throws Exception {
-        enqueueLookup();
-        expectedRequests.add("PATCH /v2/instances/" + relyingPartyResource.id() + "/eaas");
-        server.enqueue(new MockResponse().setResponseCode(400).setHeader("Content-Type", "application/json")
-            .setBody("{\"error\":\"bad_request\",\"error_description\":\"Invalid EAA\"}"));
-
-        mockMvc.perform(post("/eaas/edit/" + relyingPartyResource.id()).with(login(false)).with(csrf())
-                .param("eaas[0].namespace", "ns").param("eaas[0].intent", "purpose"))
-            .andExpectAll(status().isOk(), view().name("eaas_form_view"),
-                model().attributeHasErrors("editFormAttr"));
-    }
-
-    @Test
     @DisplayName("Should save service information from the overview edit link")
     void shouldSaveServiceInformationFromTheOverviewEditLink() throws Exception {
         enqueueRelyingParty("Original alias");
@@ -949,7 +1074,7 @@ class RegistrationWorkflowTests {
                     new RelyingPartyResource.MultiLangStringDetails("nb", "Tenesteskildring")),
                 "https://example.test/support", null, null, List.of("urn:example:sub"),
                 List.of(new RelyingPartyResource.ProvidedAttestationDetails("jwt", "attestation")),
-                false, List.of(), List.of(), true));
+                false, List.of(), List.of(), ServiceStatus.ACTIVE));
 
         enqueueRelyingParty("Original alias");
         enqueueService();
@@ -984,6 +1109,85 @@ class RegistrationWorkflowTests {
 
         assertTrue(redirect.startsWith(serviceDetailsPath() + "?returnUrl="));
         assertTrue(redirect.contains("searchTerm"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(ServiceStatus.class)
+    @DisplayName("Should offer service editing only when the service is not revoked")
+    void shouldOfferServiceEditingOnlyWhenTheServiceIsNotRevoked(ServiceStatus serviceStatus) throws Exception {
+        relyingPartyResource = relyingPartyResource.withRelyingPartyService(
+            new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null, List.of(), List.of(),
+                false, List.of(), List.of(), serviceStatus));
+        enqueueRelyingParty("Original alias");
+        enqueueService();
+        enqueueCredentialIssuerUrlRoleCatalog();
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/credential-issuer-urls", List.of());
+        enqueueServiceInstances(relyingPartyResource.id());
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/intended-uses", List.of());
+
+        String html = mockMvc.perform(get(serviceDetailsPath()).with(login(false)))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertEquals(serviceStatus != ServiceStatus.REVOKED, html.contains("Rediger tenesta"));
+        assertEquals(serviceStatus != ServiceStatus.REVOKED, html.contains("Rediger roller og utstedar-URL-ar"));
+        String expectedLabel = switch (serviceStatus) {
+            case REVOKED -> "Revokert";
+            case SUSPENDED -> "Suspendert";
+            default -> "Aktiv";
+        };
+        String expectedColor = switch (serviceStatus) {
+            case REVOKED -> "danger";
+            case SUSPENDED -> "warning";
+            default -> "success";
+        };
+        assertTrue(Pattern.compile("<span\\s+class=\"ds-tag\"\\s+data-color=\"" + expectedColor + "\">"
+                + expectedLabel + "</span>")
+            .matcher(html).find());
+        assertEquals(serviceStatus != ServiceStatus.REVOKED, html.contains("Registreringsstatus"));
+        assertEquals(serviceStatus != ServiceStatus.REVOKED, html.contains(">Revoker teneste</button>"));
+        if (serviceStatus == ServiceStatus.REVOKED) {
+            assertTrue(html.contains("Tenesta er revokert."));
+        } else {
+            assertFalse(html.contains("Tenesta er suspendert."));
+            assertFalse(html.contains("Revokasjon av tenesta revokerer også instansane"));
+        }
+        assertEquals(serviceStatus == ServiceStatus.REVOKED, html.contains("class=\"ds-alert\""));
+        assertEquals(serviceStatus == ServiceStatus.ACTIVE, html.contains("Legg til føremål"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "true, ACTIVE, success, Aktiv",
+        "true, SUSPENDED, warning, Suspendert",
+        "true, REVOKED, danger, Revokert",
+        "false, ACTIVE, danger, Revokert",
+        "false, SUSPENDED, danger, Revokert"
+    })
+    @DisplayName("Should show the effective instance status in the service overview")
+    void shouldShowTheEffectiveInstanceStatusInTheServiceOverview(
+        boolean instanceActive, ServiceStatus serviceStatus, String color, String label
+    ) throws Exception {
+        relyingPartyResource = relyingPartyResource.withRevokedAt(instanceActive ? null : "2026-11-27")
+            .withRelyingPartyService(
+                new RelyingPartyResource.RelyingPartyServiceDetails(null, List.of(), null, null, null,
+                    List.of(), List.of(), false, List.of(), List.of(), serviceStatus));
+        enqueueRelyingParty("Original alias");
+        enqueueService();
+        enqueueCredentialIssuerUrlRoleCatalog();
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/credential-issuer-urls", List.of());
+        enqueueServiceInstances(relyingPartyResource.id());
+        enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/intended-uses", List.of());
+
+        String html = mockMvc.perform(get(serviceDetailsPath()).with(login(false)))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        int instanceTableStart = html.indexOf("aria-label=\"Instansar\"");
+        int instanceTableEnd = html.indexOf("</table>", instanceTableStart);
+        assertTrue(instanceTableStart >= 0);
+        assertTrue(instanceTableEnd > instanceTableStart);
+        String instanceTable = html.substring(instanceTableStart, instanceTableEnd);
+        assertTrue(Pattern.compile("<span\\s+class=\"ds-tag\"\\s+data-color=\"" + color + "\">" + label + "</span>")
+            .matcher(instanceTable).find());
     }
 
     @Test
@@ -1044,7 +1248,7 @@ class RegistrationWorkflowTests {
     @ValueSource(booleans = {false, true})
     @DisplayName("Should show service roles and URLs to owners and administrators for inactive registrations")
     void shouldShowServiceRolesAndUrlsToOwnersAndAdministratorsWhenRegistrationsAreNotActive(boolean administrator) throws Exception {
-        relyingPartyResource = relyingPartyResource.withActive(false);
+        relyingPartyResource = relyingPartyResource.withRevokedAt("2026-11-27");
         enqueueRelyingParty("Original alias");
         enqueueServiceConfiguration(administrator, List.of(
             new V2RegisterClient.ServiceCredentialIssuerUrl(QEAA, null),
@@ -1318,19 +1522,16 @@ class RegistrationWorkflowTests {
         return new RelyingPartyCertificateResource(certificate.certificate(), certificate.id(), certificate.entitlement(), -1);
     }
 
-    private void enqueueSearchPage(int page, String sort, UUID instanceId, String serviceName) {
+    private void enqueueSearchPage(int page, String sort, String serviceName) {
         var entitlements = new V2RegisterClient.Entitlements(List.of(
             new V2RegisterClient.Entitlement(new UUID(0, 7), "urn:first", true, "First role"),
             new V2RegisterClient.Entitlement(new UUID(0, 8), "urn:second", true, "Second role")));
-        var instance = new V2RegisterClient.Instance(instanceId, relyingPartyId, relyingPartyServiceId,
+        var service = new V2RegisterClient.ServiceSearchResult(relyingPartyServiceId, relyingPartyId,
             relyingPartyResource.orgno(), relyingPartyResource.orgName(),
-            serviceName, List.of(new V2RegisterClient.RelyingPartyEntitlement("urn:first", null, null),
-                new V2RegisterClient.RelyingPartyEntitlement("urn:second", null, null)),
-            relyingPartyResource.createdMs(), relyingPartyResource.lastUpdatedMs(),
-            List.of(certificate(CertificateType.ACCESS).id()), List.of(certificate(CertificateType.ISSUER).id()));
-        enqueue("GET", "/v2/instances?searchTerm=Test&includeInactive=true&hideSyntheticOrgnos=true&page=" + page + "&pageSize=25&sort=" + sort
+            false, serviceName, ServiceStatus.ACTIVE, List.of("urn:first", "urn:second"));
+        enqueue("GET", "/v2/services?searchTerm=Test&includeInactive=true&hideSyntheticOrgnos=true&page=" + page + "&pageSize=25&sort=" + sort
                 + "&requiredEntitlements=urn%3Afirst&requiredEntitlements=urn%3Asecond",
-            new PagedResponse<>(List.of(instance), new PagedResponse.PageMetadata(25, page, 26, 2)));
+            new PagedResponse<>(List.of(service), new PagedResponse.PageMetadata(25, page, 26, 2)));
         enqueue("GET", "/v2/entitlements?includeInactive=true", entitlements);
         enqueue("GET", "/v2/entitlements?includeInactive=false", entitlements);
     }
@@ -1354,19 +1555,18 @@ class RegistrationWorkflowTests {
                         relyingPartyEntitlement.displayName(),
                         relyingPartyEntitlement.credentialIssuerUrl()))
                     .toList(),
-                relyingPartyResource.relyingPartyEaas(),
                 relyingPartyResource.accessCertificates(),
                 relyingPartyResource.issuerCertificates(),
                 relyingPartyResource.createdMs(),
                 relyingPartyResource.lastUpdatedMs(),
-                relyingPartyResource.active(),
+                relyingPartyResource.revokedAt(),
                 relyingPartyResource.relyingParty(),
                 relyingPartyResource.relyingPartyService()));
         enqueue("GET", "/v2/services/" + relyingPartyServiceId + "/intended-uses", List.of());
     }
 
     private void enqueueEmptyServices() {
-        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&page=0&pageSize=100",
+        enqueue("GET", "/v2/services?partyId=" + relyingPartyId + "&includeInactive=true&page=0&pageSize=100",
             new PagedResponse<>(List.of(), new PagedResponse.PageMetadata(100, 0, 0, 0)));
     }
 
@@ -1397,7 +1597,6 @@ class RegistrationWorkflowTests {
             details == null ? null : details.serviceIdentifier(),
             details == null ? null : details.supportUri(),
             details == null ? List.of() : details.srvDescription(),
-            details == null || details.active(),
             List.of(relyingPartyResource.id()),
             details == null ? null : details.email(),
             details == null ? null : details.phone(),
@@ -1406,12 +1605,13 @@ class RegistrationWorkflowTests {
             details == null ? List.of() : details.providesAttestations(),
             details != null && details.isIntermediary(),
             details == null ? List.of() : details.usesIntermediaries(),
-            details == null ? List.of() : details.servedWRPServices()));
+            details == null ? List.of() : details.servedWRPServices(),
+            details == null ? ServiceStatus.ACTIVE : details.status()));
     }
 
     private void enqueueServiceInstances(UUID instanceId) {
         var instance = new V2RegisterClient.InstanceSummary(
-            instanceId, relyingPartyServiceId, relyingPartyResource.active(),
+            instanceId, relyingPartyServiceId, relyingPartyResource.revokedAt(),
             relyingPartyResource.createdMs(), List.of());
         enqueue("GET",
             "/v2/instances?serviceId=" + relyingPartyServiceId + "&includeInactive=true&page=0&pageSize=100",
