@@ -214,7 +214,7 @@ public class CertificateAuthorityApiControllerTest {
         X509CertificateHolder certificateHolder = CertificateEncodingUtils.decodeFromPem(content, X509CertificateHolder.class);
         X509Certificate certificate = CertificateEncodingUtils.toX509Certificate(certificateHolder);
         certificate.verify(certificateAuthorities.findIntermediate("eudi_issuer2").getPublicKey());
-        assertEquals(List.of("1.3.6.1.5.7.3"), certificate.getExtendedKeyUsage());
+        assertEquals(List.of("1.3.6.1.5.5.7.3.45"), certificate.getExtendedKeyUsage());
     }
 
     @DisplayName("Should list configured profiles when the requested profile does not exist")

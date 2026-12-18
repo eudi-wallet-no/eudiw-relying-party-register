@@ -146,7 +146,7 @@ eudiw-ca:
       certificate-profiles:
         statuslist:
           extended-key-usage:
-            - "1.3.6.1.5.7.3"
+            - "1.3.6.1.5.5.7.3.45" # id-kp-oauthStatusSigning (draft-ietf-oauth-status-list, tildelt av IANA)
         pid_issuer:
           key-usage:
             - DIGITAL_SIGNATURE
@@ -162,6 +162,9 @@ eudiw-ca:
         trustlist:
           key-usage:
             - DIGITAL_SIGNATURE
+          extended-key-usage:
+            - "0.4.0.2231.3.0" # id-tsl-kp-tslSigning (ETSI TS 119 612)
+          extended-key-usage-critical: false
         wallet:
           key-usage:
             - DIGITAL_SIGNATURE
