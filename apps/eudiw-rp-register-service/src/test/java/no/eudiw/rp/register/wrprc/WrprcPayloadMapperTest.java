@@ -12,6 +12,9 @@ import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.URI;
 import java.util.Arrays;
@@ -19,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class WrprcPayloadMapperTest {
@@ -188,6 +192,73 @@ class WrprcPayloadMapperTest {
         String supportUri = mapper.map(relyingParty, service, null).supportUri();
 
         assertEquals("mailto:support@example.test", supportUri);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "support#desk@example.test|mailto:support%23desk@example.test",
+        "support?desk@example.test|mailto:support%3Fdesk@example.test",
+        "support%desk@example.test|mailto:support%25desk@example.test",
+        "support&desk@example.test|mailto:support%26desk@example.test",
+        "support+desk@example.test|mailto:support%2Bdesk@example.test"
+    })
+    @DisplayName("Should preserve the recipient when an email address contains URI special characters")
+    void shouldPreserveTheRecipientWhenAnEmailAddressContainsUriSpecialCharacters(String email, String expected) {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setEmail(email);
+
+        URI uri = URI.create(mapper.map(relyingParty, service, null).supportUri());
+
+        assertEquals(expected, uri.toASCIIString());
+        assertEquals(email, uri.getSchemeSpecificPart());
+        assertNull(uri.getFragment());
+    }
+
+    @Test
+    @DisplayName("Should normalize a formatted international phone number when deriving a support URI")
+    void shouldNormalizeAFormattedInternationalPhoneNumberWhenDerivingASupportUri() {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setPhone("+47 12 34 56 78");
+
+        assertEquals("tel:+4712345678", URI.create(mapper.map(relyingParty, service, null).supportUri()).toString());
+    }
+
+    @Test
+    @DisplayName("Should preserve a local phone number with an explicit phone context")
+    void shouldPreserveALocalPhoneNumberWithAnExplicitPhoneContext() {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setPhone("1234;phone-context=example.test");
+
+        assertEquals("tel:1234;phone-context=example.test", mapper.map(relyingParty, service, null).supportUri());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "12345678", "+47 ext 1234", "+", "1234;phone-context=", "1234;phone-context=123",
+        "1234;phone-context=exa mple.test"
+    })
+    @DisplayName("Should reject a phone contact that cannot form a valid tel URI")
+    void shouldRejectAPhoneContactThatCannotFormAValidTelUri(String phone) {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setPhone(phone);
+
+        assertThrows(IllegalArgumentException.class, () -> mapper.map(relyingParty, service, null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not-an-email", "bad address@example.test", "a..b@example.test", "a@example..test"})
+    @DisplayName("Should reject an invalid email contact instead of falling back to the phone")
+    void shouldRejectAnInvalidEmailContactInsteadOfFallingBackToThePhone(String email) {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setEmail(email);
+        service.setPhone("+4712345678");
+
+        assertThrows(IllegalArgumentException.class, () -> mapper.map(relyingParty, service, null));
     }
 
     @Test
