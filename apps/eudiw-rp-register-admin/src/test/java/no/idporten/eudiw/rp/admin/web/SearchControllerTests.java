@@ -154,6 +154,7 @@ public class SearchControllerTests {
         }
 
         @Test
+        @DisplayName("Search with an empty resource when the search form is empty")
         public void testServiceCalledAndWithEmptyResource() throws Exception {
             SearchForm searchForm = SearchForm.empty();
             mockMvc.perform(get("/search")
@@ -168,6 +169,7 @@ public class SearchControllerTests {
         }
 
         @Test
+        @DisplayName("Search with the resource from the search form")
         public void testServiceCalledAndWithCorrectSearchResource() throws Exception {
             SearchForm testSearchForm = ResourceGenerator.generateSearchForm();
             String includeInactiveStr = Boolean.toString(testSearchForm.isIncludeInactive());
@@ -216,6 +218,7 @@ public class SearchControllerTests {
         }
 
         @Test
+        @DisplayName("Reject an invalid search form")
         public void testInvalidSearchFormIsRejected() throws Exception {
             String invalidSearchTerm = "foobar$";
             mockMvc.perform(get("/search")

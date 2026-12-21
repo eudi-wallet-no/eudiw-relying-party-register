@@ -55,6 +55,7 @@ public class GlobalSearchControllerTests {
     class GlobalSearchGetTests {
 
         @Test
+        @DisplayName("Render both search sections when results match")
         public void testSearchRendersBothSectionsOnMatch() throws Exception {
             RelyingPartyResource rp = ResourceGenerator.generateRelyingPartyResource();
             when(lookupService.search(any()))
@@ -79,6 +80,7 @@ public class GlobalSearchControllerTests {
         }
 
         @Test
+        @DisplayName("Render empty search sections when services fail")
         public void testSearchRendersEmptySectionsWhenServicesFail() throws Exception {
             when(lookupService.search(any()))
                 .thenThrow(new RuntimeException("register down"));
@@ -96,6 +98,7 @@ public class GlobalSearchControllerTests {
         }
 
         @Test
+        @DisplayName("Trim whitespace from the search term")
         public void testSearchTrimsWhitespaceFromTerm() throws Exception {
             when(lookupService.search(any()))
                 .thenReturn(ResourceGenerator.generatePageResponse(List.of()));
@@ -108,6 +111,7 @@ public class GlobalSearchControllerTests {
         }
 
         @Test
+        @DisplayName("Render an empty search page when the term is absent")
         public void testSearchWithoutTermRendersEmptyPage() throws Exception {
             mockMvc.perform(get("/search"))
                 .andExpect(status().isOk())

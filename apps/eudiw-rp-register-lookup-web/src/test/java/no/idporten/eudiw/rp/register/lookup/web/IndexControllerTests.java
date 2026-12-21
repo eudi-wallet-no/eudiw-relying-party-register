@@ -45,6 +45,7 @@ public class IndexControllerTests {
     class IndexEndpointGetTests {
 
         @Test
+        @DisplayName("Render the index with counts when services succeed")
         public void testIndexRendersWithCounts() throws Exception {
             when(lookupService.count()).thenReturn(724L);
             when(mockCredentialsService.count()).thenReturn(18L);
@@ -65,6 +66,7 @@ public class IndexControllerTests {
         }
 
         @Test
+        @DisplayName("Render the index without counts when services fail")
         public void testIndexRendersWithoutCountsWhenServicesFail() throws Exception {
             when(lookupService.count())
                 .thenThrow(new RuntimeException("register down"));

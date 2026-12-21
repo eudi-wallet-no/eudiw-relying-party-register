@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -29,6 +30,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("When using a 602 controller")
 @AutoConfigureMockMvc
 @ActiveProfiles("junit")
+@TestPropertySource(properties = {
+        "trustlist-service.tsl602.tsl-aca.scheme-information.list-issue-date-time=2020-01-01T00:00:00Z",
+        "trustlist-service.tsl602.tsl-pid.scheme-information.list-issue-date-time=2020-01-02T00:00:00Z",
+        "trustlist-service.tsl602.tsl-wallet.scheme-information.list-issue-date-time=2020-01-03T00:00:00Z"
+})
 @SpringBootTest
 public class Trustlist602ControllerTest {
 
@@ -99,7 +105,8 @@ public class Trustlist602ControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "max-age=14400, must-revalidate"))
                 .andExpect(header().exists("ETag"))
-                .andExpect(header().exists("Last-Modified"));
+                .andExpect(header().dateValue("Last-Modified", properties.tsl602().get(trustlist)
+                        .schemeInformation().listIssueDateTime().toInstant().toEpochMilli()));
     }
 
     @ParameterizedTest

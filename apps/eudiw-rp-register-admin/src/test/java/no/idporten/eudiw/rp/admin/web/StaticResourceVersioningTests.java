@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.web;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -35,6 +36,7 @@ class StaticResourceVersioningTests {
         "/js/header.js", "/js/search.js", "/js/simple_tabs.js", "/js/confirm_revocation.js",
         "/inter/InterVariable.woff2", "/favicon.ico"
     })
+    @DisplayName("Serve content-hashed resources without authentication")
     void servesContentHashedResourcesWithoutAuthentication(String path) throws Exception {
         byte[] bytes = new ClassPathResource("static" + path).getContentAsByteArray();
         String hash = DigestUtils.md5DigestAsHex(bytes);
@@ -51,6 +53,7 @@ class StaticResourceVersioningTests {
     }
 
     @Test
+    @DisplayName("Render versioned resources with the context path")
     void shouldRenderVersionedResourcesWithContextPath() throws Exception {
         String html = mockMvc.perform(get("/register/login").contextPath("/register"))
             .andExpect(status().isOk())
@@ -69,6 +72,7 @@ class StaticResourceVersioningTests {
     }
 
     @Test
+    @DisplayName("Rewrite relative font URLs in a versioned stylesheet")
     void rewritesRelativeFontUrlsInsideVersionedStylesheet() throws Exception {
         String stylesheetUrl = resourceUrlProvider.getForLookupPath("/inter/inter.css");
         String fontUrl = resourceUrlProvider.getForLookupPath("/inter/InterVariable.woff2");
@@ -82,6 +86,7 @@ class StaticResourceVersioningTests {
     }
 
     @Test
+    @DisplayName("Reject a resource URL with an incorrect content hash")
     void rejectsIncorrectContentHash() throws Exception {
         mockMvc.perform(get("/css/styles-00000000000000000000000000000000.css"))
             .andExpect(status().isNotFound());

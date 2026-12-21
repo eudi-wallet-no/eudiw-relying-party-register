@@ -145,6 +145,7 @@ public class LookupControllerTests {
         }
 
         @Test
+        @DisplayName("Search with an empty resource when the search form is empty")
         public void testServiceCalledAndWithEmptyResource() throws Exception {
             mockMvc.perform(get("/relying-parties"))
                 .andExpect(view().name("search_view"))
@@ -156,6 +157,7 @@ public class LookupControllerTests {
         }
 
         @Test
+        @DisplayName("Search with the resource from the search form")
         public void testServiceCalledAndWithCorrectSearchResource() throws Exception {
             SearchForm testSearchForm = ResourceGenerator.generateSearchForm();
 
@@ -169,6 +171,7 @@ public class LookupControllerTests {
         }
 
         @Test
+        @DisplayName("Reject an invalid search form")
         public void testInvalidSearchFormIsRejected() throws Exception {
             String invalidSearchTerm = "foobar$";
             mockMvc.perform(get("/relying-parties")
@@ -180,6 +183,7 @@ public class LookupControllerTests {
         }
 
         @Test
+        @DisplayName("Reject a search term with a double quote")
         public void testSearchTermWithDoubleQuoteIsRejected() throws Exception {
             mockMvc.perform(get("/relying-parties")
                                 .param("searchTerm", "\"onerror"))

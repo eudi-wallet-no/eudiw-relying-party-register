@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.register.lookup.web;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
@@ -24,6 +25,7 @@ class CspTemplateTests {
         ResourcePatternUtils.getResourcePatternResolver(new DefaultResourceLoader());
 
     @Test
+    @DisplayName("Exclude inline styles and scripts from templates")
     void templatesDoNotUseInlineStylesOrScripts() throws IOException {
         Resource[] templates = resourcePatternResolver.getResources("classpath*:/templates/**/*.html");
 

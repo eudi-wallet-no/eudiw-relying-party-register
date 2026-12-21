@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'apps/eudiw-trustlist-service/**'
+      - 'test-conventions/**'
       - '.github/workflows/eudiw-trustlist-service.yml'
   push:
     branches: [main]

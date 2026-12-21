@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.w3c.dom.Document;
@@ -24,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("When downloading 612 trustlist")
 @AutoConfigureMockMvc
 @ActiveProfiles("junit")
+@TestPropertySource(properties = "trustlist-service.tsl612.scheme-information.list-issue-date-time=2020-01-01T00:00:00Z")
 @SpringBootTest
 public class Trustlist612ControllerTest {
 
@@ -94,7 +96,8 @@ public class Trustlist612ControllerTest {
         MvcResult shaResult = mockMvc.perform(get(getPathSha2()))
                 .andExpect(status().isOk())
                 .andExpect(header().exists("ETag"))
-                .andExpect(header().exists("Last-Modified"))
+                .andExpect(header().dateValue("Last-Modified", properties.schemeInformation()
+                        .listIssueDateTime().toInstant().toEpochMilli()))
                 .andExpect(content().contentType("text/plain;charset=UTF-8"))
                 .andReturn();
 

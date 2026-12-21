@@ -22,12 +22,13 @@ public class TrustlistPIDController {
 
     private final Trustlist602Service service;
 
-    @Value("${trustlist-service.tsl602.tsl-pid.scheme-information.list-issue-date-time:#{T(java.time.ZonedDateTime).now()}}")
-    private ZonedDateTime lastModified;
+    private final ZonedDateTime lastModified;
 
     @Autowired
-    public TrustlistPIDController(Trustlist602Service service) {
+    public TrustlistPIDController(Trustlist602Service service,
+                                 @Value("${trustlist-service.tsl602.tsl-pid.scheme-information.list-issue-date-time:#{T(java.time.ZonedDateTime).now()}}") ZonedDateTime lastModified) {
         this.service = service;
+        this.lastModified = lastModified;
     }
 
     /**

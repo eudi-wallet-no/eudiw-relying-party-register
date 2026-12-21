@@ -39,6 +39,7 @@ public class ValidationTests {
     class SaneStringConstraintTests {
 
         @ParameterizedTest
+        @DisplayName("Accept valid edge case input strings")
         @ValueSource(strings = {
             "digæøåÅØÆdir", // norwegian letters
             "dig0123456789dir", // numbers
@@ -59,6 +60,7 @@ public class ValidationTests {
         }
 
         @ParameterizedTest
+        @DisplayName("Reject invalid edge case input strings")
         @ValueSource(strings = {
             "digöÄdir", // non-norwegian letters
             "dig!?dir", // disallowed symbols

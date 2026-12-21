@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WalletRelyingPartyTest {
 
     @Test
+    @DisplayName("Use the name as both trade name and legal name for a new party")
     void newPartyUsesTheNameAsBothTradeNameAndLegalName() {
         var party = new WalletRelyingParty("Name", "123456785", true, List.of());
 
@@ -58,6 +59,7 @@ class WalletRelyingPartyTest {
     }
 
     @Test
+    @DisplayName("Replace both trade name and legal name when setting the name")
     void setNameReplacesBothTradeNameAndLegalName() {
         var party = new WalletRelyingParty("Old", "123456785", true, List.of());
 
@@ -68,6 +70,7 @@ class WalletRelyingPartyTest {
     }
 
     @Test
+    @DisplayName("Fall back to the first legal name when the trade name is absent")
     void tradeNameOrLegalNameFallsBackToTheFirstLegalName() {
         var party = new WalletRelyingParty("Name", "123456785", true, List.of());
         assertEquals("Name", party.getName());
@@ -80,6 +83,7 @@ class WalletRelyingPartyTest {
     }
 
     @Test
+    @DisplayName("Provide the terms and conditions label for the policy type")
     void policyTypeProvidesTermsAndConditionsLabel() {
         assertEquals("Terms and Conditions", PolicyType.TERMS_AND_CONDITIONS.getLabel());
     }

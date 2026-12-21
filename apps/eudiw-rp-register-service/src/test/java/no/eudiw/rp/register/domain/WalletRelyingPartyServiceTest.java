@@ -51,6 +51,7 @@ class WalletRelyingPartyServiceTest {
     }
 
     @Test
+    @DisplayName("Default to a non-intermediary with empty lists in the legacy constructor")
     void legacyConstructorDefaultsToNonIntermediaryWithEmptyLists() {
         var service = new WalletRelyingPartyService("Service", null, List.of());
 
@@ -60,6 +61,7 @@ class WalletRelyingPartyServiceTest {
     }
 
     @Test
+    @DisplayName("Allow both lists to be empty for either intermediary flag")
     void allowsBothListsToBeEmptyForEitherIntermediaryFlag() {
         var regularService = new WalletRelyingPartyService(
             "Regular", null, List.of(), false, List.of(), List.of());
@@ -71,6 +73,7 @@ class WalletRelyingPartyServiceTest {
     }
 
     @Test
+    @DisplayName("Allow an intermediary reference for a non-intermediary service")
     void allowsUsesIntermediariesOnlyForNonIntermediaryServices() {
         var service = new WalletRelyingPartyService(
             "Client",
@@ -86,6 +89,7 @@ class WalletRelyingPartyServiceTest {
     }
 
     @Test
+    @DisplayName("Allow a served service reference for an intermediary service")
     void allowsServedServicesOnlyForIntermediaryServices() {
         var service = new WalletRelyingPartyService(
             "Proxy", null, List.of(), true, List.of(), List.of(CLIENT_REFERENCE));
@@ -95,6 +99,7 @@ class WalletRelyingPartyServiceTest {
     }
 
     @Test
+    @DisplayName("Reject an intermediary that uses another intermediary at construction")
     void rejectsIntermediaryThatUsesAnotherIntermediaryAtConstruction() {
         var intermediaryReference = INTERMEDIARY_REFERENCE;
 
@@ -109,12 +114,14 @@ class WalletRelyingPartyServiceTest {
     }
 
     @Test
+    @DisplayName("Reject served services for a non-intermediary at construction")
     void rejectsServedServicesForNonIntermediaryAtConstruction() {
         assertThrows(IllegalArgumentException.class, () -> new WalletRelyingPartyService(
             "Invalid", null, List.of(), false, List.of(), List.of(CLIENT_REFERENCE)));
     }
 
     @Test
+    @DisplayName("Leave the previous state unchanged when reconfiguration is rejected")
     void rejectedReconfigurationLeavesPreviousStateUnchanged() {
         var service = new WalletRelyingPartyService(
             "Proxy", null, List.of(), true, List.of(), List.of(CLIENT_REFERENCE));
@@ -128,6 +135,7 @@ class WalletRelyingPartyServiceTest {
     }
 
     @Test
+    @DisplayName("Copy incoming lists and not expose mutable state")
     void copiesIncomingListsAndDoesNotExposeMutableState() {
         var servedServices = new ArrayList<>(List.of(CLIENT_REFERENCE));
         var service = new WalletRelyingPartyService(
