@@ -13,6 +13,7 @@ import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.net.URI;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -133,6 +134,60 @@ class WrprcPayloadMapperTest {
             List.of("https://issuer.example/privacy/en", "https://issuer.example/privacy/nb"),
             mapper.map(relyingParty, service, null).privacyPolicyUris()
         );
+    }
+
+    @Test
+    @DisplayName("Should preserve the configured support URL when mapping the WRPRC")
+    void shouldPreserveTheConfiguredSupportUrlWhenMappingTheWrprc() {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setSupportUri("https://service.example/support");
+        service.setEmail("support@example.test");
+        service.setPhone("+4712345678");
+
+        String supportUri = mapper.map(relyingParty, service, null).supportUri();
+
+        assertEquals("https://service.example/support", supportUri);
+        assertEquals("https", URI.create(supportUri).getScheme());
+    }
+
+    @Test
+    @DisplayName("Should derive a mailto support URI when the service only has an email contact")
+    void shouldDeriveMailtoSupportUriWhenTheServiceOnlyHasAnEmailContact() {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setEmail("support@example.test");
+
+        String supportUri = mapper.map(relyingParty, service, null).supportUri();
+
+        assertEquals("mailto:support@example.test", supportUri);
+        assertEquals("mailto", URI.create(supportUri).getScheme());
+    }
+
+    @Test
+    @DisplayName("Should derive a tel support URI when the service only has a phone contact")
+    void shouldDeriveTelSupportUriWhenTheServiceOnlyHasAPhoneContact() {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setPhone("+4712345678");
+
+        String supportUri = mapper.map(relyingParty, service, null).supportUri();
+
+        assertEquals("tel:+4712345678", supportUri);
+        assertEquals("tel", URI.create(supportUri).getScheme());
+    }
+
+    @Test
+    @DisplayName("Should prefer the email contact when deriving a support URI from multiple contacts")
+    void shouldPreferEmailContactWhenDerivingSupportUriFromMultipleContacts() {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setEmail("support@example.test");
+        service.setPhone("+4712345678");
+
+        String supportUri = mapper.map(relyingParty, service, null).supportUri();
+
+        assertEquals("mailto:support@example.test", supportUri);
     }
 
     @Test

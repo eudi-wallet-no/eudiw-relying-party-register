@@ -83,7 +83,7 @@ public class WrprcPayloadMapper {
                 .map(Policy::policyURI)
                 .toList(),
             relyingParty.getInfoURI(),
-            service.getSupportUri(),
+            supportUri(service),
             supervisoryAuthority(),
             relyingParty.isPSB(),
             intendedUse == null ? List.of() : localizedValues(intendedUse.getPurpose()),
@@ -105,6 +105,23 @@ public class WrprcPayloadMapper {
             authorityProperties.phone(),
             authorityProperties.formUri()
         );
+    }
+
+    private static String supportUri(WalletRelyingPartyService service) {
+        if (hasText(service.getSupportUri())) {
+            return service.getSupportUri();
+        }
+        if (hasText(service.getEmail())) {
+            return "mailto:" + service.getEmail();
+        }
+        if (hasText(service.getPhone())) {
+            return "tel:" + service.getPhone();
+        }
+        return null;
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     private static List<LocalizedValue> localizedValues(
