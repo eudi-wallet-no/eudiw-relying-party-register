@@ -13,16 +13,14 @@ import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.net.URI;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class WrprcPayloadMapperTest {
@@ -140,124 +138,46 @@ class WrprcPayloadMapperTest {
         );
     }
 
-    @Test
-    @DisplayName("Should preserve the configured support URL when mapping the WRPRC")
-    void shouldPreserveTheConfiguredSupportUrlWhenMappingTheWrprc() {
-        WalletRelyingParty relyingParty = relyingParty();
-        WalletRelyingPartyService service = service(relyingParty);
-        service.setSupportUri("https://service.example/support");
-        service.setEmail("support@example.test");
-        service.setPhone("+4712345678");
-
-        String supportUri = mapper.map(relyingParty, service, null).supportUri();
-
-        assertEquals("https://service.example/support", supportUri);
-        assertEquals("https", URI.create(supportUri).getScheme());
-    }
-
-    @Test
-    @DisplayName("Should derive a mailto support URI when the service only has an email contact")
-    void shouldDeriveMailtoSupportUriWhenTheServiceOnlyHasAnEmailContact() {
-        WalletRelyingParty relyingParty = relyingParty();
-        WalletRelyingPartyService service = service(relyingParty);
-        service.setEmail("support@example.test");
-
-        String supportUri = mapper.map(relyingParty, service, null).supportUri();
-
-        assertEquals("mailto:support@example.test", supportUri);
-        assertEquals("mailto", URI.create(supportUri).getScheme());
-    }
-
-    @Test
-    @DisplayName("Should derive a tel support URI when the service only has a phone contact")
-    void shouldDeriveTelSupportUriWhenTheServiceOnlyHasAPhoneContact() {
-        WalletRelyingParty relyingParty = relyingParty();
-        WalletRelyingPartyService service = service(relyingParty);
-        service.setPhone("+4712345678");
-
-        String supportUri = mapper.map(relyingParty, service, null).supportUri();
-
-        assertEquals("tel:+4712345678", supportUri);
-        assertEquals("tel", URI.create(supportUri).getScheme());
-    }
-
-    @Test
-    @DisplayName("Should prefer the email contact when deriving a support URI from multiple contacts")
-    void shouldPreferEmailContactWhenDerivingSupportUriFromMultipleContacts() {
-        WalletRelyingParty relyingParty = relyingParty();
-        WalletRelyingPartyService service = service(relyingParty);
-        service.setEmail("support@example.test");
-        service.setPhone("+4712345678");
-
-        String supportUri = mapper.map(relyingParty, service, null).supportUri();
-
-        assertEquals("mailto:support@example.test", supportUri);
-    }
-
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-        "support#desk@example.test|mailto:support%23desk@example.test",
-        "support?desk@example.test|mailto:support%3Fdesk@example.test",
-        "support%desk@example.test|mailto:support%25desk@example.test",
-        "support&desk@example.test|mailto:support%26desk@example.test",
-        "support+desk@example.test|mailto:support%2Bdesk@example.test"
-    })
-    @DisplayName("Should preserve the recipient when an email address contains URI special characters")
-    void shouldPreserveTheRecipientWhenAnEmailAddressContainsUriSpecialCharacters(String email, String expected) {
-        WalletRelyingParty relyingParty = relyingParty();
-        WalletRelyingPartyService service = service(relyingParty);
-        service.setEmail(email);
-
-        URI uri = URI.create(mapper.map(relyingParty, service, null).supportUri());
-
-        assertEquals(expected, uri.toASCIIString());
-        assertEquals(email, uri.getSchemeSpecificPart());
-        assertNull(uri.getFragment());
-    }
-
-    @Test
-    @DisplayName("Should normalize a formatted international phone number when deriving a support URI")
-    void shouldNormalizeAFormattedInternationalPhoneNumberWhenDerivingASupportUri() {
-        WalletRelyingParty relyingParty = relyingParty();
-        WalletRelyingPartyService service = service(relyingParty);
-        service.setPhone("+47 12 34 56 78");
-
-        assertEquals("tel:+4712345678", URI.create(mapper.map(relyingParty, service, null).supportUri()).toString());
-    }
-
-    @Test
-    @DisplayName("Should preserve a local phone number with an explicit phone context")
-    void shouldPreserveALocalPhoneNumberWithAnExplicitPhoneContext() {
-        WalletRelyingParty relyingParty = relyingParty();
-        WalletRelyingPartyService service = service(relyingParty);
-        service.setPhone("1234;phone-context=example.test");
-
-        assertEquals("tel:1234;phone-context=example.test", mapper.map(relyingParty, service, null).supportUri());
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {
-        "12345678", "+47 ext 1234", "+", "1234;phone-context=", "1234;phone-context=123",
-        "1234;phone-context=exa mple.test"
+        "https://service.example/support", "mailto:support@example.test", "tel:+4712345678"
     })
-    @DisplayName("Should reject a phone contact that cannot form a valid tel URI")
-    void shouldRejectAPhoneContactThatCannotFormAValidTelUri(String phone) {
+    @DisplayName("Should preserve the registered support URI when mapping the WRPRC")
+    void shouldPreserveTheRegisteredSupportUriWhenMappingTheWrprc(String supportUri) {
         WalletRelyingParty relyingParty = relyingParty();
         WalletRelyingPartyService service = service(relyingParty);
-        service.setPhone(phone);
+        service.setSupportUri(supportUri);
+        service.setEmail("support@example.test");
+        service.setPhone("+4712345678");
 
-        assertThrows(IllegalArgumentException.class, () -> mapper.map(relyingParty, service, null));
+        assertEquals(supportUri, mapper.map(relyingParty, service, null).supportUri());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"not-an-email", "bad address@example.test", "a..b@example.test", "a@example..test"})
-    @DisplayName("Should reject an invalid email contact instead of falling back to the phone")
-    void shouldRejectAnInvalidEmailContactInsteadOfFallingBackToThePhone(String email) {
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t"})
+    @DisplayName("Should reject a missing support URI even when other contacts are registered")
+    void shouldRejectAMissingSupportUriEvenWhenOtherContactsAreRegistered(String supportUri) {
         WalletRelyingParty relyingParty = relyingParty();
         WalletRelyingPartyService service = service(relyingParty);
-        service.setEmail(email);
+        service.setSupportUri(supportUri);
+        service.setEmail("support@example.test");
         service.setPhone("+4712345678");
 
+        var exception = assertThrows(IllegalArgumentException.class, () -> mapper.map(relyingParty, service, null));
+        assertEquals("Service support URI must not be blank", exception.getMessage());
+    }
+
+    @Test
+    @DisplayName("Should reject a missing support URI when only a phone or no contact is registered")
+    void shouldRejectAMissingSupportUriWhenOnlyAPhoneOrNoContactIsRegistered() {
+        WalletRelyingParty relyingParty = relyingParty();
+        WalletRelyingPartyService service = service(relyingParty);
+        service.setSupportUri(null);
+        service.setPhone("+4712345678");
+
+        assertThrows(IllegalArgumentException.class, () -> mapper.map(relyingParty, service, null));
+        service.setPhone(null);
         assertThrows(IllegalArgumentException.class, () -> mapper.map(relyingParty, service, null));
     }
 
@@ -329,6 +249,7 @@ class WrprcPayloadMapperTest {
     private static WalletRelyingPartyService service(WalletRelyingParty relyingParty) {
         WalletRelyingPartyService service =
             new WalletRelyingPartyService("Service Trade Name", relyingParty, List.of());
+        service.setSupportUri("https://service.example/support");
         relyingParty.setServices(List.of(service));
         return service;
     }

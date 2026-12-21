@@ -9,9 +9,7 @@ import no.eudiw.rp.register.domain.ProvidedAttestation;
 import no.eudiw.rp.register.domain.WalletRelyingParty;
 import no.eudiw.rp.register.domain.WalletRelyingPartyService;
 import org.springframework.stereotype.Component;
-import org.springframework.web.util.UriUtils;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -24,13 +22,6 @@ import static no.eudiw.rp.register.wrprc.WrprcPayloadAttributes.SupervisoryAutho
 
 @Component
 public class WrprcPayloadMapper {
-
-    private static final String MAIL_ATOM = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
-    private static final String DOMAIN_LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?";
-    private static final String DOMAIN = DOMAIN_LABEL + "(?:\\." + DOMAIN_LABEL + ")*";
-    private static final String PHONE_CONTEXT_DOMAIN =
-        "(?:" + DOMAIN_LABEL + "\\.)*[A-Za-z](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.?";
-    private static final String PHONE_DIGITS = "[0-9.()\\-]*[0-9][0-9.()\\-]*";
 
     private final WrpApiProperties wrpProperties;
     private final SupervisoryAuthorityProperties authorityProperties;
@@ -117,41 +108,11 @@ public class WrprcPayloadMapper {
     }
 
     private static String supportUri(WalletRelyingPartyService service) {
-        if (hasText(service.getSupportUri())) {
-            return service.getSupportUri();
+        String supportUri = service.getSupportUri();
+        if (supportUri == null || supportUri.isBlank()) {
+            throw new IllegalArgumentException("Service support URI must not be blank");
         }
-        if (hasText(service.getEmail())) {
-            return emailUri(service.getEmail());
-        }
-        if (hasText(service.getPhone())) {
-            return phoneUri(service.getPhone());
-        }
-        return null;
-    }
-
-    private static String emailUri(String email) {
-        String[] parts = email.split("@", -1);
-        if (parts.length != 2 || !parts[0].matches(MAIL_ATOM + "(?:\\." + MAIL_ATOM + ")*")
-            || !parts[1].matches(DOMAIN)) {
-            throw new IllegalArgumentException("Cannot derive support URI from invalid or unsupported email");
-        }
-        return "mailto:" + UriUtils.encode(parts[0], StandardCharsets.UTF_8) + "@" + parts[1];
-    }
-
-    private static String phoneUri(String phone) {
-        String[] parts = phone.split(";phone-context=", -1);
-        String number = parts[0].replace(" ", "");
-        boolean global = parts.length == 1 && number.matches("\\+" + PHONE_DIGITS);
-        boolean localWithContext = parts.length == 2 && number.matches(PHONE_DIGITS)
-            && (parts[1].matches("\\+" + PHONE_DIGITS) || parts[1].matches(PHONE_CONTEXT_DOMAIN));
-        if (!global && !localWithContext) {
-            throw new IllegalArgumentException("Cannot derive support URI from invalid or unsupported phone number");
-        }
-        return "tel:" + number + (localWithContext ? ";phone-context=" + parts[1] : "");
-    }
-
-    private static boolean hasText(String value) {
-        return value != null && !value.isBlank();
+        return supportUri;
     }
 
     private static List<LocalizedValue> localizedValues(
