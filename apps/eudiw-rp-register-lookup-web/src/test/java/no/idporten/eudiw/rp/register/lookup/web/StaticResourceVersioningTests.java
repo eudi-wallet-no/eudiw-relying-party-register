@@ -2,6 +2,7 @@ package no.idporten.eudiw.rp.register.lookup.web;
 
 import no.idporten.eudiw.rp.register.lookup.service.RelyingPartiesService;
 import no.idporten.eudiw.rp.register.lookup.service.credentialsservice.CredentialsService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -51,6 +52,7 @@ class StaticResourceVersioningTests {
         "/designsystemet/components.css", "/designsystemet/digdir.css", "/css/styles.css", "/css/clickable_headers.css",
         "/js/header.js", "/js/searchForm.js", "/favicon.ico"
     })
+    @DisplayName("Serve content-hashed and unversioned resources")
     void servesContentHashedResources(String path) throws Exception {
         byte[] bytes = new ClassPathResource("static" + path).getContentAsByteArray();
         String hash = DigestUtils.md5DigestAsHex(bytes);
@@ -68,6 +70,7 @@ class StaticResourceVersioningTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "/register"})
+    @DisplayName("Render versioned local URLs and preserve the CDN URL")
     void rendersVersionedLocalUrlsAndPreservesCdnUrl(String contextPath) throws Exception {
         String html = mockMvc.perform(get(contextPath + "/").contextPath(contextPath))
             .andExpect(status().isOk())
@@ -83,6 +86,7 @@ class StaticResourceVersioningTests {
     }
 
     @Test
+    @DisplayName("Version resource URLs over HTTP and retain security headers")
     void versionsResourceUrlsOverHttpWithoutRemovingSecurityHeaders() throws Exception {
         try (HttpClient client = HttpClient.newHttpClient()) {
             HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/")).GET().build();
@@ -95,6 +99,7 @@ class StaticResourceVersioningTests {
     }
 
     @Test
+    @DisplayName("Reject a resource URL with an incorrect content hash")
     void rejectsIncorrectContentHash() throws Exception {
         mockMvc.perform(get("/css/styles-00000000000000000000000000000000.css"))
             .andExpect(status().isNotFound());

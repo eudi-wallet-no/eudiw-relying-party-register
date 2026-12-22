@@ -6,6 +6,7 @@ import jakarta.validation.ValidatorFactory;
 import no.eudiw.rp.register.config.WrpApiProperties;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -31,6 +32,7 @@ class WrpApiPropertiesTest {
     }
 
     @Test
+    @DisplayName("Accept absolute HTTP and HTTPS URLs with hosts")
     void acceptsAbsoluteHttpAndHttpsUrlsWithHosts() {
         WrpApiProperties properties = new WrpApiProperties(
             "http://localhost:9200",
@@ -44,6 +46,7 @@ class WrpApiPropertiesTest {
     }
 
     @Test
+    @DisplayName("Reject blank URLs as required properties")
     void stillRejectsBlankUrlsAsRequiredProperties() {
         WrpApiProperties properties = propertiesWith("issuer", " ");
 
@@ -52,6 +55,7 @@ class WrpApiPropertiesTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Reject non-absolute HTTP URLs or URLs without a host")
     @MethodSource("invalidUriValues")
     void rejectsNonAbsoluteHttpUrlsOrUrlsWithoutHost(String property, String value, String expectedMessage) {
         WrpApiProperties properties = propertiesWith(property, value);

@@ -41,6 +41,7 @@ class RelyingPartyServiceTest {
             null, walletRelyingPartyServiceRepository, certificateService);
 
     @Test
+    @DisplayName("Create a relying party for an active wallet relying party with an active entitlement")
     void createsRelyingPartyForActiveWalletRelyingPartyWithActiveEntitlement() {
         WalletRelyingParty walletRelyingParty = new WalletRelyingParty("Entity", "123456789", false, List.of());
         RelyingPartyEntitlement entitlement = new RelyingPartyEntitlement("active-entitlement");
@@ -65,6 +66,7 @@ class RelyingPartyServiceTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Reject missing collections before saving")
     @MethodSource("missingCollections")
     void rejectsMissingCollectionsBeforeSaving(List<RelyingPartyEntitlement> entitlements) {
         assertThrows(BadRequestException.class,
@@ -80,6 +82,7 @@ class RelyingPartyServiceTest {
     }
 
     @Test
+    @DisplayName("Reject an unrecognized or inactive entitlement before saving")
     void rejectsUnrecognizedOrInactiveEntitlementBeforeSaving() {
         List<RelyingPartyEntitlement> entitlements =
             List.of(new RelyingPartyEntitlement("invalid-entitlement"));
@@ -109,6 +112,7 @@ class RelyingPartyServiceTest {
     }
 
     @Test
+    @DisplayName("Reject an inactive wallet relying party before saving")
     void rejectsInactiveWalletRelyingPartyBeforeSaving() {
         WalletRelyingParty walletRelyingParty = new WalletRelyingParty("Entity", "123456789", false, List.of());
         walletRelyingParty.revoke();

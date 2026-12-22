@@ -1,6 +1,7 @@
 package no.idporten.eudiw.rp.admin.security.ansattporten.authzdetails;
 
 import no.idporten.eudiw.rp.admin.web.security.ansattporten.AnsattportenProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,6 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
@@ -21,12 +23,16 @@ public class RequestAuthorizationDetailsSerializationTest {
     private AnsattportenProperties ansattportenProperties;
 
     @Test
+    @DisplayName("Require representation in serialized request authorization details")
     public void testRepresentationIsRequiredInAllSerializedRequestAuthorizationDetails() {
 
         JsonMapper jsonMapper = new JsonMapper();
 
         var requestAuthorizationDetails = ansattportenProperties.getRequestAuthorizationDetails();
         var entraIdRequestAuthorizationDetails = ansattportenProperties.getEntraIdRequestAuthorizationDetails();
+
+        assertFalse(requestAuthorizationDetails.isEmpty());
+        assertFalse(entraIdRequestAuthorizationDetails.isEmpty());
 
         requestAuthorizationDetails.forEach(requestAuthzDetail -> {
             Map<String, String> serialized =

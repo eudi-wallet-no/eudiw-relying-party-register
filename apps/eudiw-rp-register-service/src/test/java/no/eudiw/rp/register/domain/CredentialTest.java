@@ -1,5 +1,6 @@
 package no.eudiw.rp.register.domain;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class CredentialTest {
 
     @Test
+    @DisplayName("Accept both supported meta shapes and copy input and output")
     void acceptsBothSupportedMetaShapesAndCopiesInputAndOutput() {
         List<String> vctValues = new ArrayList<>(List.of("urn:example:pid"));
         Map<String, Object> sdJwtMeta = new LinkedHashMap<>();
@@ -37,6 +39,7 @@ class CredentialTest {
     }
 
     @Test
+    @DisplayName("Reject meta without exactly one supported variant")
     void rejectsMetaWithoutExactlyOneSupportedVariant() {
         assertThrows(IllegalArgumentException.class, () ->
             new Credential("format", Map.of(), claims("claim")));
@@ -49,6 +52,7 @@ class CredentialTest {
     }
 
     @Test
+    @DisplayName("Reject invalid meta variant values")
     void rejectsInvalidMetaVariantValues() {
         assertThrows(IllegalArgumentException.class, () ->
             new Credential("format", meta("vct_values", List.of(1)), claims("claim")));
@@ -57,6 +61,7 @@ class CredentialTest {
     }
 
     @Test
+    @DisplayName("Validate claims paths")
     void validatesClaimsPaths() {
         assertDoesNotThrow(() -> new Credential(
             "format",

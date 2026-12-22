@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'apps/eudiw-ca-service/**'
+      - 'test-conventions/**'
       - '.github/workflows/eudiw-ca-service.yml'
   push:
     branches: [main]

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'apps/eudiw-rp-register-admin/**'
+      - 'test-conventions/**'
       - '.github/workflows/eudiw-rp-register-admin.yml'
   push:
     branches: [main]

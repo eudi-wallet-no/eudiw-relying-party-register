@@ -29,6 +29,7 @@ class Trustlist602GeneratorServiceTest {
     class AcaTests {
 
         @Test
+        @DisplayName("ACA trustlist is generated")
         void generateTrustlist () {
 
             LoTE loTE = trustList602GeneratorService.generateTrustlist(TSL_ACA);
@@ -36,6 +37,7 @@ class Trustlist602GeneratorServiceTest {
         }
 
         @Test
+        @DisplayName("ACA trustlist includes scheme information and trusted entities")
         void contentInTrustListACAIsCorrect () {
             LoTE lote = trustList602GeneratorService.generateTrustlist(TSL_ACA);
             assertNotNull(lote);
@@ -54,6 +56,7 @@ class Trustlist602GeneratorServiceTest {
     @Nested
     class PidTests {
         @Test
+        @DisplayName("PID trustlist is generated")
         void generateTrustlistPID() {
             LoTE loTE = trustList602GeneratorService.generateTrustlist(TSL_PID);
             assertNotNull(loTE);
@@ -61,6 +64,7 @@ class Trustlist602GeneratorServiceTest {
 
 
         @Test
+        @DisplayName("PID trustlist includes scheme information and trusted entities")
         void contentInTrustListPIDIsCorrect() {
             LoTE lote = trustList602GeneratorService.generateTrustlist(TSL_PID);
             assertNotNull(lote);
