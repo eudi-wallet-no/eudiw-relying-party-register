@@ -16,14 +16,14 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
+import static no.eudiw.rp.register.domain.Policy.PRIVACY_STATEMENT_TYPE;
+
 public record CreateIntendedUseRequest(
     @NotEmpty List<@NotNull @Valid MultiLangStringResource> purpose,
-    @Schema(description = "Each policy type must be http://data.europa.eu/eudi/policy/privacy-statement.")
+    @Schema(description = "Each policy type must be " + PRIVACY_STATEMENT_TYPE + ".")
     @NotEmpty List<@NotNull @Valid PolicyResource> privacyPolicy,
     @NotEmpty List<@NotNull @Valid CredentialResource> credentials
 ) {
-    private static final String PRIVACY_STATEMENT_TYPE = "http://data.europa.eu/eudi/policy/privacy-statement";
-
     @AssertTrue(message = "invalid_privacy_policy_type; allowed values: " + PRIVACY_STATEMENT_TYPE)
     public boolean hasValidPrivacyPolicyTypes() {
         return privacyPolicy == null || privacyPolicy.stream()
