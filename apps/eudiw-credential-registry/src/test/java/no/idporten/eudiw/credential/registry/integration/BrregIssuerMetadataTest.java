@@ -1,6 +1,7 @@
 package no.idporten.eudiw.credential.registry.integration;
 
 import jakarta.validation.Validation;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
@@ -22,6 +23,7 @@ class BrregIssuerMetadataTest {
         unsupported | ["name"] | 1
         dc+sd-jwt | "not an array" | 1
         """)
+    @DisplayName("Retain valid credentials when another credential is processed")
     void validCredentialsSurviveInvalidSibling(String format, String path, int expectedCount) {
         String metadata = """
             {

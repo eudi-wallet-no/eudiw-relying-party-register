@@ -91,6 +91,7 @@ class WrpCheckIntendedUseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Return signed true for currently valid intended use")
     void returnsSignedTrueForCurrentlyValidIntendedUse() throws Exception {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         storeIntendedUses(List.of(
@@ -103,6 +104,7 @@ class WrpCheckIntendedUseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Return signed false for revoked or not yet valid intended use")
     void returnsSignedFalseForRevokedOrNotYetValidIntendedUse() throws Exception {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         storeIntendedUses(List.of(
@@ -158,6 +160,7 @@ class WrpCheckIntendedUseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Return signed true when a valid replacement has the same identifier as revoked history")
     void validReplacementWinsOverRevokedHistoryWithTheSameIdentifier() throws Exception {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         storeIntendedUses(List.of(
@@ -169,6 +172,7 @@ class WrpCheckIntendedUseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Return signed false when no exact intended use identifier matches")
     void returnsSignedFalseWhenNoExactIntendedUseIdentifierMatches() throws Exception {
         storeIntendedUses(List.of(intendedUse(
             "case-sensitive-use", LocalDate.now(ZoneOffset.UTC).minusDays(1), null)));
@@ -181,6 +185,7 @@ class WrpCheckIntendedUseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Return not found only when the supplied WRP identifier is unknown")
     void returnsNotFoundOnlyWhenTheSuppliedWrpIdentifierIsUnknown() throws Exception {
         WalletRelyingParty party = storeIntendedUses(
             List.of(intendedUse("registered-use", LocalDate.now(ZoneOffset.UTC).minusDays(1), null)),
@@ -199,6 +204,7 @@ class WrpCheckIntendedUseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter valid intended uses by party and service identifiers")
     void filtersValidIntendedUsesByPartyAndServiceIdentifiers() throws Exception {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         WalletRelyingParty party = storeIntendedUses(
@@ -247,6 +253,7 @@ class WrpCheckIntendedUseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter intended uses by credential format and claim path")
     void filtersIntendedUsesByCredentialFormatAndClaimPath() throws Exception {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         IntendedUse formatOnly = intendedUse("format-only", today.minusDays(1), null);
@@ -287,6 +294,7 @@ class WrpCheckIntendedUseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter intended uses by credential meta and policy")
     void filtersIntendedUsesByCredentialMetaAndPolicy() throws Exception {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         String matchingPolicy = "https://example.test/privacy/matching";
@@ -363,6 +371,7 @@ class WrpCheckIntendedUseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Reject empty, blank, repeated and unsupported filters")
     void rejectsEmptyBlankRepeatedAndNotYetSupportedFilters() throws Exception {
         mockMvc.perform(get("/wrp/check-intended-use"))
             .andExpect(status().isBadRequest());
@@ -382,6 +391,7 @@ class WrpCheckIntendedUseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Document the check route and supported filter")
     void documentsTheCheckRouteAndSupportedFilter() throws Exception {
         mockMvc.perform(get("/v3/api-docs/WRP"))
             .andExpect(status().isOk())

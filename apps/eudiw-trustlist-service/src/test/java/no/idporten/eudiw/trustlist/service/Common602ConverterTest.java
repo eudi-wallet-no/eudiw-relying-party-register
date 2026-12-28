@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class Common602ConverterTest {
 
     @Test
+    @DisplayName("Electronic addresses use both languages")
     void testCreateListOfElectronicAddresses() {
         DigdirProperties digdirProperties = new DigdirProperties("Testnavn NO", "Testnavn EN", "my@test.org", "https://www.test.org", null);
 
@@ -47,6 +48,7 @@ class Common602ConverterTest {
     }
 
     @Test
+    @DisplayName("Postal address contains the supplied address")
     void testCreatePostalAddress() {
         Address adr = new Address("Testveien 1", "1234", "Oslo", "NO");
 
@@ -59,6 +61,7 @@ class Common602ConverterTest {
     }
 
     @Test
+    @DisplayName("Multilingual URI contains the supplied language and URI")
     void testCreateNonEmptyMultiLangURI() {
         String uriString = "https://www.test.org";
         NonEmptyMultiLangURI multiLangURI = Common602Converter.createNonEmptyMultiLangURI(EN.getCode(), uriString);
@@ -68,6 +71,7 @@ class Common602ConverterTest {
     }
 
     @Test
+    @DisplayName("Multilingual string contains the supplied language and value")
     void testCreateMultiLangString() {
         MultiLangString multiLangString = Common602Converter.createMultiLangString(EN.getCode(), "Test value");
         assertNotNull(multiLangString);
@@ -76,6 +80,7 @@ class Common602ConverterTest {
     }
 
         @Test
+        @DisplayName("Information URIs include both configured addresses")
         void testCreateInformationURIsWithSize2() {
             no.idporten.eudiw.trustlist.domain.TSUri tsUri =
                     new no.idporten.eudiw.trustlist.domain.TSUri("https://example.no/info", "https://example.com/info");
@@ -89,6 +94,7 @@ class Common602ConverterTest {
         }
 
         @Test
+        @DisplayName("List and scheme information is converted")
         void testCreateListAndSchemeInformation() {
             Address adr = new Address("Testveien 1", "1234", "Oslo", "NO");
             no.idporten.eudiw.trustlist.domain.etsi602.ListAndSchemeInformation domainInfo =
@@ -176,6 +182,7 @@ class Common602ConverterTest {
         }
 
         @Test
+        @DisplayName("Trusted entity service is populated without a service type")
         void testPopulateTrustedEntityService() {
             no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityService domainService =
                     new no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityService(
@@ -198,6 +205,7 @@ class Common602ConverterTest {
                     result.getServiceInformation().getServiceDigitalIdentity().getX509Certificates().getFirst().getVal());
         }
         @Test
+        @DisplayName("Trusted entity service is populated with a service type")
         void testPopulateTrustedEntityServiceWithServiceType() {
             no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityService domainService =
                     new no.idporten.eudiw.trustlist.domain.etsi602.TrustedEntityService(

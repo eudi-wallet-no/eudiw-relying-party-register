@@ -22,14 +22,15 @@ import static no.idporten.eudiw.trustlist.web.TrustlistMediaTypes.APPLICATION_VN
 @RestController
 public class TrustlistACAController {
 
-    @Value("${trustlist-service.tsl602.tsl-aca.scheme-information.list-issue-date-time:#{T(java.time.ZonedDateTime).now()}}")
-    private ZonedDateTime lastModified;
+    private final ZonedDateTime lastModified;
 
     private final Trustlist602Service service;
 
     @Autowired
-    public TrustlistACAController(Trustlist602Service service) {
+    public TrustlistACAController(Trustlist602Service service,
+                                 @Value("${trustlist-service.tsl602.tsl-aca.scheme-information.list-issue-date-time:#{T(java.time.ZonedDateTime).now()}}") ZonedDateTime lastModified) {
         this.service = service;
+        this.lastModified = lastModified;
     }
 
     /**

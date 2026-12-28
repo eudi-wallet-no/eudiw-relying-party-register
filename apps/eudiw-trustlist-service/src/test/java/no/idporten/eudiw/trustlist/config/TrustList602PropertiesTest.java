@@ -2,6 +2,7 @@ package no.idporten.eudiw.trustlist.config;
 
 import no.idporten.eudiw.trustlist.domain.etsi602.ListAndSchemeInformation;
 import no.idporten.eudiw.trustlist.domain.etsi602.Trustlist;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,6 +20,7 @@ class TrustList602PropertiesTest {
     private Trustlist602Properties properties;
 
     @Test
+    @DisplayName("Configured trustlists have paths")
     void pathIsNotEmpty() {
         assertNotNull(properties);
         assertNotNull(properties.tsl602());
@@ -30,6 +32,7 @@ class TrustList602PropertiesTest {
     }
 
     @Test
+    @DisplayName("Configured trustlists have scheme information")
     void schemeInformationHasContentForTrustlist() {
         assertNotNull(properties);
         assertNotNull(properties.tsl602());

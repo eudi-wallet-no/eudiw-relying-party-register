@@ -1,6 +1,7 @@
 package no.eudiw.rp.register.exception;
 
 import jakarta.validation.ConstraintViolationException;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 class ApiExceptionHandlerResolverTest {
 
     @ParameterizedTest
+    @DisplayName("Preserve advice priority through the Spring resolver")
     @MethodSource("wrappedExceptions")
     void preservesAdvicePriorityThroughSpringResolver(
         Exception exception, int expectedStatus, String expectedError, String expectedDescription

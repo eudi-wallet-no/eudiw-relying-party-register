@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.security;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +22,7 @@ class CspEnforceTests {
     private MockMvc mockMvc;
 
     @Test
+    @DisplayName("Enforce the content security policy on the production login page")
     void enforceHeaderOnProductionSecurityChain() throws Exception {
         mockMvc.perform(get("/login"))
             .andExpect(status().isOk())

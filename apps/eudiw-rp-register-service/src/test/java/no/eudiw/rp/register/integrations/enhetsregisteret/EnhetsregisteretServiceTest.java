@@ -8,6 +8,7 @@ import no.eudiw.rp.register.integrations.enhetsregisteret.config.Enhetsregistere
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,7 @@ class EnhetsregisteretServiceTest {
     }
 
     @Test
+    @DisplayName("Map organization name and public sector from the external response")
     void mapsOrganizationNameAndPublicSectorFromExternalResponse() throws InterruptedException {
         server.enqueue(new MockResponse()
             .setHeader("Content-Type", "application/json")
@@ -61,6 +63,7 @@ class EnhetsregisteretServiceTest {
     }
 
     @Test
+    @DisplayName("Preserve not found for a missing organization")
     void preservesNotFoundForMissingOrganization() {
         server.enqueue(new MockResponse().setResponseCode(404));
 
@@ -68,6 +71,7 @@ class EnhetsregisteretServiceTest {
     }
 
     @Test
+    @DisplayName("Reject invalid external sector codes")
     void rejectsInvalidExternalSectorCodes() {
         server.enqueue(new MockResponse()
             .setHeader("Content-Type", "application/json")

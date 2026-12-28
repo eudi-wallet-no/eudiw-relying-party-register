@@ -81,6 +81,7 @@ class RegistrationStatusConcurrencyTest {
     }
 
     @Test
+    @DisplayName("Preserve seeded entitlements during setup")
     void setupPreservesSeededEntitlements() {
         assertTrue(entitlementRepository.existsByEntitlementAndActive(
             "https://uri.etsi.org/19475/Entitlement/QEAA_Provider", true));

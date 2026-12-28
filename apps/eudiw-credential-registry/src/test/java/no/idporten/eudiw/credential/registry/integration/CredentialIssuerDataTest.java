@@ -33,6 +33,7 @@ public class CredentialIssuerDataTest {
     }
 
     @Test
+    @DisplayName("Accept null in a claim path")
     void acceptsNullInClaimPath() {
         Claims claim = objectMapper.readValue(
                 "{\"path\":[\"legal_representative\",null,\"legal_person\"]}", Claims.class);

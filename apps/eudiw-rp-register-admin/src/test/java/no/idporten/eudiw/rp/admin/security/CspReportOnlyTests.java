@@ -1,5 +1,6 @@
 package no.idporten.eudiw.rp.admin.security;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +24,7 @@ class CspReportOnlyTests {
     private MockMvc mockMvc;
 
     @Test
+    @DisplayName("Enforce security headers on public and protected responses")
     void reportOnlyOnPublicAndProtectedResponses() throws Exception {
         for (String path : new String[]{"/login", "/css/styles.css", "/search"}) {
             mockMvc.perform(get(path))
@@ -38,6 +40,7 @@ class CspReportOnlyTests {
     }
 
     @Test
+    @DisplayName("Serve the login page and its styles")
     void loginRendersAndStylesAreAccessible() throws Exception {
         mockMvc.perform(get("/login")).andExpect(status().isOk());
         mockMvc.perform(get("/css/styles.css")).andExpect(status().isOk());

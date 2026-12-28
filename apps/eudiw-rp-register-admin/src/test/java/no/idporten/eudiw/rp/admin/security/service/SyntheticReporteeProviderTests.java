@@ -82,6 +82,7 @@ public class SyntheticReporteeProviderTests {
         private SyntheticReporteeProvider syntheticReporteeProvider;
 
         @Test
+        @DisplayName("Reject synthetic reportee requests in the production environment")
         public void assertSyntheticReporteeProviderExplodesIfInvokedInProdEnvironment() {
             String id = TestDataGenerator.generateName();
             assertThrows(

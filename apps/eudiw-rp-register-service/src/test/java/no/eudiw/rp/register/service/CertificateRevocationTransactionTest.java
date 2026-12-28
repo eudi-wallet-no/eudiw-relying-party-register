@@ -148,6 +148,7 @@ class CertificateRevocationTransactionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Leave the certificate unrevoked locally when the CA rejects revocation")
     @ValueSource(booleans = {false, true})
     void caRejectionDoesNotRevokeLocally(boolean issuer) {
         when(client.revokeCertificate(anyString(), anyInt(), anyString()))
@@ -159,6 +160,7 @@ class CertificateRevocationTransactionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Leave the certificate unrevoked locally when the CA times out")
     @ValueSource(booleans = {false, true})
     void caTimeoutDoesNotRevokeLocally(boolean issuer) {
         when(client.revokeCertificate(anyString(), anyInt(), anyString()))
@@ -170,6 +172,7 @@ class CertificateRevocationTransactionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Roll back local revocation when the database fails after CA confirmation")
     @ValueSource(booleans = {false, true})
     void databaseFailureRollsBackLocalRevocationAfterCaConfirmed(boolean issuer) {
         when(client.revokeCertificate(anyString(), anyInt(), anyString())).thenReturn(HttpStatus.NO_CONTENT);

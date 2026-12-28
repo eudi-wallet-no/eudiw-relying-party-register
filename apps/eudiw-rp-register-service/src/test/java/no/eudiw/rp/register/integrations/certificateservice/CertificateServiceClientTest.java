@@ -60,6 +60,7 @@ class CertificateServiceClientTest {
     }
 
     @Test
+    @DisplayName("Send revocation to the selected CA with the configured API key")
     void sendsRevocationToSelectedCaWithConfiguredApiKey() throws InterruptedException {
         server.enqueue(new MockResponse().setResponseCode(204));
 
@@ -131,6 +132,7 @@ class CertificateServiceClientTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Preserve external error types")
     @MethodSource("errorResponses")
     void preservesExternalErrorTypes(int status, String body, Class<? extends Exception> errorType) {
         server.enqueue(new MockResponse()

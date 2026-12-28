@@ -787,6 +787,7 @@ class WalletRelyingPartySchemaTest {
     }
 
     @Test
+    @DisplayName("Deactivate existing descendants of inactive parties when adding service status")
     void deactivatesExistingDescendantsOfInactivePartiesWhenAddingServiceStatus() {
         flyway.clean();
         Flyway.configure()
@@ -819,6 +820,7 @@ class WalletRelyingPartySchemaTest {
     }
 
     @Test
+    @DisplayName("Flatten nested service descriptions and keep null and flat values")
     void flattensNestedServiceDescriptionsAndKeepsNullAndFlatValues() {
         flyway.clean();
         Flyway.configure()
@@ -1098,6 +1100,7 @@ class WalletRelyingPartySchemaTest {
     }
 
     @Test
+    @DisplayName("Move the existing name to trade name and seed TS5 party data")
     void movesTheExistingNameToTradeNameAndSeedsTs5PartyData() {
         flyway.clean();
         Flyway.configure()
@@ -1263,6 +1266,7 @@ class WalletRelyingPartySchemaTest {
     }
 
     @Test
+    @DisplayName("Enforce certificate ownership uniqueness and cascading deletion")
     void enforcesCertificateOwnershipUniquenessAndCascadingDeletion() {
         flyway.clean();
         Flyway.configure().configuration(flyway.getConfiguration()).target("34").load().migrate();

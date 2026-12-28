@@ -2,6 +2,7 @@ package no.eudiw.rp.register;
 
 import no.idporten.lib.keystore.KeystoreManager;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,11 +29,13 @@ class RpRegisterServiceTests {
 	private KeystoreManager keystoreManager;
 
 	@Test
+	@DisplayName("Load the application context")
 	void contextLoads() {
 
 	}
 
 	@Test
+	@DisplayName("Load the test-only WRP signing key")
 	void loadsTestOnlyWrpSigningKey() {
 		assertInstanceOf(
 			ECPublicKey.class,
@@ -41,6 +44,7 @@ class RpRegisterServiceTests {
 	}
 
 	@Test
+	@DisplayName("Keep the migrated database and data between connections")
 	void keepsMigratedDatabaseAndDataBetweenConnections() {
 		JdbcTemplate jdbc = new JdbcTemplate(dataSource);
 		jdbc.execute("CREATE TABLE connection_lifecycle_test (id INTEGER PRIMARY KEY)");

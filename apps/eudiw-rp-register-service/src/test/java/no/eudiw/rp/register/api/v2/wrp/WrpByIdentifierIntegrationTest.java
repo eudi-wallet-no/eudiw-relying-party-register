@@ -110,6 +110,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Find a party by organization number and additional identifier and return a signed response")
     void findsPartyByOrgnoAndAdditionalIdentifierAndReturnsSignedResponse() throws Exception {
         String orgno = TestDataGenerator.generateValidOrgno();
         String additionalIdentifier = "EXAMPLE-EUID-123";
@@ -182,12 +183,14 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Return not found for unknown identifier")
     void returnsNotFoundForUnknownIdentifier() throws Exception {
         mockMvc.perform(get("/wrp/{identifier}", "unknown-identifier"))
             .andExpect(status().isNotFound());
     }
 
     @Test
+    @DisplayName("Return an empty signed collection when no parties are registered")
     void returnsAnEmptySignedCollectionWhenNoPartiesAreRegistered() throws Exception {
         JWSObject jws = getCollectionPage(null, null);
         Map<String, Object> payload = jws.getPayload().toJSONObject();
@@ -201,6 +204,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Paginate the collection using the default limit")
     void paginatesTheCollectionUsingTheDefaultLimit() throws Exception {
         List<WalletRelyingParty> parties = new ArrayList<>();
         for (int index = 0; index < 21; index++) {
@@ -232,6 +236,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Honor an explicit page limit")
     void honorsAnExplicitPageLimit() throws Exception {
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             partyNamed("Page One"),
@@ -251,6 +256,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Reject invalid pagination and unsupported filters")
     void rejectsInvalidPaginationAndUnsupportedFilters() throws Exception {
         mockMvc.perform(get("/wrp").param("limit", "0"))
             .andExpect(status().isBadRequest());
@@ -313,6 +319,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter collection by identifier and legal name before cursor pagination")
     void filtersCollectionByIdentifierAndLegalNameBeforeCursorPagination() throws Exception {
         WalletRelyingParty first = partyWithSearchData(
             "Filter Match A", "urn:example:shared", "Legal Alpha");
@@ -375,6 +382,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter collection by service identifier and trade name before cursor pagination")
     void filtersCollectionByServiceIdentifierAndTradeNameBeforeCursorPagination() throws Exception {
         WalletRelyingParty wrpNameMatch =
             partyWithSearchData("Shared Trade Name", "urn:example:shared", "Legal Alpha");
@@ -458,6 +466,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Isolate service identifier matches without changing other reads")
     void isolatesServiceIdentifierMatchesWithoutChangingOtherReads() throws Exception {
         WalletRelyingParty first = partyWithSearchData("Isolation A", "urn:example:isolation-a", "Isolation Alpha");
         WalletRelyingPartyService matchingService = first.getServices().getFirst();
@@ -529,6 +538,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Return signed WRP isolated to the requested service")
     void returnsSignedWrpIsolatedToTheRequestedService() throws Exception {
         WalletRelyingParty party = partyNamed("Service route party");
         WalletRelyingPartyService matchingService = party.getServices().getFirst();
@@ -564,6 +574,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Return not found when party or service does not match")
     void returnsNotFoundWhenPartyOrServiceDoesNotMatch() throws Exception {
         WalletRelyingParty party = partyNamed("Known service route party");
         party.getServices().getFirst().setServiceIdentifier("known-service");
@@ -581,6 +592,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Document not found responses for single resource routes")
     void documentsNotFoundResponsesForSingleResourceRoutes() throws Exception {
         mockMvc.perform(get("/v3/api-docs/WRP"))
             .andExpect(status().isOk())
@@ -589,6 +601,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Return an explicit server error for duplicate service identifiers")
     void returnsAnExplicitServerErrorForDuplicateServiceIdentifiers() throws Exception {
         WalletRelyingParty party = partyNamed("Duplicate service route party");
         party.getServices().getFirst().setServiceIdentifier("duplicate-service");
@@ -604,6 +617,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter collection by exact policy URI at WRP service and intended use levels")
     void filtersCollectionByExactPolicyUriAtWrpServiceAndIntendedUseLevels() throws Exception {
         String wrpPolicyUri = "https://example.test/policies/wrp";
         String intendedUsePolicyUri = "https://example.test/policies/intended-use";
@@ -681,6 +695,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter collection by intended use identifier before cursor pagination")
     void filtersCollectionByIntendedUseIdentifierBeforeCursorPagination() throws Exception {
         String intendedUseIdentifier = "intended-use-match";
         WalletRelyingParty firstMatch =
@@ -758,6 +773,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter collection by exact claim path element before cursor pagination")
     void filtersCollectionByExactClaimPathElementBeforeCursorPagination() throws Exception {
         WalletRelyingParty pidMatch =
             partyWithSearchData("Claim path PID match", "urn:example:claim-path-pid", "Claim Path Alpha");
@@ -866,6 +882,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter collection by exact credential meta value before cursor pagination")
     void filtersCollectionByExactCredentialMetaValueBeforeCursorPagination() throws Exception {
         String vctValue = "urn:example:pid";
         WalletRelyingParty firstVctMatch =
@@ -980,6 +997,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter collection by exact credential format before cursor pagination")
     void filtersCollectionByExactCredentialFormatBeforeCursorPagination() throws Exception {
         WalletRelyingParty firstMatch = partyWithCredentialFormats("Format match A", "dc+sd-jwt", "dc+sd-jwt");
         IntendedUse revokedIntendedUse = firstMatch.getServices().getFirst().getIntendedUses().getFirst();
@@ -1057,6 +1075,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Decode credential format query over HTTP exactly once")
     void decodesCredentialFormatQueryOverHttpExactlyOnce() throws Exception {
         walletRelyingPartyRepository.saveAllAndFlush(List.of(
             partyWithCredentialFormats("Encoded plus", "dc+sd-jwt"),
@@ -1086,6 +1105,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter the collection by exact entitlement and sub-entitlement before cursor pagination")
     void filtersCollectionByExactEntitlementAndSubEntitlementBeforeCursorPagination() throws Exception {
         String entitlement = "https://example.test/entitlements/provider";
         WalletRelyingParty multipleEntitlementMatches =
@@ -1199,6 +1219,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Match instance entitlements with case-sensitive URI comparison")
     void matchesInstanceEntitlementsWithCaseSensitiveUriComparison() throws Exception {
         String storedEntitlement = "https://example.test/entitlements/Provider";
         WalletRelyingParty relyingParty =
@@ -1250,6 +1271,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter collection by exact intermediary service identifier before cursor pagination")
     void filtersCollectionByExactIntermediaryServiceIdentifierBeforeCursorPagination() throws Exception {
         String intermediaryServiceIdentifier = "https://registry.example/wrp/services/Provider";
         ServiceReference intermediaryReference = new ServiceReference(
@@ -1334,6 +1356,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter collection by intermediary flag before cursor pagination")
     void filtersCollectionByIntermediaryFlagBeforeCursorPagination() throws Exception {
         WalletRelyingParty firstIntermediary =
             partyWithSearchData("Intermediary true A", "urn:example:intermediary-true-a", "Intermediary Alpha");
@@ -1403,6 +1426,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Match both intermediary flags for mixed services")
     void matchesBothIntermediaryFlagsForMixedServices() throws Exception {
         WalletRelyingParty party =
             partyWithSearchData("Mixed services", "urn:example:mixed-services", "Mixed Services");
@@ -1424,6 +1448,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Filter collection by exact provided attestation type before cursor pagination")
     void filtersCollectionByExactProvidedAttestationTypeBeforeCursorPagination() throws Exception {
         String attestationType = "https://schemas.example/attestations/payment";
         WalletRelyingParty firstMatch =
@@ -1529,6 +1554,7 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Batch fetch nested associations for a collection page")
     void batchFetchesNestedAssociationsForCollectionPage() throws Exception {
         List<WalletRelyingParty> parties = new ArrayList<>();
         for (int index = 0; index < 25; index++) {
@@ -1612,12 +1638,14 @@ class WrpByIdentifierIntegrationTest {
     }
 
     @Test
+    @DisplayName("Require API key for future write methods under WRP")
     void requiresApiKeyForFutureWriteMethodsUnderWrp() throws Exception {
         mockMvc.perform(put("/wrp"))
             .andExpect(status().isUnauthorized());
     }
 
     @Test
+    @DisplayName("Publish public key that verifies signed WRP response")
     void publishesPublicKeyThatVerifiesSignedWrpResponse() throws Exception {
         String orgno = TestDataGenerator.generateValidOrgno();
         WalletRelyingParty relyingParty = EntityGenerator.generateWalletRelyingParty(1);

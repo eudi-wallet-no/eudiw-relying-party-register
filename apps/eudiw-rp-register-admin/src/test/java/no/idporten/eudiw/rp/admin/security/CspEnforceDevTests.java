@@ -27,6 +27,7 @@ class CspEnforceDevTests {
     private ResourceUrlProvider resourceUrlProvider;
 
     @Test
+    @DisplayName("Allow access to the versioned favicon on the development security chain")
     void versionedFaviconIsPublicOnDevSecurityChain() throws Exception {
         String faviconUrl = resourceUrlProvider.getForLookupPath("/favicon.ico");
         mockMvc.perform(get(faviconUrl)).andExpect(status().isOk());
@@ -46,6 +47,7 @@ class CspEnforceDevTests {
     }
 
     @Test
+    @DisplayName("Enforce security headers on the development login page and static resources")
     void enforceHeaderOnDevLoginAndStaticResources() throws Exception {
         for (String path : new String[]{"/login", "/css/styles.css"}) {
             mockMvc.perform(get(path))

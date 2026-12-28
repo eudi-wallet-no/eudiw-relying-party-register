@@ -17,11 +17,12 @@ public class TrustlistController {
 
     private final SignedTrustlist612Service signedTrustListService;
 
-    @Value("${trustlist-service.tsl612.scheme-information.list-issue-date-time:#{T(java.time.ZonedDateTime).now()}}")
-    private ZonedDateTime lastModified;
+    private final ZonedDateTime lastModified;
 
-    public TrustlistController(SignedTrustlist612Service signedTrustListService) {
+    public TrustlistController(SignedTrustlist612Service signedTrustListService,
+                              @Value("${trustlist-service.tsl612.scheme-information.list-issue-date-time:#{T(java.time.ZonedDateTime).now()}}") ZonedDateTime lastModified) {
         this.signedTrustListService = signedTrustListService;
+        this.lastModified = lastModified;
     }
 
     @GetMapping(value = "${trustlist-service.tsl612.trustlist-path-xtsl}", produces = APPLICATION_VND_ETSI_TSL_XML)

@@ -1,6 +1,7 @@
 package no.idporten.eudiw.trustlist.config;
 
 import no.idporten.eudiw.trustlist.domain.etsi612.TLSchemeInformation;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,12 +19,14 @@ class TrustList612PropertiesTest {
     private Trustlist612Properties properties;
 
     @Test
+    @DisplayName("Trustlist path is configured")
     void pathIsNotEmpty() {
         assertNotNull(properties);
         assertNotNull(properties.trustlistPath());
         assertFalse(properties.trustlistPath().isEmpty(), "Path should not be empty");
     }
     @Test
+    @DisplayName("XTSL path is configured")
     void xtslPathIsNotEmpty() {
         assertNotNull(properties);
         assertNotNull(properties.trustlistPathXtsl());
@@ -31,6 +34,7 @@ class TrustList612PropertiesTest {
     }
 
     @Test
+    @DisplayName("SHA path is configured")
     void shaPathIsNotEmpty() {
         assertNotNull(properties);
         assertNotNull(properties.trustlistPathSha2());
@@ -38,6 +42,7 @@ class TrustList612PropertiesTest {
     }
 
     @Test
+    @DisplayName("Trustlist scheme information is configured")
     void schemeInformationHasContentForTrustlist() {
         assertNotNull(properties);
         TLSchemeInformation tlSchemeInformation = properties.schemeInformation();

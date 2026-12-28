@@ -54,7 +54,7 @@ class XMLSignerServiceTest {
 
     // Mostly a simplification of https://ec.europa.eu/digital-building-blocks/code/projects/ESIG/repos/dss-demos/browse/dss-esig-validation-tests/src/test/java/eu/europa/esig/dss/validation/EsigValidationTest.java
     @Test
-    @Disabled
+    @Disabled("DSS validation fails because the test verifier has no trusted certificate chain")
     @DisplayName("created and validated by DDS lib")
     void testCreateEnvelopedSignatureWithDDSLib() throws Exception {
         String xml = "<root><element>Test</element></root>";

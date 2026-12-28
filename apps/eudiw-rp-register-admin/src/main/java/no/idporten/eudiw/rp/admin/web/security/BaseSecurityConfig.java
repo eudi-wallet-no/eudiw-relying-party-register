@@ -55,15 +55,13 @@ public class BaseSecurityConfig {
         "/inter/**"
     };
 
-    @Value("${server.servlet.session.cookie.name}")
-    private String sessionCookieName;
-
     @Bean
     public SecurityFilterChain baseFilterChain(
         HttpSecurity http,
         CspProperties csp,
         AnsattportenAuthorizationRequestResolver ansattportenAuthorizationRequestResolver,
-        LogoutSuccessHandler logoutHandler)
+        LogoutSuccessHandler logoutHandler,
+        @Value("${server.servlet.session.cookie.name}") String sessionCookieName)
         throws Exception {
         PathPatternRequestMatcher.Builder matcherBuilder =
             PathPatternRequestMatcher.withDefaults();
